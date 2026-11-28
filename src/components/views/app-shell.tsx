@@ -11,12 +11,11 @@ import { useT } from "@/i18n/client";
 
 /** Header + navigation shared by the Supabase and browser-demo layouts. */
 export function AppShellView({
-  businessName, profile, pendingApprovals, signOut, banner, floating, children,
+  businessName, profile, pendingApprovals, banner, floating, children,
 }: {
   businessName: string;
   profile: Pick<Profile, "full_name" | "role">;
   pendingApprovals: number;
-  signOut: React.ReactNode;
   banner?: React.ReactNode;
   /** Floating controls shown on every page (the quick Sell button). */
   floating?: React.ReactNode;
@@ -38,7 +37,6 @@ export function AppShellView({
             </span>
             <StoreSwitcher />
             <LanguageSwitcher className="hidden sm:inline-flex" />
-            {signOut}
           </div>
         </div>
       </header>

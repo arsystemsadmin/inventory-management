@@ -19,7 +19,6 @@ import { SettingsView } from "@/components/views/settings-view";
 import { ColorDetailView, ProductDetailView, type DetailProps } from "@/components/views/product-detail-views";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
-import { setSessionUser } from "@/lib/demo/store";
 import { tClient } from "@/i18n/client";
 import {
   isOwner, periodStart, shiftPay, visibleApprovals, visibleItems, visiblePay, visiblePeople, visibleSales, visibleShifts, visibleStores,
@@ -27,7 +26,7 @@ import {
 import type { DemoState, DemoUser } from "@/lib/demo/store";
 import type { ShiftWithPay } from "@/lib/time";
 import { STOCK_STATUSES, type StockStatus } from "@/lib/types";
-import { DemoLoading, useDemoSession } from "./demo-shell";
+import { DemoLoading, demoSignOut, useDemoSession } from "./demo-shell";
 import { useT } from "@/i18n/client";
 
 // ------------------------------------------------------------- helpers ---
@@ -245,7 +244,7 @@ export function DemoSettingsPage() {
       profile={user}
       businessName={business?.name ?? ""}
       signOut={
-        <Button variant="outline" size="lg" onClick={() => { setSessionUser(null); router.replace("/login"); }}>
+        <Button variant="outline" size="lg" onClick={() => demoSignOut((href) => router.replace(href))}>
           <LogOut /> {tClient("common.signOut")}
         </Button>
       }

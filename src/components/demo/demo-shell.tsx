@@ -2,9 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { LogOut } from "lucide-react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import { AppShellView } from "@/components/views/app-shell";
 import { ActionsProvider } from "@/lib/actions-context";
 import { demoActions } from "@/lib/demo/actions";
@@ -18,6 +16,13 @@ import { tClient } from "@/i18n/client";
 
 // Set while signing out, so the "no session -> login?next=" redirect doesn't race it.
 let signingOut = false;
+
+/** Sign out of the demo (used by Settings). Skips the "back to login?next=" redirect. */
+export function demoSignOut(go: (href: string) => void) {
+  signingOut = true;
+  setSessionUser(null);
+  go("/login");
+}
 
 type DemoCtx = { state: DemoState; user: DemoUser; now: number };
 const Ctx = createContext<DemoCtx | null>(null);
@@ -94,12 +99,6 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
                 stores: visibleStores(snap.state, user).map(({ id, name, status }) => ({ id, name, status })),
               })}
             />
-          }
-          signOut={
-            <Button variant="ghost" size="icon" aria-label={tClient("common.signOut")}
-              onClick={() => { signingOut = true; setSessionUser(null); router.replace("/login"); }}>
-              <LogOut />
-            </Button>
           }
           banner={
             <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs text-amber-900">

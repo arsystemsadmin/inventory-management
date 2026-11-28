@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, PackagePlus, Plus, Rows3, Search } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, PackagePlus, Plus, Rows3, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { StockBadge } from "@/components/stock-badge";
 import { cn } from "@/lib/utils";
 import { formatMoney, STOCK_ORDER, variantLabel } from "@/lib/format";
-import { groupProducts, type Product } from "@/lib/products";
+import { groupProducts, sortVariants, type Product } from "@/lib/products";
 import { STOCK_STATUSES, type Item, type Role, type StockStatus } from "@/lib/types";
 import { SellDialog } from "./sell-dialog";
 import { ItemFormDialog } from "./item-form-dialog";
@@ -110,6 +110,11 @@ export function InventoryView({
         || a.product.name.localeCompare(b.product.name));
   }, [items, storeId, category, q]);
   const restockCount = restock.reduce((n, r) => n + r.variants.length, 0);
+  // Restock products start collapsed; open one to see its colors and sizes.
+  const [restockOpen, setRestockOpen] = useState<Set<string>>(new Set());
+  const toggleRestock = (key: string) =>
+    setRestockOpen((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
+  const allRestockOpen = restock.length > 0 && restock.every((r) => restockOpen.has(r.product.key));
 
   // Per color: name, whether every size is out, whether some are, whether any are low.
   const colorSummary = (variants: Item[]) => {
@@ -206,42 +211,77 @@ export function InventoryView({
           </div>
         ) : (
           <div className="grid gap-3">
-            <p className="text-sm text-muted-foreground">{t("inventory.restockNote")}</p>
-            <ul className="grid gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <p className="text-sm text-muted-foreground">{t("inventory.restockNote")}</p>
+              <button type="button" className="shrink-0 text-sm font-medium underline"
+                onClick={() => setRestockOpen(allRestockOpen ? new Set() : new Set(restock.map((r) => r.product.key)))}>
+                {allRestockOpen ? t("inventory.collapseAll") : t("inventory.expandAll")}
+              </button>
+            </div>
+            <ul className="grid gap-2">
               {restock.map(({ product: p, variants }) => {
                 const store = storeById.get(p.store_id);
                 const closed = store?.status === "closed";
+                const isOpen = q.trim() !== "" || restockOpen.has(p.key);
+                const outN = variants.filter((v) => v.quantity <= 0).length;
+                const lowN = variants.length - outN;
+                // Group by color (worst colors first, sizes in size order inside).
+                const colorMap = new Map<string, Item[]>();
+                for (const v of variants) {
+                  const k = colorKey(v.color);
+                  const list = colorMap.get(k);
+                  if (list) list.push(v); else colorMap.set(k, [v]);
+                }
+                const colors = [...colorMap.values()].map((vs) => [...vs].sort(sortVariants));
                 return (
                   <li key={p.key} className="overflow-hidden rounded-xl border bg-card">
-                    <div className="flex items-center gap-3 border-b p-3">
-                      <ItemThumb path={p.image_path} alt={p.name} className="size-12" />
-                      <div className="min-w-0 flex-1">
-                        <bdi className="block truncate font-semibold">{p.name}</bdi>
-                        <span className="block truncate text-xs text-muted-foreground">
-                          {[!fixedStoreId && stores.length > 1 ? store?.name : null, p.category].filter(Boolean).join(" · ")}
-                        </span>
+                    <button type="button" aria-expanded={isOpen} onClick={() => toggleRestock(p.key)}
+                      className="flex w-full items-center gap-3 p-3 text-start">
+                      <ItemThumb path={p.image_path} alt={p.name} className="size-12 shrink-0" />
+                      <div className="grid min-w-0 flex-1 gap-0.5">
+                        <bdi className="truncate font-semibold">{p.name}</bdi>
+                        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                          {outN > 0 && <span className="rounded bg-red-600 px-1.5 py-0.5 font-semibold text-white">{t("inventory.outCount", { count: outN })}</span>}
+                          {lowN > 0 && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">{t("inventory.lowCount", { count: lowN })}</span>}
+                          <span className="truncate text-muted-foreground">
+                            {[t("inventory.colors", { count: colors.length }), !fixedStoreId && stores.length > 1 ? store?.name : null].filter(Boolean).join(" · ")}
+                          </span>
+                        </div>
                       </div>
-                      <span className="shrink-0 text-xs text-muted-foreground">{t("inventory.toRestock", { count: variants.length })}</span>
-                    </div>
-                    <ul className="divide-y">
-                      {variants.map((v) => (
-                        <li key={v.id} className={cn("flex items-center gap-3 px-3 py-2.5", v.quantity <= 0 && "bg-red-50/60 dark:bg-red-950/20")}>
-                          <ItemThumb path={v.variation_image_path ?? v.variant_image_path ?? p.image_path} alt={p.name} className="size-10" />
-                          <div className="min-w-0 flex-1">
-                            <Link href={colorHref(v.id)} className="block truncate text-sm font-medium hover:underline">{variantLabel(v.size, v.color) || t("common.standard")}</Link>
-                            <span className="block text-xs text-muted-foreground">
-                              {t("inventory.leftOf", { count: v.quantity, threshold: v.low_stock_threshold })}
-                            </span>
-                          </div>
-                          <StockBadge status={v.stock_status} />
-                          {!closed && (
-                            <Button size="sm" variant="outline" onClick={() => setSettingQty(v)}>
-                              <PackagePlus /> {t("inventory.addStock")}
-                            </Button>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
+                      <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} aria-hidden />
+                    </button>
+                    {isOpen && (
+                      <ul className="divide-y border-t">
+                        {colors.map((vs) => {
+                          const c = vs[0];
+                          return (
+                            <li key={colorKey(c.color)} className="bg-muted/20">
+                              <Link href={colorHref(c.id)} className="flex items-center gap-2.5 px-3 pt-2 pb-1 hover:underline">
+                                <ItemThumb path={c.variant_image_path ?? c.variation_image_path ?? p.image_path} alt={p.name} className="size-8" />
+                                <bdi className="min-w-0 truncate text-sm font-semibold">{c.color ?? t("common.noColor")}</bdi>
+                                <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+                              </Link>
+                              <ul className="pb-1.5">
+                                {vs.map((v) => (
+                                  <li key={v.id} className="flex items-center gap-2 py-1 ps-3 pe-3 sm:ps-14">
+                                    <span className="min-w-10 rounded border bg-background px-1.5 py-0.5 text-center text-sm font-bold">{v.size ?? t("inventory.oneSize")}</span>
+                                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
+                                      {t("inventory.leftOf", { count: v.quantity, threshold: v.low_stock_threshold })}
+                                    </span>
+                                    <StockBadge status={v.stock_status} />
+                                    {!closed && (
+                                      <Button size="sm" variant="outline" onClick={() => setSettingQty(v)} aria-label={`${t("inventory.addStock")} ${variantLabel(v.size, v.color)}`}>
+                                        <PackagePlus /> <span className="hidden min-[400px]:inline">{t("inventory.addStock")}</span>
+                                      </Button>
+                                    )}
+                                  </li>
+                                ))}
+                              </ul>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    )}
                   </li>
                 );
               })}

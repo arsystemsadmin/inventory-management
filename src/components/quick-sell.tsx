@@ -15,6 +15,7 @@ import { groupProducts, type Product } from "@/lib/products";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useActiveStore } from "@/lib/active-store";
+import { useSellTarget } from "@/lib/sell-target";
 import { usePathname } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -62,6 +63,9 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const pay = usePayment(total);
   const [proof, setProof] = useState<string | null>(null);
   const pathname = usePathname();
+  // On a product or color page, the button sells that product directly.
+  const target = useSellTarget();
+  const [directSell, setDirectSell] = useState<{ item: Item; variants: Item[] } | null>(null);
 
   const openPicker = async (startOn: "browse" | "cart" = "browse") => {
     setOpen(true);
@@ -139,16 +143,16 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     <>
       {!hidden && <button
         type="button"
-        onClick={() => openPicker(cart.length ? "cart" : "browse")}
-        aria-label={cart.length ? t("cart.buttonWithCount", { count: units }) : t("quickSell.button")}
+        onClick={() => (target ? setDirectSell(target) : openPicker(cart.length ? "cart" : "browse"))}
+        aria-label={target ? t("sell.title", { name: target.item.name }) : cart.length ? t("cart.buttonWithCount", { count: units }) : t("quickSell.button")}
         className={cn(
           "fixed z-40 flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-3.5 text-base font-semibold text-white shadow-lg",
           "end-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:end-6 md:bottom-6",
           "hover:bg-emerald-700 active:scale-95 transition",
         )}
       >
-        {cart.length ? <ShoppingCart className="size-5" /> : <ShoppingBag className="size-5" />} {t("quickSell.button")}
-        {cart.length > 0 && (
+        {cart.length && !target ? <ShoppingCart className="size-5" /> : <ShoppingBag className="size-5" />} {t("quickSell.button")}
+        {cart.length > 0 && !target && (
           <span className="min-w-6 rounded-full bg-white px-1.5 text-center text-sm font-bold leading-6 text-emerald-700">{units}</span>
         )}
       </button>}
@@ -287,6 +291,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
       </Dialog>
 
       <SellDialog item={picking?.item ?? null} variants={picking?.variants ?? []} mode="cart" onClose={donePicking} />
+      <SellDialog item={directSell?.item ?? null} variants={directSell?.variants ?? []} onClose={() => setDirectSell(null)} />
     </>
   );
 }

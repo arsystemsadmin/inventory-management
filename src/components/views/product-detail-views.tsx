@@ -18,6 +18,7 @@ import { ItemFormDialog } from "@/components/inventory/item-form-dialog";
 import { ProductEditDialog } from "@/components/inventory/product-edit-dialog";
 import type { InventoryStore } from "@/components/inventory/inventory-view";
 import { useActions } from "@/lib/actions-context";
+import { useProvideSellTarget } from "@/lib/sell-target";
 import { formatMoney, STOCK_ORDER, variantLabel } from "@/lib/format";
 import { groupProducts, sortVariants, usualPrice } from "@/lib/products";
 import { colorHref, colorKey, productHref } from "@/lib/product-links";
@@ -196,6 +197,8 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
   const groups = colorGroups(active);
   const totals = useSaleTotals(sales);
   const sellFrom = [...active].sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0))[0];
+  // The floating Sell button sells this product while this page is open.
+  useProvideSellTarget(sellFrom && product.quantity > 0 && !closed ? { item: sellFrom, variants: active } : null);
 
   const restore = async (id: string) => {
     setRestoring(id);
@@ -348,6 +351,8 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
   const price = usualPrice(sizes);
   const margin = price > 0 && cost > 0 ? Math.round(((price - cost) / price) * 100) : null;
   const sellFrom = [...sizes].sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0))[0];
+  // The floating Sell button sells this color (any size of the product can still be picked).
+  useProvideSellTarget(sellFrom && group && group.quantity > 0 && !closed ? { item: sellFrom, variants: active } : null);
   const productLink = productHref((active[0] ?? anchor).id);
 
   // The color photo is shared by every size of this color.

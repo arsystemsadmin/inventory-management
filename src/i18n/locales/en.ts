@@ -128,6 +128,13 @@ const en = {
     wholeCart: "applies to every item in this checkout",
     privacy: "Private: only people with access to this store can see it.",
   },
+  pie: {
+    show: "Show", splitBy: "Split by", total: "Total",
+    by_product: "Product", by_variation: "Size & color", by_color: "Color", by_size: "Size",
+    by_seller: "Seller", by_store: "Store", by_payment: "Payment",
+    others_one: "{{count}} more", others_other: "{{count}} more",
+    aria: "Pie chart of sales by {{by}}; values are listed next to it",
+  },
   cart: {
     title: "Cart", note: "Check the items, choose how they're paying, then check out once.",
     browseNote: "Tap a product, pick color, size and quantity, and add it to the cart. Add as many as you like.",
@@ -225,7 +232,7 @@ const en = {
     clearFilters: "Clear filters",
     voidedSummary_one: "{{count}} voided sale ({{amount}}) not counted", voidedSummary_other: "{{count}} voided sales ({{amount}}) not counted",
     topProducts: "Top products", topVariations: "Top sizes & colors", bySeller: "By seller", byStore: "By store",
-    allSales: "Sales", summary: "Summary", countSales_one: "{{count}} sale", countSales_other: "{{count}} sales", overTime: "Sales over time", breakdowns: "Top products & sellers", showingOf: "Showing {{shown}} of {{count}}", showMore: "Show more",
+    allSales: "Sales", summary: "Summary", countSales_one: "{{count}} sale", countSales_other: "{{count}} sales", overTime: "Sales over time", breakdowns: "Breakdown", showingOf: "Showing {{shown}} of {{count}}", showMore: "Show more",
     empty: "No sales in this period.", voided: "Voided", each: "{{price}} each",
     voidRequested: "Void requested", void: "Void", requestVoid: "Request void",
     voidTitleOwner: "Void this sale?", voidTitleEmployee: "Ask the owner to void this sale?",

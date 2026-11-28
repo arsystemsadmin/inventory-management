@@ -8,6 +8,7 @@ import { SaleRowActions } from "@/components/sales/sale-row-actions";
 import { PaymentBadge } from "@/components/sales/payment-badge";
 import { SaleProofButton } from "@/components/sales/sale-proof-button";
 import { SalesChart } from "@/components/sales/sales-chart";
+import { PieBreakdown } from "@/components/sales/pie-breakdown";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -85,20 +86,6 @@ export function SalesView({
   }, new Map<string, number>())];
   const avg = valid.length ? Math.round(total / valid.length) : 0;
 
-  const group = (key: (s: Sale) => string, name: (k: string, s: Sale) => string) => {
-    const m = new Map<string, { name: string; revenue: number; units: number; count: number }>();
-    for (const s of valid) {
-      const k = key(s);
-      const g = m.get(k) ?? { name: name(k, s), revenue: 0, units: 0, count: 0 };
-      g.revenue += s.total_cents; g.units += s.quantity; g.count += 1;
-      m.set(k, g);
-    }
-    return [...m.values()].sort((a, b) => b.revenue - a.revenue);
-  };
-  const topProducts = group((s) => `${s.store_id}|${s.item_name.toLowerCase()}`, (_, s) => s.item_name).slice(0, 5);
-  const topVariations = group((s) => `${s.item_id}`, (_, s) => `${s.item_name}${variantLabel(s.size, s.color) ? ` · ${variantLabel(s.size, s.color)}` : ""}`).slice(0, 5);
-  const bySeller = group((s) => s.sold_by, (k) => peopleNames[k] ?? "—");
-  const byStore = !store && stores.length > 1 ? group((s) => s.store_id, (k) => storeName.get(k) ?? "—") : [];
 
   const go = (patch: { store?: string; range?: string }) => {
     const p = new URLSearchParams();
@@ -118,29 +105,7 @@ export function SalesView({
       {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
-  const ranking = (title: string, rows: { name: string; revenue: number; units: number; count: number }[]) => {
-    const top = rows[0]?.revenue ?? 0;
-    return (
-      <div>
-        <h3 className="mb-2 text-sm font-semibold">{title}</h3>
-        {rows.length === 0 ? <p className="text-sm text-muted-foreground">{t("sales.empty")}</p> : (
-          <ul className="grid gap-2">
-            {rows.map((r) => (
-              <li key={r.name} className="grid gap-1">
-                <div className="flex items-baseline justify-between gap-2 text-sm">
-                  <bdi className="truncate">{r.name}</bdi>
-                  <span className="shrink-0 tabular-nums"><b>{formatMoney(r.revenue)}</b> <span className="text-xs text-muted-foreground">· {t("salesChart.unitsShort", { count: r.units })}</span></span>
-                </div>
-                <div className="h-1.5 rounded-full bg-muted">
-                  <div className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400" style={{ width: `${top ? (r.revenue / top) * 100 : 0}%` }} />
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    );
-  };
+
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -272,12 +237,7 @@ export function SalesView({
       </CollapsibleSection>
 
       <CollapsibleSection storageKey="sales-breakdowns" title={t("sales.breakdowns")} defaultOpen={false}>
-        <div className="grid gap-5 md:grid-cols-2">
-          {ranking(t("sales.topProducts"), topProducts)}
-          {ranking(t("sales.topVariations"), topVariations)}
-          {(isOwner || bySeller.length > 1) && ranking(t("sales.bySeller"), bySeller)}
-          {byStore.length > 0 && ranking(t("sales.byStore"), byStore)}
-        </div>
+        <PieBreakdown sales={valid} peopleNames={peopleNames} storeNames={storeName} showStores={!store && stores.length > 1} />
       </CollapsibleSection>
     </div>
   );

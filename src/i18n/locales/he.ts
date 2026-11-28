@@ -135,6 +135,13 @@ const he = {
     wholeCart: "חלה על כל הפריטים בתשלום הזה",
     privacy: "פרטי: רק מי שיש לו גישה לחנות הזו יכול לראות.",
   },
+  pie: {
+    show: "הצגה", splitBy: "פילוח לפי", total: "סה״כ",
+    by_product: "מוצר", by_variation: "מידה וצבע", by_color: "צבע", by_size: "מידה",
+    by_seller: "מוכר/ת", by_store: "חנות", by_payment: "תשלום",
+    ...pl("others", "עוד אחד", "עוד {{count}}", "עוד {{count}}"),
+    aria: "תרשים עוגה של מכירות לפי {{by}}; הערכים מופיעים לידו",
+  },
   cart: {
     title: "עגלה", note: "בדקו את הפריטים, בחרו אמצעי תשלום, ובצעו תשלום אחד לכולם.",
     browseNote: "הקישו על מוצר, בחרו צבע, מידה וכמות, והוסיפו לעגלה. אפשר להוסיף כמה שרוצים.",
@@ -234,7 +241,7 @@ const he = {
     clearFilters: "ניקוי סינון",
     ...pl("voidedSummary", "מכירה מבוטלת אחת ({{amount}}) לא נספרת", "{{count}} מכירות מבוטלות ({{amount}}) לא נספרות", "{{count}} מכירות מבוטלות ({{amount}}) לא נספרות"),
     topProducts: "המוצרים המובילים", topVariations: "מידות וצבעים מובילים", bySeller: "לפי מוכר/ת", byStore: "לפי חנות",
-    allSales: "מכירות", summary: "סיכום", ...pl("countSales", "מכירה אחת", "{{count}} מכירות", "{{count}} מכירות"), overTime: "מכירות לאורך זמן", breakdowns: "מוצרים ומוכרים מובילים", showingOf: "מוצגות {{shown}} מתוך {{count}}", showMore: "להציג עוד",
+    allSales: "מכירות", summary: "סיכום", ...pl("countSales", "מכירה אחת", "{{count}} מכירות", "{{count}} מכירות"), overTime: "מכירות לאורך זמן", breakdowns: "פילוח", showingOf: "מוצגות {{shown}} מתוך {{count}}", showMore: "להציג עוד",
     empty: "אין מכירות בתקופה הזו.", voided: "בוטלה", each: "{{price}} ליחידה",
     voidRequested: "התבקש ביטול", void: "ביטול", requestVoid: "בקשת ביטול",
     voidTitleOwner: "לבטל את המכירה?", voidTitleEmployee: "לבקש מהבעלים לבטל את המכירה?",

@@ -7,6 +7,7 @@
  */
 import { stockStatus } from "@/lib/format";
 import type { CartResult, Item, PaymentInput, SellResult } from "@/lib/types";
+import { planById, planThatFits } from "@/lib/plans";
 import {
   newId, type DemoApproval, type DemoItem, type DemoShift, type DemoState, type DemoStore, type DemoUser,
 } from "./store";
@@ -356,13 +357,35 @@ export function decideApproval(s: DemoState, uid: string | null, requestId: stri
 
 // ----------------------------------------------------------------- stores ---
 
+// ------------------------------------------------------------------ plans ---
+// Same rules as migration 17: open stores and active employees count.
+export const openStores = (s: DemoState, businessId: string) =>
+  s.stores.filter((x) => x.business_id === businessId && x.status !== "closed").length;
+export const activeEmployees = (s: DemoState, businessId: string) =>
+  s.users.filter((x) => x.business_id === businessId && x.role === "employee" && x.active).length;
+/** Older demo businesses have no plan saved: use the smallest one that fits them. */
+export function demoPlan(s: DemoState, businessId: string) {
+  const b = s.businesses.find((x) => x.id === businessId);
+  return planById(b?.plan) ?? planThatFits(openStores(s, businessId), activeEmployees(s, businessId));
+}
+function checkStoreLimit(s: DemoState, businessId: string) {
+  const max = demoPlan(s, businessId).stores;
+  if (max !== null && openStores(s, businessId) >= max) fail("PLAN_LIMIT_STORES");
+}
+function checkEmployeeLimit(s: DemoState, businessId: string) {
+  const max = demoPlan(s, businessId).employees;
+  if (max !== null && activeEmployees(s, businessId) >= max) fail("PLAN_LIMIT_EMPLOYEES");
+}
+
 export function saveStore(s: DemoState, uid: string | null, row: Pick<DemoStore, "name" | "type" | "address" | "starts_at" | "ends_at" | "status">, id?: string) {
   const u = requireOwner(s, uid);
   if (id) {
     const store = s.stores.find((x) => x.id === id && x.business_id === u.business_id) ?? fail("NOT_FOUND");
+    if (store.status === "closed" && row.status !== "closed") checkStoreLimit(s, u.business_id);
     Object.assign(store, row);
     return store.id;
   }
+  if (row.status !== "closed") checkStoreLimit(s, u.business_id);
   const store: DemoStore = {
     id: newId(), business_id: u.business_id, ...row, inventory_locked_at: null, inventory_locked_by: null, created_at: nowIso(),
   };
@@ -396,6 +419,7 @@ export function createEmployee(
 ) {
   const u = requireOwner(s, uid);
   if (s.users.some((p) => p.email.toLowerCase() === v.email.toLowerCase())) fail("EMAIL_TAKEN");
+  checkEmployeeLimit(s, u.business_id);
   const id = newId();
   s.users.push({
     id, business_id: u.business_id, full_name: v.full_name, email: v.email.toLowerCase(), role: "employee",
@@ -437,6 +461,7 @@ export function updateMySettings(
 export function setEmployeeActive(s: DemoState, uid: string | null, profileId: string, active: boolean) {
   const u = requireOwner(s, uid);
   const p = s.users.find((x) => x.id === profileId && x.business_id === u.business_id && x.role === "employee") ?? fail("NOT_FOUND");
+  if (active && !p.active) checkEmployeeLimit(s, u.business_id);
   p.active = active;
 }
 

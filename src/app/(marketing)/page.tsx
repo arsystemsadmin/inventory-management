@@ -1,9 +1,10 @@
 import Link from "next/link";
 import {
-  ArrowRight, Bell, Boxes, Clock, Layers, Lock, Package, Plus, ScanBarcode, ShieldCheck, Shirt, Smartphone,
+  ArrowRight, Bell, Check, Boxes, Clock, Layers, Lock, Package, Plus, ScanBarcode, ShieldCheck, Shirt, Smartphone,
   Store, TrendingUp, Truck, UserCog, Users, Wallet, WifiOff, CreditCard, FileDown, Coffee, Eye,
 } from "lucide-react";
 import { DashboardMock, PhoneSellMock } from "@/components/landing/mockups";
+import { PLANS } from "@/lib/plans";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { DemoLandingRedirect } from "@/components/demo/demo-landing-redirect";
 import { getT } from "@/i18n/server";
@@ -14,7 +15,7 @@ export async function generateMetadata() {
   return { title: t("landing.metaTitle"), description: t("landing.metaDescription") };
 }
 
-const NAV = [["why", "#why"], ["how", "#how"], ["features", "#features"], ["next", "#next"], ["faq", "#faq"]] as const;
+const NAV = [["why", "#why"], ["how", "#how"], ["features", "#features"], ["pricing", "#pricing"], ["next", "#next"], ["faq", "#faq"]] as const;
 
 function Logo({ t }: { t: TFunction }) {
   return (
@@ -186,6 +187,31 @@ export default async function LandingPage() {
             </div>
           ))}
         </div>
+      </section>
+
+      {/* Pricing */}
+      <section id="pricing" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-24">
+        <Heading eyebrow={t("landing.nav.pricing")} title={t("landing.pricing.title")} accent={t("landing.pricing.accent")}
+          sub={t("landing.pricing.sub")} />
+        <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {PLANS.map((p) => (
+            <div key={p.id} className={`relative rounded-2xl border bg-white p-5 ${p.id === "standard" ? "border-[var(--blue)] ring-1 ring-[var(--blue)]" : "border-[var(--line)]"}`}>
+              {p.id === "standard" && (
+                <span className="absolute -top-3 start-5 rounded-full bg-[var(--blue)] px-2.5 py-1 text-[10px] font-bold text-white">{t("landing.pricing.popular")}</span>
+              )}
+              <div className="eyebrow text-[var(--blue)]">{t(`plans.name_${p.id}`)}</div>
+              <div className="mt-2 text-3xl font-bold">₪{p.priceIls}<span className="text-sm font-normal text-[var(--muted)]"> / {t("plans.month")}</span></div>
+              <ul className="mt-4 grid gap-1.5 text-sm">
+                <li className="flex items-center gap-2"><Check className="size-4 text-[var(--blue)]" />
+                  {p.stores === null ? t("plans.unlimited_stores") : t("plans.stores", { count: p.stores })}</li>
+                <li className="flex items-center gap-2"><Check className="size-4 text-[var(--blue)]" />
+                  {p.employees === null ? t("plans.unlimited_employees") : t("plans.employees", { count: p.employees })}</li>
+                <li className="flex items-center gap-2"><Check className="size-4 text-[var(--blue)]" />{t("landing.pricing.everything")}</li>
+              </ul>
+            </div>
+          ))}
+        </div>
+        <p className="mt-4 text-center text-sm text-[var(--muted)]">{t("landing.pricing.note")}</p>
       </section>
 
       {/* Coming next */}

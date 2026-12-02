@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { EmployeeDialog, type EmployeeRow } from "./employee-dialog";
 import { useT } from "@/i18n/client";
+import { UpgradeDialog } from "@/components/plan/plan-ui";
+import { usePlan } from "@/lib/plan-context";
 
 export function EmployeesTable({
   employees, stores, clockedIn,
@@ -15,14 +17,22 @@ export function EmployeesTable({
   const [editing, setEditing] = useState<EmployeeRow | null>(null);
   const [adding, setAdding] = useState(false);
   const t = useT();
+  const { canAddEmployee, plan, employeesUsed } = usePlan();
+  const [upgrade, setUpgrade] = useState(false);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
 
   return (
     <div className="grid gap-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-semibold">{t("nav.employees")}</h1>
-        <Button size="lg" onClick={() => setAdding(true)}><Plus /> {t("employees.add")}</Button>
+        <Button size="lg" onClick={() => (canAddEmployee ? setAdding(true) : setUpgrade(true))}><Plus /> {t("employees.add")}</Button>
       </div>
+      {plan && plan.employees !== null && (
+        <p className="-mt-2 text-xs text-muted-foreground">
+          {t("plans.employeesOnPlan", { used: employeesUsed, max: plan.employees, plan: t(`plans.name_${plan.id}`) })}
+        </p>
+      )}
+      <UpgradeDialog open={upgrade} onClose={() => setUpgrade(false)} kind="employees" />
       {employees.length === 0 ? (
         <p className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">{t("employees.empty")}</p>
       ) : (

@@ -6,9 +6,10 @@ import { toast } from "sonner";
 import { AppShellView } from "@/components/views/app-shell";
 import { ActionsProvider } from "@/lib/actions-context";
 import { demoActions } from "@/lib/demo/actions";
-import { currentUser, isOwner, visibleApprovals, visibleItems, visibleSales, visibleStores } from "@/lib/demo/logic";
+import { activeEmployees, currentUser, demoPlan, isOwner, openStores, visibleApprovals, visibleItems, visibleSales, visibleStores } from "@/lib/demo/logic";
 import { QuickSell } from "@/components/quick-sell";
 import { ActiveStoreProvider } from "@/lib/active-store";
+import { PlanProvider } from "@/lib/plan-context";
 import { setSessionUser, tick, useDemo, type DemoState, type DemoUser } from "@/lib/demo/store";
 import { formatMoney, isolate, variantLabel } from "@/lib/format";
 import { PAY_REFRESH_MS } from "@/lib/time";
@@ -84,6 +85,12 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
   return (
     <ActionsProvider value={demoActions}>
       <Ctx.Provider value={{ state: snap.state, user, now: snap.now }}>
+        <PlanProvider
+          planId={demoPlan(snap.state, user.business_id).id}
+          businessName={business?.name ?? ""}
+          storesUsed={openStores(snap.state, user.business_id)}
+          employeesUsed={activeEmployees(snap.state, user.business_id)}
+        >
         <ActiveStoreProvider
           stores={visibleStores(snap.state, user).sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name, status }) => ({ id, name, status }))}
           defaultStoreId={user.default_store_id ?? null}
@@ -109,6 +116,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           {children}
         </AppShellView>
         </ActiveStoreProvider>
+        </PlanProvider>
         <SaleToasts state={snap.state} user={user} />
       </Ctx.Provider>
     </ActionsProvider>

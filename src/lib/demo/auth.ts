@@ -20,7 +20,9 @@ export async function demoSignup(form: FormData): Promise<Result> {
     const now = new Date().toISOString();
     const businessId = newId();
     const id = newId();
-    s.businesses.push({ id: businessId, name: v.business_name, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, created_at: now });
+    // Sample data has 3 stores, so the sample business starts on Standard.
+    s.businesses.push({ id: businessId, name: v.business_name, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, created_at: now,
+      plan: withSample ? "standard" : "base" });
     s.users.push({ id, business_id: businessId, full_name: v.full_name, email, role: "owner", active: true, password_hash: ownerHash, created_at: now });
     if (withSample) seedSampleData(s, id, sampleHash);
     return id;

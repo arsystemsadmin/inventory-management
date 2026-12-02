@@ -73,7 +73,10 @@ export default async function DevErrorsPage({
     <main dir="ltr" className="mx-auto grid max-w-6xl gap-5 px-4 py-6 text-sm">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold">Error log <span className="text-sm font-normal text-muted-foreground">developers only</span></h1>
-        <span className="text-xs text-muted-foreground">Signed in as {dev}</span>
+        <span className="flex items-center gap-3 text-xs text-muted-foreground">
+          <Link href="/dev/plans" className="text-sm text-foreground underline">Plans</Link>
+          Signed in as {dev}
+        </span>
       </header>
 
       <nav className="flex flex-wrap items-center gap-2">

@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { ActiveStoreProvider } from "@/lib/active-store";
+import { PlanProvider } from "@/lib/plan-context";
 import { ACTIVE_STORE_COOKIE } from "@/lib/active-store-cookie";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
@@ -20,15 +21,27 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     const { count } = await supabase.from("stores").select("id", { count: "exact", head: true });
     if (!count) redirect("/onboarding");
   }
-  const [{ data: business }, { count: pending }, { data: stores }, jar] = await Promise.all([
-    supabase.from("businesses").select("name").single(),
+  const isOwner = profile.role === "owner";
+  const [{ data: business }, { count: pending }, { data: stores }, jar, { count: employees }] = await Promise.all([
+    // "*": works before and after the plans migration (plan column).
+    supabase.from("businesses").select("*").single(),
     supabase.from("approval_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
     // RLS: owners see every store, employees only the ones they belong to.
     supabase.from("stores").select("id, name, status").order("name"),
     cookies(),
+    // Plan usage is only shown to owners.
+    isOwner
+      ? supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "employee").eq("active", true)
+      : Promise.resolve({ count: 0 }),
   ]);
 
   return (
+    <PlanProvider
+      planId={(business as { plan?: string } | null)?.plan}
+      businessName={business?.name ?? ""}
+      storesUsed={(stores ?? []).filter((s) => s.status !== "closed").length}
+      employeesUsed={employees ?? 0}
+    >
     <ActiveStoreProvider
       stores={stores ?? []}
       defaultStoreId={profile.default_store_id ?? null}
@@ -45,5 +58,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       {/* Keeps the approvals badge current for everyone. */}
       <LiveRefresh tables={["approval_requests", "stores"]} />
     </ActiveStoreProvider>
+    </PlanProvider>
   );
 }

@@ -11,6 +11,7 @@ import type { ActionResult } from "@/lib/types";
 import { createEmployeeSchema as createSchema, updateEmployeeSchema } from "@/lib/validation";
 import { getTr } from "@/i18n/server";
 import { logged } from "@/lib/error-log";
+import { planById } from "@/lib/plans";
 
 async function createEmployeeImpl(input: unknown): Promise<ActionResult> {
   const tr = await getTr();
@@ -18,6 +19,18 @@ async function createEmployeeImpl(input: unknown): Promise<ActionResult> {
   const parsed = createSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
   const v = parsed.data;
+
+  // Plan limit first: the database enforces it too, but failing inside the
+  // sign-up step would only give a vague "database error" from the auth server.
+  {
+    const supabase = await createClient();
+    const [{ data: biz }, { count }] = await Promise.all([
+      supabase.from("businesses").select("*").single(),
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "employee").eq("active", true),
+    ]);
+    const max = planById((biz as { plan?: string } | null)?.plan)?.employees;
+    if (max != null && (count ?? 0) >= max) return { ok: false, error: tr("errors.PLAN_LIMIT_EMPLOYEES") };
+  }
 
   // Service role ONLY for the auth admin call. business_id goes in
   // app_metadata (not user-editable); the DB trigger creates the profile.

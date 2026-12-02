@@ -3,6 +3,8 @@
 import { useEffect, useState, useTransition } from "react";
 import { Building2, Globe, Smartphone, Store, UserRound } from "lucide-react";
 import { InstallCard } from "@/components/pwa/install-prompt";
+import { PlanCard } from "@/components/plan/plan-ui";
+import { usePlan } from "@/lib/plan-context";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,6 +34,7 @@ export function SettingsView({
   const [business, setBusiness] = useState(businessName);
   const [defaultStore, setDefaultStore] = useState(profile.default_store_id ?? "");
   const [pending, startTransition] = useTransition();
+  const { plan } = usePlan();
 
   // Pick up saved values after a refresh.
   useEffect(() => { setName(profile.full_name); setDefaultStore(profile.default_store_id ?? ""); }, [profile.full_name, profile.default_store_id]);
@@ -129,6 +132,15 @@ export function SettingsView({
           )}
         </CardContent>
       </Card>
+
+      {isOwner && plan && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("plans.title")}</CardTitle>
+          </CardHeader>
+          <CardContent><PlanCard /></CardContent>
+        </Card>
+      )}
 
       {isOwner && (
         <Card>

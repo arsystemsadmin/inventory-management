@@ -13,7 +13,7 @@ export const DATA_KEY = "binventory-demo-v1";
 const SESSION_KEY = "binventory-demo-session";
 
 export type DemoUser = Profile & { password_hash: string; created_at: string };
-export type DemoBusiness = { id: string; name: string; timezone: string; created_at: string; plan?: import("@/lib/plans").PlanId };
+export type DemoBusiness = { id: string; name: string; timezone: string; created_at: string; plan?: import("@/lib/plans").PlanId; plan_ends_at?: string | null };
 export type DemoPay = { profile_id: string; business_id: string; hourly_rate_cents: number; updated_at: string };
 export type DemoStore = Store & { inventory_locked_by: string | null };
 export type DemoMember = { store_id: string; profile_id: string; business_id: string };

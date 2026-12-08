@@ -1,15 +1,36 @@
 /** Subscription plans. Every feature in every plan; only the limits differ. Keep in sync with migration 17. */
-export type PlanId = "base" | "standard" | "pro" | "ultra";
+export type PlanId = "base" | "standard" | "pro" | "ultra" | "test";
 export type Plan = { id: PlanId; priceIls: number; stores: number | null; employees: number | null };
 
+/** The plans customers can buy (shown on the landing page and in Settings). */
 export const PLANS: Plan[] = [
   { id: "base", priceIls: 199, stores: 1, employees: 3 },
   { id: "standard", priceIls: 349, stores: 3, employees: 10 },
   { id: "pro", priceIls: 599, stores: 5, employees: 20 },
   { id: "ultra", priceIls: 999, stores: null, employees: null },
 ];
-export const PLAN_IDS = PLANS.map((p) => p.id);
-export const planById = (id: string | null | undefined) => PLANS.find((p) => p.id === id) ?? null;
+/**
+ * Internal plan for test accounts and clients we're setting up: everything,
+ * unlimited, free, always with an end date. Never listed for customers.
+ */
+export const TEST_PLAN: Plan = { id: "test", priceIls: 0, stores: null, employees: null };
+export const PLAN_IDS: PlanId[] = [...PLANS.map((p) => p.id), "test"];
+export const planById = (id: string | null | undefined) =>
+  id === "test" ? TEST_PLAN : PLANS.find((p) => p.id === id) ?? null;
+
+/** Plan state right now. An expired test plan is held to Base limits (same rule as the database). */
+export function planStatus(id: string | null | undefined, endsAt: string | null | undefined, now = Date.now()) {
+  const stored = planById(id);
+  const testEnded = stored?.id === "test" && !!endsAt && new Date(endsAt).getTime() <= now;
+  return {
+    stored,
+    /** The plan whose limits apply now. */
+    plan: testEnded ? PLANS[0] : stored,
+    testActive: stored?.id === "test" && !testEnded,
+    testEnded,
+    endsAt: stored?.id === "test" ? endsAt ?? null : null,
+  };
+}
 
 /** The smallest plan that allows this many open stores and active employees. */
 export function planThatFits(stores: number, employees: number): Plan {

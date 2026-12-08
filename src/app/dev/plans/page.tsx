@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getDeveloperEmail } from "@/lib/dev-access";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { supabaseConfigured } from "@/lib/supabase/config";
-import { planById, planThatFits, PLANS } from "@/lib/plans";
+import { planById, planStatus, planThatFits, PLANS } from "@/lib/plans";
 import { PlanSelect } from "./plan-select";
 
 // Developer hub: every business's plan and usage. Hidden (404) for anyone not in DEV_EMAILS.
@@ -31,12 +31,12 @@ export default async function DevPlansPage({ searchParams }: { searchParams: Pro
     if (p.role === "employee" && p.active) employees.set(p.business_id, (employees.get(p.business_id) ?? 0) + 1);
     if (p.role === "owner") owners.set(p.business_id, { email: p.email, name: p.full_name });
   }
-  type Biz = { id: string; name: string; created_at: string; plan?: string };
+  type Biz = { id: string; name: string; created_at: string; plan?: string; plan_ends_at?: string | null };
   const rows = ((businesses ?? []) as Biz[])
     .map((b) => ({ ...b, stores: openStores.get(b.id) ?? 0, employees: employees.get(b.id) ?? 0, owner: owners.get(b.id) }))
     .filter((b) => !q || [b.name, b.owner?.email, b.owner?.name].some((x) => x?.toLowerCase().includes(q)));
   const migrated = (businesses ?? []).some((b) => "plan" in b);
-  const mrr = rows.reduce((n, b) => n + (planById(b.plan)?.priceIls ?? 0), 0);
+  const mrr = rows.reduce((n, b) => n + (b.plan === "test" ? 0 : planById(b.plan)?.priceIls ?? 0), 0);
 
   return (
     <main dir="ltr" className="mx-auto grid max-w-6xl gap-5 px-4 py-6 text-sm">
@@ -71,7 +71,8 @@ export default async function DevPlansPage({ searchParams }: { searchParams: Pro
           </thead>
           <tbody className="divide-y">
             {rows.map((b) => {
-              const plan = planById(b.plan);
+              const st = planStatus(b.plan, b.plan_ends_at);
+              const plan = st.plan;
               const over = plan && ((plan.stores !== null && b.stores > plan.stores) || (plan.employees !== null && b.employees > plan.employees));
               return (
                 <tr key={b.id} className={over ? "bg-amber-50" : ""}>
@@ -80,7 +81,9 @@ export default async function DevPlansPage({ searchParams }: { searchParams: Pro
                   <td className="p-2 tabular-nums">{b.stores}{plan?.stores != null && <span className="text-muted-foreground"> / {plan.stores}</span>}</td>
                   <td className="p-2 tabular-nums">{b.employees}{plan?.employees != null && <span className="text-muted-foreground"> / {plan.employees}</span>}</td>
                   <td className="p-2">
-                    {migrated ? <PlanSelect businessId={b.id} plan={b.plan ?? null} /> : "—"}
+                    {migrated ? <PlanSelect businessId={b.id} plan={b.plan ?? null} endsAt={b.plan_ends_at} /> : "—"}
+                    {st.testActive && b.plan_ends_at && <div className="text-xs text-emerald-700">Setup until {b.plan_ends_at.slice(0, 10)}</div>}
+                    {st.testEnded && <div className="text-xs font-medium text-red-700">Setup ended {b.plan_ends_at?.slice(0, 10)}: on Base limits until a plan is set</div>}
                     {over && <div className="text-xs text-amber-800">Over the limit — fits {planThatFits(b.stores, b.employees).id}</div>}
                   </td>
                   <td className="p-2 whitespace-nowrap text-xs text-muted-foreground">{b.created_at.slice(0, 10)}</td>

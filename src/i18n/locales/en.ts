@@ -145,6 +145,10 @@ const en = {
     closeHint: "Close a store you no longer use, or upgrade to add more.",
     deactivateHint: "Deactivate someone who no longer works with you, or upgrade to add more.",
     upgradeTo: "Upgrade to {{plan}}",
+    name_test: "Setup", baseLimits: "Base limits apply", setupTitle: "Setup period",
+    setupBody: "Every feature included, with unlimited stores and employees, while we set up your business together.",
+    setupUntil: "Until", choosePlan: "Contact us to choose a plan",
+    setupEnded: "Your setup period has ended. You keep everything you've added, but new stores and employees follow Base limits until you choose a plan.",
     employeesOnPlan: "{{used}} of {{max}} active employees on the {{plan}} plan.",
   },
   pie: {

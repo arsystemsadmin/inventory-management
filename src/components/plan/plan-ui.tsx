@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Crown, Mail } from "lucide-react";
+import { Check, Crown, Mail, Sparkles } from "lucide-react";
+import { LocalTime } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { usePlan } from "@/lib/plan-context";
@@ -67,25 +68,49 @@ export function PlanGrid({ current, compact = false }: { current?: Plan | null; 
 /** Settings → Plan (owners): current plan, usage, the other plans and how to upgrade. */
 export function PlanCard() {
   const t = useT();
-  const { plan, businessName, storesUsed, employeesUsed } = usePlan();
+  const { plan, businessName, storesUsed, employeesUsed, testActive, testEnded, endsAt } = usePlan();
   if (!plan) return null; // plans not set up in this database yet
+  // Setup period (internal test plan): everything included, no price, no upgrade prompts.
+  if (testActive) {
+    return (
+      <div className="grid gap-2">
+        <div className="flex items-center gap-2">
+          <Sparkles className="size-5 text-emerald-600" />
+          <span className="text-lg font-semibold">{t("plans.setupTitle")}</span>
+        </div>
+        <p className="text-sm text-muted-foreground">{t("plans.setupBody")}</p>
+        {endsAt && <p className="text-sm">{t("plans.setupUntil")} <b><LocalTime iso={endsAt} mode="date" /></b></p>}
+      </div>
+    );
+  }
   const next = PLANS[PLANS.findIndex((p) => p.id === plan.id) + 1];
   return (
     <div className="grid gap-4">
+      {testEnded && (
+        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+          {t("plans.setupEnded")}{endsAt && <> (<LocalTime iso={endsAt} mode="date" />)</>}
+        </p>
+      )}
       <div className="flex items-center gap-2">
         <Crown className="size-5 text-amber-500" />
-        <span className="text-lg font-semibold">{t(`plans.name_${plan.id}`)}</span>
-        <span className="text-sm text-muted-foreground">· ₪{plan.priceIls} / {t("plans.month")}</span>
+        {testEnded ? (
+          <span className="text-lg font-semibold">{t("plans.baseLimits")}</span>
+        ) : (
+          <>
+            <span className="text-lg font-semibold">{t(`plans.name_${plan.id}`)}</span>
+            <span className="text-sm text-muted-foreground">· ₪{plan.priceIls} / {t("plans.month")}</span>
+          </>
+        )}
       </div>
       <div className="grid gap-3">
         <Usage label={t("plans.openStores")} used={storesUsed} max={plan.stores} />
         <Usage label={t("plans.activeEmployees")} used={employeesUsed} max={plan.employees} />
       </div>
-      <PlanGrid current={plan} compact />
+      <PlanGrid current={testEnded ? null : plan} compact />
       <p className="text-xs text-muted-foreground">{t("plans.allFeatures")}</p>
-      {next && (
+      {(next || testEnded) && (
         <Button asChild variant="outline">
-          <a href={upgradeHref(businessName, next.id)}><Mail /> {t("plans.contactUpgrade")}</a>
+          <a href={upgradeHref(businessName, testEnded ? null : next!.id)}><Mail /> {testEnded ? t("plans.choosePlan") : t("plans.contactUpgrade")}</a>
         </Button>
       )}
     </div>
@@ -95,7 +120,7 @@ export function PlanCard() {
 /** Shown instead of the New store / Add employee form when the plan is full. */
 export function UpgradeDialog({ open, onClose, kind }: { open: boolean; onClose: () => void; kind: "stores" | "employees" }) {
   const t = useT();
-  const { plan, businessName } = usePlan();
+  const { plan, businessName, testEnded } = usePlan();
   if (!plan) return null;
   const next = PLANS.find((p) => {
     const lim = kind === "stores" ? p.stores : p.employees;
@@ -109,7 +134,7 @@ export function UpgradeDialog({ open, onClose, kind }: { open: boolean; onClose:
         <DialogHeader>
           <DialogTitle>{t("plans.limitTitle")}</DialogTitle>
           <DialogDescription>
-            {t(`plans.limitBody_${kind}`, { plan: t(`plans.name_${plan.id}`), count: max ?? 0 })}
+            {testEnded ? t("plans.setupEnded") : t(`plans.limitBody_${kind}`, { plan: t(`plans.name_${plan.id}`), count: max ?? 0 })}
             {kind === "stores" ? ` ${t("plans.closeHint")}` : ` ${t("plans.deactivateHint")}`}
           </DialogDescription>
         </DialogHeader>

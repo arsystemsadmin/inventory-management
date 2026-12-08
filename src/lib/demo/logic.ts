@@ -7,7 +7,7 @@
  */
 import { stockStatus } from "@/lib/format";
 import type { CartResult, Item, PaymentInput, SellResult } from "@/lib/types";
-import { planById, planThatFits } from "@/lib/plans";
+import { planStatus, planThatFits } from "@/lib/plans";
 import {
   newId, type DemoApproval, type DemoItem, type DemoShift, type DemoState, type DemoStore, type DemoUser,
 } from "./store";
@@ -366,7 +366,8 @@ export const activeEmployees = (s: DemoState, businessId: string) =>
 /** Older demo businesses have no plan saved: use the smallest one that fits them. */
 export function demoPlan(s: DemoState, businessId: string) {
   const b = s.businesses.find((x) => x.id === businessId);
-  return planById(b?.plan) ?? planThatFits(openStores(s, businessId), activeEmployees(s, businessId));
+  if (b?.plan) return planStatus(b.plan, b.plan_ends_at).plan ?? planThatFits(openStores(s, businessId), activeEmployees(s, businessId));
+  return planThatFits(openStores(s, businessId), activeEmployees(s, businessId));
 }
 function checkStoreLimit(s: DemoState, businessId: string) {
   const max = demoPlan(s, businessId).stores;

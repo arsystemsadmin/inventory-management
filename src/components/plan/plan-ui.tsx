@@ -1,6 +1,7 @@
 "use client";
 
-import { Check, Crown, Mail, Sparkles } from "lucide-react";
+import Link from "next/link";
+import { ArrowLeft, Check, ChevronRight, Crown, Mail, Sparkles } from "lucide-react";
 import { LocalTime } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -65,8 +66,8 @@ export function PlanGrid({ current, compact = false }: { current?: Plan | null; 
   );
 }
 
-/** Settings → Plan (owners): current plan, usage, the other plans and how to upgrade. */
-export function PlanCard() {
+/** Plan page body: current plan, usage, every plan and how to upgrade. */
+function PlanDetails() {
   const t = useT();
   const { plan, businessName, storesUsed, employeesUsed, testActive, testEnded, endsAt } = usePlan();
   if (!plan) return null; // plans not set up in this database yet
@@ -106,11 +107,11 @@ export function PlanCard() {
         <Usage label={t("plans.openStores")} used={storesUsed} max={plan.stores} />
         <Usage label={t("plans.activeEmployees")} used={employeesUsed} max={plan.employees} />
       </div>
-      <PlanGrid current={testEnded ? null : plan} compact />
+      <PlanGrid current={testEnded ? null : plan} />
       <p className="text-xs text-muted-foreground">{t("plans.allFeatures")}</p>
       {(next || testEnded) && (
-        <Button asChild variant="outline">
-          <a href={upgradeHref(businessName, testEnded ? null : next!.id)}><Mail /> {testEnded ? t("plans.choosePlan") : t("plans.contactUpgrade")}</a>
+        <Button asChild size="lg">
+          <a href={upgradeHref(businessName, testEnded ? null : next!.id)}><Mail /> {testEnded ? t("plans.choosePlan") : t("plans.upgradePlan")}</a>
         </Button>
       )}
     </div>
@@ -139,6 +140,7 @@ export function UpgradeDialog({ open, onClose, kind }: { open: boolean; onClose:
           </DialogDescription>
         </DialogHeader>
         <PlanGrid current={plan} compact />
+        <Link href="/plan" onClick={onClose} className="w-fit text-sm font-medium text-emerald-700 hover:underline">{t("plans.seeAll")}</Link>
         {next && (
           <Button asChild size="lg">
             <a href={upgradeHref(businessName, next.id)}><Mail /> {t("plans.upgradeTo", { plan: t(`plans.name_${next.id}`) })}</a>
@@ -146,5 +148,49 @@ export function UpgradeDialog({ open, onClose, kind }: { open: boolean; onClose:
         )}
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The Plan page: back link, title and the details. */
+export function PlanPageView() {
+  const t = useT();
+  const { plan } = usePlan();
+  return (
+    <div className="mx-auto grid w-full max-w-4xl gap-4">
+      <Link href="/settings" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-4 rtl:rotate-180" /> {t("nav.settings")}
+      </Link>
+      <h1 className="text-2xl font-semibold">{t("plans.pageTitle")}</h1>
+      {plan ? <PlanDetails /> : <p className="text-sm text-muted-foreground">{t("plans.notSetUp")}</p>}
+    </div>
+  );
+}
+
+/** Settings → Plan: just the current plan and usage, with a link to the Plan page. */
+export function PlanCard() {
+  const t = useT();
+  const { plan, storesUsed, employeesUsed, testActive, testEnded, endsAt } = usePlan();
+  if (!plan) return null;
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center gap-2">
+        {testActive ? <Sparkles className="size-5 text-emerald-600" /> : <Crown className="size-5 text-amber-500" />}
+        <span className="text-lg font-semibold">
+          {testActive ? t("plans.setupTitle") : testEnded ? t("plans.baseLimits") : t(`plans.name_${plan.id}`)}
+        </span>
+        {!testActive && !testEnded && <span className="text-sm text-muted-foreground">· ₪{plan.priceIls} / {t("plans.month")}</span>}
+      </div>
+      {testActive && endsAt && <p className="text-sm">{t("plans.setupUntil")} <b><LocalTime iso={endsAt} mode="date" /></b></p>}
+      {testEnded && <p className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900">{t("plans.setupEnded")}</p>}
+      {!testActive && (
+        <div className="grid gap-2">
+          <Usage label={t("plans.openStores")} used={storesUsed} max={plan.stores} />
+          <Usage label={t("plans.activeEmployees")} used={employeesUsed} max={plan.employees} />
+        </div>
+      )}
+      <Link href="/plan" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
+        {t("plans.viewDetails")} <ChevronRight className="size-4 rtl:rotate-180" />
+      </Link>
+    </div>
   );
 }

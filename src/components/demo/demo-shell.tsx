@@ -93,7 +93,8 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           employeesUsed={activeEmployees(snap.state, user.business_id)}
         >
         <ActiveStoreProvider
-          stores={visibleStores(snap.state, user).sort((a, b) => a.name.localeCompare(b.name)).map(({ id, name, status }) => ({ id, name, status }))}
+          stores={visibleStores(snap.state, user).sort((a, b) => a.name.localeCompare(b.name))
+            .map(({ id, name, status, inventory_locked_at }) => ({ id, name, status, live: !!inventory_locked_at }))}
           defaultStoreId={user.default_store_id ?? null}
         >
         <AppShellView

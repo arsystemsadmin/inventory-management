@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertTriangle, CalendarDays, MapPin } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { NewStoreButton } from "@/components/stores/new-store-button";
+import { SetupToggle } from "@/components/stores/setup-toggle";
 import { SetupBadge, StoreStatusBadge, StoreTypeBadge } from "@/components/stores/store-badges";
 import { formatMoney, formatStoreDate } from "@/lib/format";
 import type { Store } from "@/lib/types";
@@ -38,8 +39,8 @@ export function StoresView({
           const today = sales.get(s.id);
           const a = alertCounts[s.id] ?? 0;
           return (
-            <Link key={s.id} href={`/stores/${s.id}`} className="block">
-              <Card className="h-full transition-shadow hover:shadow-md">
+            <Card key={s.id} className="flex h-full flex-col overflow-hidden transition-shadow hover:shadow-md">
+              <Link href={`/stores/${s.id}`} className="block flex-1">
                 <CardHeader>
                   <CardTitle className="text-lg">{s.name}</CardTitle>
                   <div className="flex flex-wrap gap-1.5">
@@ -64,8 +65,14 @@ export function StoresView({
                     )}
                   </div>
                 </CardContent>
-              </Card>
-            </Link>
+              </Link>
+              {isOwner && s.status !== "closed" && (
+                <div className="flex items-center justify-between gap-2 border-t px-6 py-2.5">
+                  <span className="text-xs text-muted-foreground">{t("storeSetup.label")}</span>
+                  <SetupToggle storeId={s.id} live={!!s.inventory_locked_at} size="sm" />
+                </div>
+              )}
+            </Card>
           );
         })}
       </div>

@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StoreFormDialog } from "./store-form-dialog";
+import { SetupToggle } from "./setup-toggle";
 import type { Store } from "@/lib/types";
 import { useT } from "@/i18n/client";
 
@@ -23,17 +24,17 @@ export function SetupBanner({ store, isOwner, itemCount }: { store: Store; isOwn
       if (res.ok) { toast.success(res.message); setConfirming(false); } else toast.error(res.error);
     });
 
-  if (locked) {
-    return isOwner ? (
-      <div className="flex flex-wrap items-center gap-3 rounded-lg border bg-muted/40 px-3 py-2 text-sm">
-        <Lock className="size-4" />
-        <span className="flex-1">{t("setup.lockedNote")}</span>
-        <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => actions.reopenSetup(store.id))}>
-          <LockOpen /> {t("setup.reopen")}
-        </Button>
+  // Owners: one switch for both states (In setup / Live).
+  if (isOwner && store.status !== "closed") {
+    return (
+      <div className={`flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${locked ? "bg-muted/40" : "border-violet-200 bg-violet-50 text-violet-900"}`}>
+        {locked ? <Lock className="size-4 shrink-0" /> : <LockOpen className="size-4 shrink-0" />}
+        <span className="min-w-0 flex-1">{locked ? t("setup.lockedNote") : <><b>{t("setup.modeTitle")}</b> {t("setup.modeBody")}</>}</span>
+        <SetupToggle storeId={store.id} live={locked} />
       </div>
-    ) : null;
+    );
   }
+  if (locked) return null;
   return (
     <div className="grid gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-3 text-sm text-violet-900 sm:flex sm:items-center">
       <div className="flex-1">

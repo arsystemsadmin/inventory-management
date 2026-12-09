@@ -129,6 +129,19 @@ const en = {
     wholeCart: "applies to every item in this checkout",
     privacy: "Private: only people with access to this store can see it.",
   },
+  storeSetup: {
+    label: "Store mode", inSetup: "In setup", live: "Live",
+    toLiveTitle: "Make this store live?",
+    toLiveBody: "Staff can still sell and add stock. Editing items or removing stock will need your approval. You can switch back to setup any time.",
+    toLiveYes: "Yes, make it live",
+    toSetupTitle: "Put this store back in setup?",
+    toSetupBody: "Staff will be able to edit items and remove stock without asking you. Use this while (re)building inventory.",
+    toSetupYes: "Yes, back to setup",
+  },
+  storePicker: {
+    label: "Store you're working in", workingIn: "Working in", manage: "Manage stores",
+    allCount_one: "{{count}} open store", allCount_other: "{{count}} open stores", noneOpen: "No open stores.",
+  },
   plans: {
     title: "Plan", name_base: "Base", name_standard: "Standard", name_pro: "Pro", name_ultra: "Ultra",
     month: "month", current: "Current",
@@ -145,6 +158,8 @@ const en = {
     closeHint: "Close a store you no longer use, or upgrade to add more.",
     deactivateHint: "Deactivate someone who no longer works with you, or upgrade to add more.",
     upgradeTo: "Upgrade to {{plan}}",
+    pageTitle: "Your plan", viewDetails: "View plan details", upgradePlan: "Upgrade plan",
+    seeAll: "See all plans", notSetUp: "Plans aren't set up yet.",
     name_test: "Setup", baseLimits: "Base limits apply", setupTitle: "Setup period",
     setupBody: "Every feature included, with unlimited stores and employees, while we set up your business together.",
     setupUntil: "Until", choosePlan: "Contact us to choose a plan",

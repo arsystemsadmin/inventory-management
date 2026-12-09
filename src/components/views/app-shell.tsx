@@ -25,17 +25,17 @@ export function AppShellView({
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
-          <Link href="/app" className="flex items-center gap-2 font-semibold shrink-0">
-            <Boxes className="size-5" />
-            <span className="truncate max-w-[7rem] sm:max-w-none">{businessName}</span>
+        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
+          <Link href="/app" className="flex min-w-0 items-center gap-2 font-semibold md:shrink-0">
+            <Boxes className="size-5 shrink-0" />
+            <bdi className="truncate">{businessName}</bdi>
           </Link>
           <AppNav variant="desktop" role={profile.role} pendingApprovals={pendingApprovals} />
-          <div className="ms-auto flex items-center gap-2 text-sm">
+          <div className="ms-auto flex shrink-0 items-center gap-2 text-sm">
             <span className="hidden sm:inline md:hidden xl:inline whitespace-nowrap text-muted-foreground">
               {profile.full_name} · {profile.role === "owner" ? t("common.owner") : t("common.employee")}
             </span>
-            <StoreSwitcher />
+            <StoreSwitcher isOwner={profile.role === "owner"} />
             <LanguageSwitcher className="hidden sm:inline-flex" />
           </div>
         </div>

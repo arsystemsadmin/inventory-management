@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 
 import { ACTIVE_STORE_COOKIE } from "@/lib/active-store-cookie";
 
-export type ActiveStoreOption = { id: string; name: string; status: string };
+export type ActiveStoreOption = { id: string; name: string; status: string; /** Out of setup (inventory locked). */ live?: boolean };
 type Ctx = {
   /** "" means all stores. */
   activeStoreId: string;

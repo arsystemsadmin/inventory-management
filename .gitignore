@@ -48,4 +48,4 @@ next-env.d.ts
 !.env.wip
 
 # Cloudflare Pages build output
-/dist-pages
+/dist

@@ -34,7 +34,7 @@ Workers & Pages → Create → **Pages** → Connect to Git → `inventory-manag
 | Production branch | `wip` |
 | Framework preset | None |
 | Build command | `npm run pages:build:wip` |
-| Build output directory | `dist-pages` |
+| Build output directory | `dist` |
 
 After the first deploy, in the Pages project → **Settings**:
 

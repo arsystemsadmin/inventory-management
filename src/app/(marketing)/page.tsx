@@ -274,13 +274,25 @@ export default async function LandingPage() {
         </div>
       </section>
 
-      <footer className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-10 text-sm text-[var(--muted)] sm:flex-row sm:items-center sm:justify-between">
-        <span>{t("landing.footer")}</span>
-        <span className="flex gap-5">
-          <a href="#features" className="text-[var(--blue)] hover:underline">{t("landing.nav.features")}</a>
-          <a href="mailto:info@arsystems.dev" className="text-[var(--blue)] hover:underline">info@arsystems.dev</a>
-          <a href="https://arsystems.dev" className="text-[var(--blue)] hover:underline">arsystems.dev</a>
-        </span>
+      <footer className="mx-auto max-w-6xl px-4 pt-14 pb-10 text-sm text-[var(--muted)]">
+        <div className="flex flex-col gap-6 border-t border-[var(--line)] pt-8 sm:flex-row sm:items-start sm:justify-between">
+          <div className="grid max-w-sm gap-2">
+            <Logo t={t} />
+            {/* Parent-brand endorsement: who builds, hosts and supports Binventory. */}
+            <p>{t("landing.brand.about")}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-x-10 gap-y-2">
+            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ink)]">Binventory</span>
+            <span className="text-xs font-semibold uppercase tracking-wide text-[var(--ink)]">AR Systems</span>
+            <a href="#features" className="hover:text-[var(--blue)]">{t("landing.nav.features")}</a>
+            <a href="https://arsystems.dev" className="hover:text-[var(--blue)]">arsystems.dev</a>
+            <a href="#pricing" className="hover:text-[var(--blue)]">{t("landing.nav.pricing")}</a>
+            <a href="mailto:info@arsystems.dev" className="hover:text-[var(--blue)]">info@arsystems.dev</a>
+            <Link href="/login" className="hover:text-[var(--blue)]">{t("landing.logIn")}</Link>
+            <span>{t("landing.brand.support")}</span>
+          </div>
+        </div>
+        <p className="mt-8 text-xs">{t("landing.brand.copyright", { year: new Date().getFullYear() })}</p>
       </footer>
     </div>
   );

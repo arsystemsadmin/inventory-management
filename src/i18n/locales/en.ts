@@ -129,6 +129,10 @@ const en = {
     wholeCart: "applies to every item in this checkout",
     privacy: "Private: only people with access to this store can see it.",
   },
+  brand: {
+    builtBy: "Built and supported by AR Systems",
+    productOf: "Binventory is a product of AR Systems",
+  },
   storeSetup: {
     label: "Store mode", inSetup: "In setup", live: "Live",
     toLiveTitle: "Make this store live?",
@@ -523,6 +527,11 @@ const en = {
         reports: { eyebrow: "Reports and export", title: "Know what really sells", body: "Best sellers by market, margins by item, and exports for your accountant." },
         managers: { eyebrow: "Managers", title: "Share the load", body: "Add managers and co-owners who can approve changes when you're away." },
       },
+    },
+    brand: {
+      about: "Binventory is built, hosted and supported by AR Systems, the team behind it from the first market to the last sale.",
+      support: "Support from the AR Systems team",
+      copyright: "© {{year}} AR Systems. Binventory is an AR Systems product.",
     },
     pricing: {
       title: "Simple monthly plans,", accent: "every feature included.",

@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Boxes, Check, LayoutDashboard, Package, Store, Users } from "lucide-react";
+import { ArSystemsSignature } from "@/components/brand";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
 import { useT } from "@/i18n/client";
@@ -118,6 +119,7 @@ export function OnboardingFlow({ ownerName, businessName }: { ownerName: string;
           </CardContent>
         </Card>
       )}
+      <ArSystemsSignature label={t("brand.builtBy")} className="mt-auto pt-6 text-center" />
     </main>
   );
 }

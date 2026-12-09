@@ -13,6 +13,10 @@ export async function generateMetadata(): Promise<Metadata> {
     title: "Binventory",
     description: t("meta.description"),
     applicationName: "Binventory",
+    // Parent brand: Binventory is built and published by AR Systems.
+    creator: "AR Systems",
+    publisher: "AR Systems",
+    authors: [{ name: "AR Systems", url: "https://arsystems.dev" }],
     // iPhone/iPad: open full-screen from the home screen with our icon and name.
     appleWebApp: { capable: true, title: "Binventory", statusBarStyle: "default" },
     formatDetection: { telephone: false },

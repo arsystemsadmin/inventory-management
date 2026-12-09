@@ -136,6 +136,10 @@ const he = {
     wholeCart: "חלה על כל הפריטים בתשלום הזה",
     privacy: "פרטי: רק מי שיש לו גישה לחנות הזו יכול לראות.",
   },
+  brand: {
+    builtBy: "פותח ונתמך על ידי AR Systems",
+    productOf: "Binventory הוא מוצר של AR Systems",
+  },
   storeSetup: {
     label: "מצב החנות", inSetup: "בהקמה", live: "פעילה",
     toLiveTitle: "להפוך את החנות לפעילה?",
@@ -532,6 +536,11 @@ const he = {
         reports: { eyebrow: "דוחות וייצוא", title: "יודעים מה באמת נמכר", body: "רבי מכר לפי שוק, רווחיות לפי פריט, וייצוא לרואה החשבון." },
         managers: { eyebrow: "מנהלים", title: "מחלקים את העומס", body: "מוסיפים מנהלים ושותפים שיכולים לאשר שינויים כשאתם לא שם." },
       },
+    },
+    brand: {
+      about: "Binventory מפותח, מתארח ונתמך על ידי AR Systems, הצוות שמלווה אתכם מהשוק הראשון ועד המכירה האחרונה.",
+      support: "תמיכה מצוות AR Systems",
+      copyright: "© {{year}} AR Systems. ‏Binventory הוא מוצר של AR Systems.",
     },
     pricing: {
       title: "מסלולים חודשיים פשוטים,", accent: "כל האפשרויות כלולות.",

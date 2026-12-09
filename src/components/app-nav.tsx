@@ -133,6 +133,7 @@ function MobileNav({
             <span className="text-sm text-muted-foreground">{t("common.language")}</span>
             <LanguageSwitcher />
           </div>
+          <p className="px-3 pt-2 pb-1 text-center text-[11px] text-muted-foreground">{t("brand.productOf")}</p>
         </div>
       )}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t bg-background/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">

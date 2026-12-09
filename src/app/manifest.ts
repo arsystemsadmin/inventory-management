@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
     id: "/app",
     name: "Binventory",
     short_name: "Binventory",
-    description: "Inventory, sales and shifts for pop-up stores.",
+    description: "Inventory, sales and shifts for pop-up stores. By AR Systems.",
     start_url: "/app",
     scope: "/",
     display: "standalone",

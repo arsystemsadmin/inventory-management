@@ -3,6 +3,7 @@
 import { useEffect, useState, useTransition } from "react";
 import { Building2, Globe, Smartphone, Store, UserRound } from "lucide-react";
 import { InstallCard } from "@/components/pwa/install-prompt";
+import { ArSystemsSignature } from "@/components/brand";
 import { PlanCard } from "@/components/plan/plan-ui";
 import { usePlan } from "@/lib/plan-context";
 import { toast } from "sonner";
@@ -177,6 +178,7 @@ export function SettingsView({
           {pending ? t("common.saving") : t("common.save")}
         </Button>
       </div>
+      <ArSystemsSignature label={t("brand.productOf")} className="pt-2 text-center" />
     </div>
   );
 }

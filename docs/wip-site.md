@@ -25,24 +25,25 @@ What the seed creates:
 - Simulator card terminals: "Port terminal" and "Dizengoff terminal".
 - Two card payments waiting in **Sales → Unmatched payments**.
 
-## 2. Cloudflare worker (once)
+## 2. Cloudflare Pages project (once)
 
-Workers & Pages → **Create** → Import a repository → `inventory-management`:
+Workers & Pages → Create → **Pages** → Connect to Git → `inventory-management`:
 
 | Setting | Value |
 |---|---|
-| Project name | `binventory-wip` |
 | Production branch | `wip` |
-| Build command | `npm run cf:build:wip` |
-| Deploy command | `npm run cf:deploy:wip` |
+| Framework preset | None |
+| Build command | `npm run pages:build:wip` |
+| Build output directory | `dist-pages` |
 
-Then on the `binventory-wip` worker → **Settings → Variables and secrets**:
+After the first deploy, in the Pages project → **Settings**:
 
-- Add **Secret** `SUPABASE_SERVICE_ROLE_KEY` = the test project's secret key
-  (Supabase → Project Settings → API Keys → secret). Never the production one.
-- `PAYMENTS_SIMULATOR=1` comes from `wrangler.jsonc` (env `wip`); nothing to add.
-
-The custom domain `wip.binventory.arsystems.dev` is created on first deploy.
+- **Runtime → Compatibility flags**: `nodejs_compat` (Production and Preview).
+  **Compatibility date**: `2025-09-01`. Then retry the deployment.
+- **Variables and secrets**: add **Secret** `SUPABASE_SERVICE_ROLE_KEY` = the test
+  project's secret key (never the production one), and plain text
+  `PAYMENTS_SIMULATOR` = `1`.
+- **Custom domains**: add `wip.binventory.arsystems.dev`.
 
 ## 3. Try card payments
 

@@ -46,3 +46,6 @@ next-env.d.ts
 .dev.vars*
 !.env.production
 !.env.wip
+
+# Cloudflare Pages build output
+/dist-pages

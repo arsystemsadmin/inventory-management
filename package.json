@@ -17,7 +17,8 @@
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf:build:wip": "cp .env.wip .env.production.local && opennextjs-cloudflare build",
-    "cf:deploy:wip": "opennextjs-cloudflare deploy --env wip"
+    "cf:deploy:wip": "opennextjs-cloudflare deploy --env wip",
+    "pages:build:wip": "bash scripts/build-pages-wip.sh"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.17",

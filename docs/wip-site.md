@@ -1,6 +1,6 @@
 # Test site: wip.binventory.arsystems.dev
 
-The `dev` branch deploys to its own Cloudflare worker (`binventory-wip`) and its
+The `wip` branch deploys to its own Cloudflare worker (`binventory-wip`) and its
 own Supabase project, so nothing there touches real stores. Work is merged to
 `main` only once it's approved.
 
@@ -32,7 +32,7 @@ Workers & Pages → **Create** → Import a repository → `inventory-management
 | Setting | Value |
 |---|---|
 | Project name | `binventory-wip` |
-| Production branch | `dev` |
+| Production branch | `wip` |
 | Build command | `npm run cf:build:wip` |
 | Deploy command | `npm run cf:deploy:wip` |
 

@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Boxes, Check, LayoutDashboard, Package, Store, Users } from "lucide-react";
 import { ArSystemsSignature } from "@/components/brand";
+import { AcceptCardsPrompt } from "@/components/payments/add-terminal-dialog";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
 import { useT } from "@/i18n/client";
@@ -115,6 +116,8 @@ export function OnboardingFlow({ ownerName, businessName }: { ownerName: string;
           <CardContent className="grid gap-2">
             <Button size="lg" asChild><Link href={`/stores/${storeId}`}><Package /> {t("onboarding.addProducts")}</Link></Button>
             <Button size="lg" variant="outline" asChild><Link href="/employees"><Users /> {t("onboarding.addEmployees")}</Link></Button>
+            {/* Optional, one sheet: take card payments at this store. Hidden where terminals aren't available. */}
+            {storeId && <AcceptCardsPrompt storeId={storeId} storeName={f.name.trim()} compact />}
             <Button size="lg" variant="ghost" asChild><Link href="/dashboard"><LayoutDashboard /> {t("onboarding.toDashboard")}</Link></Button>
           </CardContent>
         </Card>

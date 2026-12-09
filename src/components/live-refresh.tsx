@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { formatMoney, isolate, variantLabel } from "@/lib/format";
 import { tClient } from "@/i18n/client";
 
-type Table = "sales" | "items" | "time_entries" | "approval_requests" | "stores";
+type Table = "sales" | "items" | "time_entries" | "approval_requests" | "stores" | "payment_events" | "payment_requests";
 
 /**
  * Subscribes to Supabase Realtime for the given tables and re-renders the

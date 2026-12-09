@@ -10,6 +10,8 @@ import { SaleProofButton } from "@/components/sales/sale-proof-button";
 import { SalesChart } from "@/components/sales/sales-chart";
 import { PieBreakdown } from "@/components/sales/pie-breakdown";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
+import { UnmatchedPayments } from "@/components/sales/unmatched-payments";
+import type { PaymentEvent } from "@/lib/payments/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -27,10 +29,12 @@ const creditOf = (s: Sale) => s.credit_cents ?? (s.payment_method === "credit" ?
 const otherOf = (s: Sale) => s.other_cents ?? (s.payment_method === "other" ? s.total_cents : 0);
 
 export function SalesView({
-  sales, stores, peopleNames, pendingVoidIds, isOwner, range, store, asOf,
+  sales, stores, peopleNames, pendingVoidIds, isOwner, range, store, asOf, unmatched = [], terminalNames = {},
 }: {
   sales: Sale[]; stores: { id: string; name: string }[]; peopleNames: Record<string, string>;
   pendingVoidIds: string[]; isOwner: boolean; range: SalesRange; store?: string; asOf: string;
+  /** Card payments waiting to be matched to items (card terminals). */
+  unmatched?: PaymentEvent[]; terminalNames?: Record<string, string>;
 }) {
   const t = useT();
   const router = useRouter();
@@ -160,6 +164,8 @@ export function SalesView({
           <X className="size-3.5" /> {t("sales.clearFilters")}
         </button>
       )}
+
+      <UnmatchedPayments events={unmatched} terminalNames={terminalNames} />
 
       {/* The list comes first; the rest folds away. */}
       <CollapsibleSection

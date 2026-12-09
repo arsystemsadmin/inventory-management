@@ -8,6 +8,7 @@ import { DemoSalesPage } from "@/components/demo/demo-pages";
 import { SalesView } from "@/components/views/sales-view";
 import { parseSalesRange, salesRangeStart } from "@/lib/sales-range";
 import type { Sale } from "@/lib/types";
+import type { PaymentEvent } from "@/lib/payments/types";
 import { getT } from "@/i18n/server";
 
 export async function generateMetadata() {
@@ -42,11 +43,19 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     return all;
   };
 
-  const [sales, { data: stores }, { data: people }, { data: pendingVoids }] = await Promise.all([
+  const [sales, { data: stores }, { data: people }, { data: pendingVoids }, unmatchedRes, terminalsRes] = await Promise.all([
     loadSales(),
     supabase.from("stores").select("id, name").order("name"),
     supabase.from("profiles").select("id, full_name"),
     supabase.from("approval_requests").select("sale_id").eq("kind", "void_sale").eq("status", "pending"),
+    // Card terminals (migration 19): payments waiting to be matched. Errors (no table yet) = none.
+    (() => {
+      let q = supabase.from("payment_events").select("*").eq("status", "unmatched").eq("kind", "payment")
+        .order("occurred_at", { ascending: false }).limit(100);
+      if (store) q = q.eq("store_id", store);
+      return q;
+    })(),
+    supabase.from("payment_terminals").select("id, name"),
   ]);
 
   return (
@@ -60,8 +69,10 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         range={range}
         store={store}
         asOf={new Date().toISOString()}
+        unmatched={(unmatchedRes.error ? [] : unmatchedRes.data ?? []) as PaymentEvent[]}
+        terminalNames={Object.fromEntries((terminalsRes.error ? [] : terminalsRes.data ?? []).map((x) => [x.id, x.name]))}
       />
-      <LiveRefresh tables={["sales"]} toastSales={profile.role === "owner"} currentUserId={profile.id} />
+      <LiveRefresh tables={["sales", "payment_events"]} toastSales={profile.role === "owner"} currentUserId={profile.id} />
     </>
   );
 }

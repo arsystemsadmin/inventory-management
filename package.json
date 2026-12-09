@@ -15,7 +15,9 @@
     "test": "npm run test:db && npm run test:concurrency",
     "cf:build": "opennextjs-cloudflare build",
     "cf:preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
-    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy"
+    "cf:deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
+    "cf:build:wip": "cp .env.wip .env.production.local && opennextjs-cloudflare build",
+    "cf:deploy:wip": "opennextjs-cloudflare deploy --env wip"
   },
   "dependencies": {
     "@opennextjs/cloudflare": "^1.20.17",

@@ -158,6 +158,19 @@ const rawDemoActions: AppActions = {
     return r.ok ? { ok: true, message: r.message } : r;
   },
 
+  // Card terminals need a real backend (provider webhooks): not available in the browser demo.
+  async getPaymentOptions() { return { ok: true, data: { simulator: false, ready: false } }; },
+  async quickAddTerminal() { return { ok: false, error: tr("payments.notInDemo") }; },
+  async connectProvider() { return { ok: false, error: tr("payments.notInDemo") }; },
+  async addTerminal() { return { ok: false, error: tr("payments.notInDemo") }; },
+  async updateTerminal() { return { ok: false, error: tr("payments.notInDemo") }; },
+  async removeTerminal() { return { ok: false, error: tr("payments.notInDemo") }; },
+  async listTerminals() { return { ok: true, data: [] }; },
+  async createPaymentRequest() { return { ok: false, error: tr("payments.notInDemo") }; },
+  async getPaymentRequest() { return { ok: false, error: tr("payments.notInDemo") }; },
+  async cancelPaymentRequest() { return { ok: true }; },
+  async assignPaymentEvent() { return { ok: false, error: tr("payments.notInDemo") }; },
+  async dismissPaymentEvent() { return { ok: false, error: tr("payments.notInDemo") }; },
   async setSaleProof(input) {
     const p = z.object({ saleId: uuid, proofPath: z.string().max(400_000).nullable() }).safeParse(input);
     if (!p.success) return invalid(p.error);

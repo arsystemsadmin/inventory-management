@@ -7,6 +7,10 @@ import { decideApproval, requestVoid, setSaleProof, voidSale } from "@/app/actio
 import { createEmployee, setEmployeeActive, updateEmployee } from "@/app/actions/employees";
 import { clockIn, clockOut, deleteTimeEntry, saveTimeEntry } from "@/app/actions/time";
 import { updateMySettings } from "@/app/actions/settings";
+import {
+  addTerminal, assignPaymentEvent, cancelPaymentRequest, connectProvider, createPaymentRequest, dismissPaymentEvent,
+  getPaymentOptions, getPaymentRequest, listTerminals, quickAddTerminal, removeTerminal, updateTerminal,
+} from "@/app/actions/payments";
 import { safeActions } from "@/lib/safe-call";
 
 /**
@@ -20,6 +24,8 @@ const rawServerActions = {
   createEmployee, updateEmployee, setEmployeeActive,
   clockIn, clockOut, saveTimeEntry, deleteTimeEntry,
   updateMySettings,
+  getPaymentOptions, quickAddTerminal, connectProvider, addTerminal, updateTerminal, removeTerminal, listTerminals,
+  createPaymentRequest, getPaymentRequest, cancelPaymentRequest, assignPaymentEvent, dismissPaymentEvent,
 };
 
 export type AppActions = typeof rawServerActions;

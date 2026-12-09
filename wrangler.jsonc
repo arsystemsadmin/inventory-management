@@ -11,5 +11,14 @@
   "keep_vars": true,
   // Cloudflare creates the DNS record and certificate for this hostname on
   // deploy, as long as the arsystems.dev zone is in the same account.
-  "routes": [{ "pattern": "binventory.arsystems.dev", "custom_domain": true }]
+  "routes": [{ "pattern": "binventory.arsystems.dev", "custom_domain": true }],
+  // Test site (branch "dev"): its own worker, hostname and test database.
+  // Deploy with: npx opennextjs-cloudflare deploy --env wip
+  "env": {
+    "wip": {
+      "name": "binventory-wip",
+      "routes": [{ "pattern": "wip.binventory.arsystems.dev", "custom_domain": true }],
+      "vars": { "PAYMENTS_SIMULATOR": "1" }
+    }
+  }
 }

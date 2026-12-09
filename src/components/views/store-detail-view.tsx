@@ -6,6 +6,7 @@ import { InventoryView, type InventoryStore } from "@/components/inventory/inven
 import { LocalTime } from "@/components/local-time";
 import { PaymentBadge } from "@/components/sales/payment-badge";
 import { SetupBanner, StoreOwnerActions } from "@/components/stores/store-admin";
+import { AcceptCardsPrompt } from "@/components/payments/add-terminal-dialog";
 import { StoreStatusBadge, StoreTypeBadge } from "@/components/stores/store-badges";
 import { formatMoney, formatStoreDate, variantLabel } from "@/lib/format";
 import type { Item, PaymentMethod, Role, Store } from "@/lib/types";
@@ -52,6 +53,7 @@ export function StoreDetailView({
       </div>
 
       <SetupBanner store={s} isOwner={isOwner} itemCount={items.filter((i) => !i.archived).length} />
+      {isOwner && s.status !== "closed" && <AcceptCardsPrompt storeId={s.id} storeName={s.name} />}
 
       <InventoryView items={items} stores={stores} role={role} fixedStoreId={s.id} />
 

@@ -4,6 +4,8 @@
 export type Translate = (key: string, options?: Record<string, unknown>) => string;
 
 const CODES = [
+  // More specific codes first: matching is "message contains code", in this order.
+  "TERMINAL_NOT_FOUND", "TERMINAL_BUSY", "PAYMENT_NOT_FOUND", "PAYMENT_ALREADY_HANDLED",
   "OUT_OF_STOCK", "INVALID_QUANTITY", "ITEM_NOT_FOUND", "ITEM_ARCHIVED", "STORE_CLOSED", "NOT_STORE_MEMBER",
   "NOT_AUTHENTICATED", "OWNER_ONLY", "SALE_NOT_FOUND", "SALE_ALREADY_VOIDED", "EDIT_REQUIRES_APPROVAL",
   "STOCK_REMOVAL_REQUIRES_APPROVAL", "ARCHIVE_REQUIRES_APPROVAL", "REQUEST_ALREADY_PENDING", "ALREADY_DECIDED",

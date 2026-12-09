@@ -9,6 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { StockBadge } from "@/components/stock-badge";
 import { PaymentPicker, usePayment } from "@/components/sales/payment-picker";
 import { ProofField } from "@/components/sales/proof-field";
+import { TerminalWait } from "@/components/sales/terminal-wait";
+import { useTerminals } from "@/lib/payments/use-terminals";
+import { useRouter } from "next/navigation";
 import { addToCart, openCart } from "@/lib/cart";
 import { ItemThumb } from "./item-thumb";
 import { cn } from "@/lib/utils";
@@ -55,9 +58,12 @@ export function SellDialog({
   const selectedPrice = variants.find((v) => v.id === selectedId)?.price_cents ?? item?.price_cents ?? 0;
   const pay = usePayment(qty * selectedPrice);
   const [proof, setProof] = useState<string | null>(null);
+  // Card terminal: the open payment request while we wait for the card.
+  const [waiting, setWaiting] = useState<{ id: string; amountCents: number; terminalName: string; label: string } | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
-    if (item) { setSelectedId(item.id); setQty(1); pay.reset(); setProof(null); }
+    if (item) { setSelectedId(item.id); setQty(1); pay.reset(); setProof(null); setWaiting(null); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
 
@@ -65,6 +71,7 @@ export function SellDialog({
     () => variants.find((v) => v.id === selectedId) ?? item,
     [variants, selectedId, item],
   );
+  const terminals = useTerminals(selected?.store_id ?? null);
   if (!item || !selected) return null;
 
   const max = selected.quantity;
@@ -81,7 +88,16 @@ export function SellDialog({
   const confirm = () => {
     if (!pay.valid) return;
     const method = pay.method;
+    const label = `${qty} × ${isolate(selected.name)}${variantLabel(selected.size, selected.color) ? ` (${variantLabel(selected.size, selected.color)})` : ""}`;
     startTransition(async () => {
+      if (method === "terminal") {
+        // Send the total to the card terminal; the sale is recorded when the card is approved.
+        const res = await actions.createPaymentRequest({ terminalId: pay.terminalId, lines: [{ itemId: selected.id, quantity: qty }] });
+        if (!res.ok) { toast.error(res.error); return; }
+        setWaiting({ id: res.data!.id, amountCents: res.data!.amountCents, label,
+          terminalName: terminals.find((x) => x.id === pay.terminalId)?.name ?? "" });
+        return;
+      }
       const res = await actions.sellItem({ itemId: selected.id, quantity: qty, payment: pay.input(), proofPath: proof });
       if (!res.ok) { toast.error(res.error); return; }
       announceSale(res.data!, method, t);
@@ -109,6 +125,21 @@ export function SellDialog({
   return (
     <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
+        {waiting ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>{t("sell.title", { name: isolate(selected.name) })}</DialogTitle>
+              <DialogDescription>{waiting.label}</DialogDescription>
+            </DialogHeader>
+            <TerminalWait requestId={waiting.id} amountCents={waiting.amountCents} terminalName={waiting.terminalName}
+              onBack={() => setWaiting(null)}
+              onApproved={() => {
+                toast.success(t("sell.sold", { label: waiting.label }), { description: `${formatMoney(waiting.amountCents)} · ${t("payments.cardTerminal")}` });
+                router.refresh();
+                setTimeout(onClose, 900);
+              }} />
+          </>
+        ) : (<>
         <DialogHeader className="flex-row items-center gap-3">
           <ItemThumb path={selected.variation_image_path ?? selected.variant_image_path ?? selected.image_path ?? variants.find((v) => v.image_path)?.image_path}
             alt={selected.name} className="size-16" />
@@ -181,15 +212,18 @@ export function SellDialog({
 
         {mode === "sell" && (
           <>
-            <PaymentPicker state={pay} />
-            <ProofField value={proof} onChange={setProof} businessId={selected.business_id} storeId={selected.store_id} disabled={pending} />
+            <PaymentPicker state={pay} terminals={terminals} />
+            {pay.method !== "terminal" && (
+              <ProofField value={proof} onChange={setProof} businessId={selected.business_id} storeId={selected.store_id} disabled={pending} />
+            )}
           </>
         )}
 
         {mode === "sell" ? (
           <div className="grid gap-2">
             <Button size="xl" variant="success" disabled={pending || max === 0 || qty > max || !pay.valid} onClick={confirm}>
-              {max === 0 ? t("sell.outOfStock") : pending ? t("sell.selling") : t("sell.confirm", { label: `${qty} × ${variantLabel(selected.size, selected.color) || isolate(selected.name)}` })}
+              {max === 0 ? t("sell.outOfStock") : pending ? t("sell.selling")
+                : pay.method === "terminal" ? t("payments.chargeOnTerminal", { amount: formatMoney(qty * selected.price_cents) }) : t("sell.confirm", { label: `${qty} × ${variantLabel(selected.size, selected.color) || isolate(selected.name)}` })}
             </Button>
             <Button size="lg" variant="outline" disabled={pending || max === 0 || qty > max} onClick={addLine}>
               <ShoppingCart /> {t("cart.addMore")}
@@ -200,6 +234,7 @@ export function SellDialog({
             <ShoppingCart /> {max === 0 ? t("sell.outOfStock") : t("cart.addToCart", { label: `${qty} × ${variantLabel(selected.size, selected.color) || isolate(selected.name)}` })}
           </Button>
         )}
+        </>)}
       </DialogContent>
     </Dialog>
   );

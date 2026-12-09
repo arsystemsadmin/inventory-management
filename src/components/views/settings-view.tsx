@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Building2, Globe, Smartphone, Store, UserRound } from "lucide-react";
+import Link from "next/link";
+import { Building2, ChevronRight, Globe, Nfc, Smartphone, Store, UserRound } from "lucide-react";
 import { InstallCard } from "@/components/pwa/install-prompt";
 import { ArSystemsSignature } from "@/components/brand";
 import { PlanCard } from "@/components/plan/plan-ui";
@@ -133,6 +134,20 @@ export function SettingsView({
           )}
         </CardContent>
       </Card>
+
+      {isOwner && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><Nfc className="size-4" /> {t("payments.setupTitle")}</CardTitle>
+            <CardDescription>{t("payments.settingsCard")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/settings/payments" className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
+              {t("payments.manage")} <ChevronRight className="size-4 rtl:rotate-180" />
+            </Link>
+          </CardContent>
+        </Card>
+      )}
 
       {isOwner && plan && (
         <Card>

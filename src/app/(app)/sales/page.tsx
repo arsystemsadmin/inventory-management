@@ -10,6 +10,9 @@ import { parseSalesRange, salesRangeStart } from "@/lib/sales-range";
 import type { Sale } from "@/lib/types";
 import type { PaymentEvent } from "@/lib/payments/types";
 import { getT } from "@/i18n/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { loadReceiptSettings } from "@/lib/receipts/issue";
+import { toReceiptInfo, type ReceiptInfo, type ReceiptRow } from "@/lib/receipts/types";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -58,6 +61,15 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
     supabase.from("payment_terminals").select("id, name"),
   ]);
 
+  // Receipts (migration 20). Errors (no table yet) = none.
+  const [{ data: receiptRows }, receiptSettings] = await Promise.all([
+    supabase.from("receipts").select("*").gte("created_at", since).limit(5000),
+    createAdminClient().then((a) => (a ? loadReceiptSettings(a, profile.business_id) : null)).catch(() => null),
+  ]);
+  const receipts: Record<string, ReceiptInfo> = Object.fromEntries(
+    ((receiptRows ?? []) as ReceiptRow[]).map((r) => [r.sale_ref, toReceiptInfo(r)]),
+  );
+
   return (
     <>
       <SalesView
@@ -71,8 +83,10 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         asOf={new Date().toISOString()}
         unmatched={(unmatchedRes.error ? [] : unmatchedRes.data ?? []) as PaymentEvent[]}
         terminalNames={Object.fromEntries((terminalsRes.error ? [] : terminalsRes.data ?? []).map((x) => [x.id, x.name]))}
+        receipts={receipts}
+        receiptsOn={!!receiptSettings && receiptSettings.provider !== "none"}
       />
-      <LiveRefresh tables={["sales", "payment_events"]} toastSales={profile.role === "owner"} currentUserId={profile.id} />
+      <LiveRefresh tables={["sales", "payment_events", "receipts"]} toastSales={profile.role === "owner"} currentUserId={profile.id} />
     </>
   );
 }

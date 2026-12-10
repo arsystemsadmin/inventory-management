@@ -1,4 +1,5 @@
 import "server-only";
+import { autoIssueReceipt } from "@/lib/receipts/issue";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ADAPTERS } from "./providers";
 import type { ProviderId, ProviderMessage } from "./types";
@@ -56,7 +57,13 @@ async function applyMessage(admin: SupabaseClient, conn: Connection, m: Provider
       const { data: req } = await admin.from("payment_requests").select("id, business_id, terminal_id").eq("id", m.requestId).maybeSingle();
       if (req && req.business_id === conn.business_id && (!terminal || req.terminal_id === terminal.id)) {
         const { data } = await admin.rpc("complete_payment_request", { p_request_id: req.id, p_event_id: ev.id });
-        return { type: m.type, status: (data as { status?: string } | null)?.status ?? "error" };
+        const res = data as { status?: string; cart_id?: string } | null;
+        const status = res?.status ?? "error";
+        if (status === "matched" && res?.cart_id) {
+          const { data: done } = await admin.from("payment_requests").select("requested_by").eq("id", req.id).maybeSingle();
+          await autoIssueReceipt(admin, conn.business_id, res.cart_id, done?.requested_by ?? null);
+        }
+        return { type: m.type, status };
       }
     }
     return { type: m.type, status: "unmatched" };

@@ -1,5 +1,6 @@
 "use client";
 
+import { ReceiptHost } from "@/components/sales/receipt-dialog";
 import Link from "next/link";
 import { Boxes } from "lucide-react";
 import { AppNav } from "@/components/app-nav";
@@ -44,6 +45,7 @@ export function AppShellView({
       <InstallBanner />
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-40 md:pb-24">{children}</main>
       {floating}
+      <ReceiptHost />
       <AppNav variant="mobile" role={profile.role} pendingApprovals={pendingApprovals} />
     </div>
   );

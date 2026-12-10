@@ -11,6 +11,8 @@ import { SalesChart } from "@/components/sales/sales-chart";
 import { PieBreakdown } from "@/components/sales/pie-breakdown";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { UnmatchedPayments } from "@/components/sales/unmatched-payments";
+import { ReceiptButton } from "@/components/sales/receipt-dialog";
+import type { ReceiptInfo } from "@/lib/receipts/types";
 import type { PaymentEvent } from "@/lib/payments/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,11 +32,14 @@ const otherOf = (s: Sale) => s.other_cents ?? (s.payment_method === "other" ? s.
 
 export function SalesView({
   sales, stores, peopleNames, pendingVoidIds, isOwner, range, store, asOf, unmatched = [], terminalNames = {},
+  receipts = {}, receiptsOn = false,
 }: {
   sales: Sale[]; stores: { id: string; name: string }[]; peopleNames: Record<string, string>;
   pendingVoidIds: string[]; isOwner: boolean; range: SalesRange; store?: string; asOf: string;
   /** Card payments waiting to be matched to items (card terminals). */
   unmatched?: PaymentEvent[]; terminalNames?: Record<string, string>;
+  /** Receipts by sale reference (cart id, else sale id). */
+  receipts?: Record<string, ReceiptInfo>; receiptsOn?: boolean;
 }) {
   const t = useT();
   const router = useRouter();
@@ -197,6 +202,9 @@ export function SalesView({
                       <div className="font-semibold tabular-nums">{formatMoney(s.total_cents)}</div>
                       {s.quantity > 1 && <div className="text-xs text-muted-foreground">{t("sales.each", { price: formatMoney(s.unit_price_cents) })}</div>}
                     </div>
+                    {receiptsOn && !s.voided_at && (
+                      <ReceiptButton saleRef={s.cart_id ?? s.id} receipt={receipts[s.cart_id ?? s.id]} totalLabel={formatMoney(s.total_cents)} />
+                    )}
                     <SaleProofButton sale={s} label={label} />
                     {!s.voided_at && (
                       <SaleRowActions saleId={s.id} label={label} isOwner={isOwner} pendingRequest={pendingSet.has(s.id)} />

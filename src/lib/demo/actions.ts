@@ -159,6 +159,11 @@ const rawDemoActions: AppActions = {
   },
 
   // Card terminals need a real backend (provider webhooks): not available in the browser demo.
+  async getReceiptSettings() { return { ok: false, error: tr("receipts.notInDemo") }; },
+  async saveReceiptSettings() { return { ok: false, error: tr("receipts.notInDemo") }; },
+  async testMorning() { return { ok: false, error: tr("receipts.notInDemo") }; },
+  async issueReceiptFor() { return { ok: false, error: tr("receipts.notInDemo") }; },
+  async receiptsEnabled() { return { ok: true, data: { enabled: false, auto: false } }; },
   async getPaymentOptions() { return { ok: true, data: { simulator: false, ready: false } }; },
   async quickAddTerminal() { return { ok: false, error: tr("payments.notInDemo") }; },
   async connectProvider() { return { ok: false, error: tr("payments.notInDemo") }; },

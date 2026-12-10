@@ -11,6 +11,21 @@ import { variantLabel } from "@/lib/format";
 import { cartSchema, itemFields, newItemSchema, proofPath as proofSchema, newItemsSchema, paymentSchema, qty, STORAGE_IMAGE_PATH, uuid } from "@/lib/validation";
 import { getTr } from "@/i18n/server";
 import { logged } from "@/lib/error-log";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { autoIssueReceipt } from "@/lib/receipts/issue";
+import { toReceiptInfo } from "@/lib/receipts/types";
+
+/** Issues the receipt when the business has auto-issue on. Never fails the sale. */
+async function receiptFor(saleRef: string) {
+  try {
+    const profile = await getCurrentProfile();
+    if (!profile) return null;
+    const row = await autoIssueReceipt(await createAdminClient(), profile.business_id, saleRef, profile.id);
+    return row ? toReceiptInfo(row) : null;
+  } catch {
+    return null;
+  }
+}
 
 const badImage = (p: string | null | undefined) => !!p && !STORAGE_IMAGE_PATH.test(p);
 
@@ -57,7 +72,9 @@ async function sellItemImpl(input: {
   if (error) return { ok: false, error: friendlyError(error, tr) };
   revalidateInventory();
   revalidatePath("/sales");
-  return { ok: true, data: data as SellResult };
+  const result = data as SellResult;
+  result.receipt = await receiptFor(result.sale_id);
+  return { ok: true, data: result };
 }
 
 /** Several variations in one checkout, all or nothing (sell_cart). */
@@ -85,7 +102,9 @@ async function sellCartImpl(input: { lines: CartLineInput[]; payment: PaymentInp
   if (error) return { ok: false, error: friendlyError(error, tr) };
   revalidateInventory();
   revalidatePath("/sales");
-  return { ok: true, data: data as CartResult };
+  const result = data as CartResult;
+  result.receipt = await receiptFor(result.cart_id);
+  return { ok: true, data: result };
 }
 
 async function createItemImpl(input: unknown): Promise<ActionResult> {

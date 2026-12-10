@@ -95,10 +95,12 @@ export type SellResult = {
   quantity_after: number;
   status_before: StockStatus;
   status_after: StockStatus;
+  /** Set when a receipt was issued automatically. */
+  receipt?: import("@/lib/receipts/types").ReceiptInfo | null;
 };
 
 /** One checkout of several lines (each line is its own sale row). */
-export type CartResult = { cart_id: string; total_cents: number; lines: SellResult[] };
+export type CartResult = { cart_id: string; total_cents: number; lines: SellResult[]; receipt?: import("@/lib/receipts/types").ReceiptInfo | null };
 export type CartLineInput = { itemId: string; quantity: number };
 
 /** Result of adding variations: duplicates of existing ones are skipped, not errors. */

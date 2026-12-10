@@ -10,7 +10,9 @@ export async function updateSession(request: NextRequest) {
   const isAuthPage = AUTH_PATHS.some((p) => path === p || path.startsWith(`${p}/`));
   // /auth/callback must be reachable before a session exists (email links).
   // Payment providers call /api/payments/... with their own signatures (no user session).
-  const isPublic = isAuthPage || path === "/" || path === "/auth/callback" || path.startsWith("/api/payments/");
+  const isPublic = isAuthPage || path === "/" || path === "/auth/callback" || path.startsWith("/api/payments/")
+    // Receipt slips (/r/…) and employee invites (/join/…) open without signing in.
+    || path.startsWith("/r/") || path.startsWith("/join/");
 
   // Demo mode (no backend configured): auth happens in the browser.
   if (!supabaseConfigured) return response;

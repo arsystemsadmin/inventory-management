@@ -18,11 +18,19 @@ import { cn } from "@/lib/utils";
 import { formatMoney, isolate, STOCK_ORDER, variantLabel } from "@/lib/format";
 import type { Item, PaymentMethod, SellResult } from "@/lib/types";
 import { useT } from "@/i18n/client";
+import { openReceipt } from "@/components/sales/receipt-dialog";
 
 /**
  * Fast sale confirmation: pick the variant (size/color), the quantity, confirm.
  * `variants` = all active rows with the same product name in the same store.
  */
+/** "Receipt" button on a sale toast (when one was issued automatically). */
+export function receiptToastAction(receipt: SellResult["receipt"], totalLabel: string, t: ReturnType<typeof useT>) {
+  if (!receipt) return {};
+  if (receipt.status === "failed") toast.warning(t("receipts.autoFailed"), { description: receipt.error ?? undefined });
+  return { action: { label: t("receipts.title"), onClick: () => openReceipt({ saleRef: receipt.saleRef, receipt, totalLabel }) }, duration: 8000 };
+}
+
 /** Success toast for one sold line, plus a warning if it just ran low or out. */
 export function announceSale(r: SellResult, method: PaymentMethod, t: ReturnType<typeof useT>, quiet = false) {
   const v = variantLabel(r.size, r.color);
@@ -30,6 +38,7 @@ export function announceSale(r: SellResult, method: PaymentMethod, t: ReturnType
   if (!quiet) {
     toast.success(t("sell.sold", { label: `${r.quantity_sold} × ${name}` }), {
       description: `${formatMoney(r.total_cents)} · ${t(`payment.${method}`)} · ${t("common.left", { count: r.quantity_after })}`,
+      ...receiptToastAction(r.receipt, formatMoney(r.total_cents), t),
     });
   }
   if (r.status_after !== "OK" && STOCK_ORDER[r.status_after] < STOCK_ORDER[r.status_before]) {

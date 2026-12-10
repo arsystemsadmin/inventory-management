@@ -23,7 +23,7 @@ import { usePathname } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { announceSale, SellDialog } from "@/components/inventory/sell-dialog";
+import { announceSale, receiptToastAction, SellDialog } from "@/components/inventory/sell-dialog";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { StockBadge } from "@/components/stock-badge";
 
@@ -142,6 +142,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
       const r = res.data!;
       toast.success(t("cart.sold", { count: r.lines.reduce((n, l) => n + l.quantity_sold, 0) }), {
         description: `${formatMoney(r.total_cents)} · ${t(`payment.${method}`)}`,
+        ...receiptToastAction(r.receipt, formatMoney(r.total_cents), t),
       });
       r.lines.forEach((l) => announceSale(l, method, t, true)); // low / out warnings only
       clearCart();

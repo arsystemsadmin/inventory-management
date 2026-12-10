@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { Building2, ChevronRight, Globe, Nfc, Smartphone, Store, UserRound } from "lucide-react";
+import { Building2, ChevronRight, Globe, Nfc, ReceiptText, Smartphone, Store, UserRound } from "lucide-react";
 import { InstallCard } from "@/components/pwa/install-prompt";
 import { ArSystemsSignature } from "@/components/brand";
 import { PlanCard } from "@/components/plan/plan-ui";
@@ -144,6 +144,20 @@ export function SettingsView({
           <CardContent>
             <Link href="/settings/payments" className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
               {t("payments.manage")} <ChevronRight className="size-4 rtl:rotate-180" />
+            </Link>
+          </CardContent>
+        </Card>
+      )}
+
+      {isOwner && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2"><ReceiptText className="size-4" /> {t("receipts.setupTitle")}</CardTitle>
+            <CardDescription>{t("receipts.settingsCard")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Link href="/settings/receipts" className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
+              {t("receipts.manage")} <ChevronRight className="size-4 rtl:rotate-180" />
             </Link>
           </CardContent>
         </Card>

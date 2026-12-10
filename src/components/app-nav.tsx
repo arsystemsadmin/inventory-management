@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard, Store, Package, Receipt, ClipboardCheck, Users, Wallet, Clock, Settings, Menu, X,
+  LayoutDashboard, Store, Package, Receipt, ClipboardCheck, Users, Wallet, Clock, Settings, Menu, X, CalendarCheck,
 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { cn } from "@/lib/utils";
@@ -16,6 +16,7 @@ const OWNER = [
   { href: "/stores", label: "nav.stores", icon: Store },
   { href: "/inventory", label: "nav.inventory", icon: Package },
   { href: "/sales", label: "nav.sales", icon: Receipt },
+  { href: "/closing", label: "nav.closing", icon: CalendarCheck },
   { href: "/approvals", label: "nav.approvals", icon: ClipboardCheck },
   { href: "/employees", label: "nav.employees", icon: Users },
   { href: "/payroll", label: "nav.payroll", icon: Wallet },
@@ -26,6 +27,7 @@ const EMPLOYEE = [
   { href: "/inventory", label: "nav.inventory", icon: Package },
   { href: "/sales", label: "nav.sales", icon: Receipt },
   { href: "/clock", label: "nav.clock", icon: Clock },
+  { href: "/closing", label: "nav.closing", icon: CalendarCheck },
   { href: "/approvals", label: "nav.requests", icon: ClipboardCheck },
   { href: "/settings", label: "nav.settings", icon: Settings },
 ] as const;

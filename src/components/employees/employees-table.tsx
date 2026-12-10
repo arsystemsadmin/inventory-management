@@ -8,11 +8,15 @@ import { EmployeeDialog, type EmployeeRow } from "./employee-dialog";
 import { useT } from "@/i18n/client";
 import { UpgradeDialog } from "@/components/plan/plan-ui";
 import { usePlan } from "@/lib/plan-context";
+import { InvitePanel } from "./invite-panel";
+import type { InviteRow } from "@/app/actions/invites";
 
 export function EmployeesTable({
-  employees, stores, clockedIn,
+  employees, stores, clockedIn, invites, businessName = "",
 }: {
   employees: EmployeeRow[]; stores: { id: string; name: string }[]; clockedIn: Record<string, string>;
+  /** Invite links (migration 22); undefined = not available (demo or not migrated). */
+  invites?: InviteRow[]; businessName?: string;
 }) {
   const [editing, setEditing] = useState<EmployeeRow | null>(null);
   const [adding, setAdding] = useState(false);
@@ -23,9 +27,11 @@ export function EmployeesTable({
 
   return (
     <div className="grid gap-4">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-semibold">{t("nav.employees")}</h1>
-        <Button size="lg" onClick={() => (canAddEmployee ? setAdding(true) : setUpgrade(true))}><Plus /> {t("employees.add")}</Button>
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="me-auto text-2xl font-semibold">{t("nav.employees")}</h1>
+        {invites && canAddEmployee && <InvitePanel invites={invites} stores={stores} businessName={businessName} />}
+        <Button size="lg" variant={invites && canAddEmployee ? "outline" : "default"}
+          onClick={() => (canAddEmployee ? setAdding(true) : setUpgrade(true))}><Plus /> {t("employees.add")}</Button>
       </div>
       {plan && plan.employees !== null && (
         <p className="-mt-2 text-xs text-muted-foreground">

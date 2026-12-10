@@ -12,6 +12,7 @@ import {
   getPaymentOptions, getPaymentRequest, listTerminals, quickAddTerminal, removeTerminal, updateTerminal,
 } from "@/app/actions/payments";
 import { getReceiptSettings, issueReceiptFor, receiptsEnabled, saveReceiptSettings, testMorning } from "@/app/actions/receipts";
+import { createInvite, revokeInvite } from "@/app/actions/invites";
 import { safeActions } from "@/lib/safe-call";
 
 /**
@@ -28,6 +29,7 @@ const rawServerActions = {
   getPaymentOptions, quickAddTerminal, connectProvider, addTerminal, updateTerminal, removeTerminal, listTerminals,
   createPaymentRequest, getPaymentRequest, cancelPaymentRequest, assignPaymentEvent, dismissPaymentEvent,
   getReceiptSettings, saveReceiptSettings, testMorning, issueReceiptFor, receiptsEnabled,
+  createInvite, revokeInvite,
 };
 
 export type AppActions = typeof rawServerActions;

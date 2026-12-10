@@ -5,6 +5,7 @@ import { EmployeesTable } from "@/components/employees/employees-table";
 import { LiveRefresh } from "@/components/live-refresh";
 import { DemoEmployeesPage } from "@/components/demo/demo-pages";
 import { getT } from "@/i18n/server";
+import type { InviteRow } from "@/app/actions/invites";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -22,6 +23,12 @@ export default async function EmployeesPage() {
     supabase.from("stores").select("id, name").order("name"),
     supabase.from("time_entries").select("profile_id, store_id").is("clock_out", null),
   ]);
+  // Invite links (migration 22). Errors (no table yet) = feature hidden.
+  const [invitesRes, { data: biz }] = await Promise.all([
+    supabase.from("employee_invites").select("*").is("revoked_at", null).gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false }).limit(20),
+    supabase.from("businesses").select("name").single(),
+  ]);
   const rate = new Map((pay ?? []).map((p) => [p.profile_id, p.hourly_rate_cents]));
   const employees = (profiles ?? []).map((p) => ({
     ...p,
@@ -31,7 +38,8 @@ export default async function EmployeesPage() {
   const clockedIn = Object.fromEntries((open ?? []).map((t) => [t.profile_id, t.store_id]));
   return (
     <>
-      <EmployeesTable employees={employees} stores={stores ?? []} clockedIn={clockedIn} />
+      <EmployeesTable employees={employees} stores={stores ?? []} clockedIn={clockedIn}
+        invites={invitesRes.error ? undefined : ((invitesRes.data ?? []) as InviteRow[])} businessName={biz?.name ?? ""} />
       <LiveRefresh tables={["time_entries"]} />
     </>
   );

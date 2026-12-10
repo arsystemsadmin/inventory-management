@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronDown, ChevronRight, PackagePlus, Plus, Rows3, Search } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight, PackagePlus, Plus, Rows3, Search, Barcode } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -178,6 +178,9 @@ export function InventoryView({
             <Button size="lg" onClick={() => setAdding(true)}><Plus /> {t("inventory.addProduct")}</Button>
             <Button size="lg" variant="outline" asChild>
               <Link href="/inventory/setup"><Rows3 /> {t("bulk.open")}</Link>
+            </Button>
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/inventory/labels"><Barcode /> {t("labels.title")}</Link>
             </Button>
           </div>
         )}

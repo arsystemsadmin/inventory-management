@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { ArrowLeft, Loader2, Minus, Plus, Search, ShoppingBag, ShoppingCart, Trash2 } from "lucide-react";
+import { ArrowLeft, Loader2, Minus, Plus, ScanLine, Search, ShoppingBag, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/i18n/client";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, isolate, variantLabel } from "@/lib/format";
-import { cartTotal, cartUnits, clearCart, onOpenCart, refreshCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
+import { addToCart, cartTotal, cartUnits, clearCart, onOpenCart, openCart, refreshCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
 import { PaymentPicker, usePayment } from "@/components/sales/payment-picker";
@@ -25,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { announceSale, receiptToastAction, SellDialog } from "@/components/inventory/sell-dialog";
 import { ItemThumb } from "@/components/inventory/item-thumb";
+import { CameraScanner, useScannerGun } from "@/components/barcodes/camera-scanner";
 import { StockBadge } from "@/components/stock-badge";
 
 export type QuickSellStore = { id: string; name: string; status: string };
@@ -74,6 +75,42 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   // On a product or color page, the button sells that product directly.
   const target = useSellTarget();
   const [directSell, setDirectSell] = useState<{ item: Item; variants: Item[] } | null>(null);
+  const [scanning, setScanning] = useState(false);
+  useEffect(() => { if (!open) setScanning(false); }, [open]);
+
+  /** A scanned code: find that item in the store and put one in the cart. */
+  const addByCode = (code: string, items: Item[], store: string) => {
+    const c = code.trim().toLowerCase();
+    const item = items.find((i) => i.store_id === store && !i.archived && (i.sku ?? "").toLowerCase() === c);
+    if (!item) { toast.error(t("scan.notFound", { code })); return false; }
+    const v = variantLabel(item.size, item.color);
+    const label = `${isolate(item.name)}${v ? ` (${v})` : ""}`;
+    if (item.quantity <= 0) { toast.error(t("scan.outOfStock", { name: label })); return false; }
+    const before = cart.find((l) => l.item.id === item.id)?.quantity ?? 0;
+    const now = addToCart(item, 1);
+    if (now === before) { toast.warning(t("scan.noMore", { name: label })); return false; }
+    toast.success(t("scan.added", { name: label }), {
+      description: `${formatMoney(item.price_cents)} · ${t("cart.items", { count: units + 1 })}`,
+      action: { label: t("cart.view"), onClick: () => openCart() },
+    });
+    return true;
+  };
+
+  // A scanner gun used while the sell sheet is closed: add straight to the cart.
+  useScannerGun(async (code) => {
+    if (open && view === "browse" && data) { addByCode(code, data.items, storeId); return; }
+    try {
+      const d = data ?? (await load());
+      if (!data) setData({ ...d, stores: d.stores.filter((x) => x.status !== "closed") });
+      let remembered = "";
+      try { remembered = window.localStorage.getItem(STORE_KEY) ?? ""; } catch { /* ignore */ }
+      const open_ = d.stores.filter((x) => x.status !== "closed");
+      const store = storeId || [activeStoreId, remembered].find((id) => id && open_.some((x) => x.id === id)) || open_[0]?.id || "";
+      addByCode(code, d.items, store);
+    } catch {
+      toast.error(t("quickSell.loadFailed"));
+    }
+  });
 
   const openPicker = async (startOn: "browse" | "cart" = "browse") => {
     setOpen(true);
@@ -159,6 +196,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     <>
       {!hidden && <button
         type="button"
+        data-print-hide
         onClick={() => (target ? setDirectSell(target) : openPicker(cart.length ? "cart" : "browse"))}
         aria-label={target ? t("sell.title", { name: target.item.name }) : cart.length ? t("cart.buttonWithCount", { count: units }) : t("quickSell.button")}
         className={cn(
@@ -274,10 +312,22 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                       {data.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                     </NativeSelect>
                   )}
-                  <div className="relative">
-                    <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("quickSell.searchPlaceholder")} className="ps-9" />
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+                      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("quickSell.searchPlaceholder")} className="ps-9"
+                        onKeyDown={(e) => {
+                          // A scanner gun typing into the search box: Enter adds the exact code.
+                          if (e.key === "Enter" && q.trim() && addByCode(q, data.items, storeId)) setQ("");
+                        }} />
+                    </div>
+                    <Button type="button" variant={scanning ? "default" : "outline"} onClick={() => setScanning((v) => !v)}>
+                      <ScanLine /> {t("scan.button")}
+                    </Button>
                   </div>
+                  {scanning && (
+                    <CameraScanner onCode={(code) => addByCode(code, data.items, storeId)} onClose={() => setScanning(false)} />
+                  )}
                   {products.length === 0 ? (
                     <p className="py-6 text-center text-sm text-muted-foreground">{t("quickSell.noProducts")}</p>
                   ) : (

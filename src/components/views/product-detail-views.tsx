@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronRight, MoreHorizontal, Pencil, Plus, ShoppingBag, Undo2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, MoreHorizontal, Pencil, Plus, ShoppingBag, Undo2, Barcode } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -224,6 +224,10 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
           <div className="text-sm text-muted-foreground">
             {[t("sell.inStock", { count: product.quantity }), store?.name, product.category].filter(Boolean).join(" · ")}
           </div>
+          <Link href={`/inventory/labels?store=${anchor.store_id}&name=${encodeURIComponent(product.name)}`}
+            className="inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
+            <Barcode className="size-4" /> {t("labels.printProduct")}
+          </Link>
           {product.outCount > 0 && active.length > 0 && (
             <div className="text-sm font-medium text-red-700">{t("inventory.soldOutCount", { count: product.outCount })}</div>
           )}
@@ -395,6 +399,10 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
           <div className="text-sm text-muted-foreground">
             {t("sell.inStock", { count: group?.quantity ?? 0 })} · {t("inventory.sizes", { count: sizes.length })}
           </div>
+          <Link href={`/inventory/labels?store=${anchor.store_id}&name=${encodeURIComponent(product.name)}&color=${encodeURIComponent(anchor.color ?? "")}`}
+            className="inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
+            <Barcode className="size-4" /> {t("labels.printColor")}
+          </Link>
         </div>
       </div>
 

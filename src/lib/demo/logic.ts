@@ -217,6 +217,13 @@ function checkSku(s: DemoState, storeId: string, sku: string | null, exceptId?: 
   }
 }
 
+/** Same as the database: an in-store EAN-13 starting with 2. */
+export function newItemCode() {
+  const d = "2" + Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join("");
+  const sum = [...d].reduce((n, c, i) => n + Number(c) * (i % 2 ? 3 : 1), 0);
+  return d + ((10 - (sum % 10)) % 10);
+}
+
 export function createItem(s: DemoState, uid: string | null, input: ItemFields & { store_id: string; quantity: number }) {
   const u = requireUser(s, uid);
   if (!canAccessStore(s, u, input.store_id)) fail("NOT_STORE_MEMBER");
@@ -225,6 +232,7 @@ export function createItem(s: DemoState, uid: string | null, input: ItemFields &
   const store = s.stores.find((x) => x.id === input.store_id)!;
   const item: DemoItem = {
     ...input, image_path: input.image_path ?? null, variant_image_path: input.variant_image_path ?? null, variation_image_path: input.variation_image_path ?? null, id: newId(), business_id: store.business_id, store_id: store.id, archived: false,
+    sku: input.sku?.trim() || newItemCode(),
     created_at: nowIso(), updated_at: nowIso(), created_by: u.id, updated_by: u.id,
   };
   s.items.push(item);

@@ -108,3 +108,9 @@
 .landing details > summary { list-style: none; }
 .landing details > summary::-webkit-details-marker { display: none; }
 .landing details[open] .faq-plus { transform: rotate(45deg); }
+
+/* Printing (barcode labels, receipts): only the page content. */
+@media print {
+  body > div header, body > div nav, [data-print-hide], [data-sonner-toaster] { display: none !important; }
+  main { padding: 0 !important; max-width: none !important; }
+}

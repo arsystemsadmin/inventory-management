@@ -14,6 +14,7 @@ import {
 import { getReceiptSettings, issueReceiptFor, receiptsEnabled, saveReceiptSettings, testMorning } from "@/app/actions/receipts";
 import { createInvite, revokeInvite } from "@/app/actions/invites";
 import { closeDay, getDaySummary } from "@/app/actions/closing";
+import { importCardReport } from "@/app/actions/card-import";
 import { safeActions } from "@/lib/safe-call";
 
 /**
@@ -32,6 +33,7 @@ const rawServerActions = {
   getReceiptSettings, saveReceiptSettings, testMorning, issueReceiptFor, receiptsEnabled,
   createInvite, revokeInvite,
   getDaySummary, closeDay,
+  importCardReport,
 };
 
 export type AppActions = typeof rawServerActions;

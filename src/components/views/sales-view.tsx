@@ -2,7 +2,8 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Search, X } from "lucide-react";
+import Link from "next/link";
+import { FileUp, Search, X } from "lucide-react";
 import { LocalTime } from "@/components/local-time";
 import { SaleRowActions } from "@/components/sales/sale-row-actions";
 import { PaymentBadge } from "@/components/sales/payment-badge";
@@ -171,6 +172,11 @@ export function SalesView({
       )}
 
       <UnmatchedPayments events={unmatched} terminalNames={terminalNames} />
+      {isOwner && (
+        <Link href="/sales/import" className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground underline">
+          <FileUp className="size-4" /> {t("cardImport.button")}
+        </Link>
+      )}
 
       {/* The list comes first; the rest folds away. */}
       <CollapsibleSection

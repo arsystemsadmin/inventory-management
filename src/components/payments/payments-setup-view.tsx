@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import Link from "next/link";
-import { ArrowLeft, Check, Copy, Eye, EyeOff, Mail, Nfc, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Check, Copy, Eye, EyeOff, FileUp, Mail, Nfc, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,6 +50,16 @@ export function PaymentsSetupView({ connections, terminals, stores, simulator, w
       {!demo && !notMigrated && <QuickAdd stores={stores} terminals={terminals} />}
       {(demo || notMigrated) && (
         <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{demo ? t("payments.notInDemo") : t("payments.notMigrated")}</p>
+      )}
+
+      {!demo && (
+        <Link href="/sales/import" className="flex items-center gap-3 rounded-xl border px-3 py-3 hover:bg-muted/50">
+          <span className="grid size-9 place-items-center rounded-lg bg-muted"><FileUp className="size-4" /></span>
+          <span className="grid">
+            <span className="font-medium">{t("cardImport.title")}</span>
+            <span className="text-xs text-muted-foreground">{t("cardImport.formats")}</span>
+          </span>
+        </Link>
       )}
 
       <Card>

@@ -10,7 +10,10 @@ own Supabase project, so nothing there touches real stores. Work is merged to
 2. Paste all of `supabase/wip/setup.sql` → **Run**.
 3. New query → paste `supabase/wip/seed.sql` → **Run**.
    The result table shows the logins and the generated password. Save it.
-4. **Authentication → URL Configuration**: set Site URL to
+4. Updates: paste all of `supabase/wip/update-20-25.sql` → **Run** (receipts,
+   barcodes, invites, closing, card report import, sale changes and refunds).
+   Safe to run again.
+5. **Authentication → URL Configuration**: set Site URL to
    `https://wip.binventory.arsystems.dev` and add it to Redirect URLs.
 
 What the seed creates:
@@ -54,3 +57,18 @@ After the first deploy, in the Pages project → **Settings**:
 4. Charge an amount straight in the simulator → it appears in
    **Sales → Unmatched payments** → **Assign** it to items.
 5. **Refund** a transaction in the simulator → the sale is voided, stock returns.
+
+## 4. Try the newer features
+
+- **Receipts**: Settings → Receipts → "Built-in slip" (no account needed) or
+  Morning (Green Invoice) with an API key from Morning → sell → receipt button.
+- **Barcodes**: Inventory → Labels → print. Quick sell → Scan (camera) or a USB
+  scanner gun anywhere.
+- **Invite link**: Employees → Invite link → open it on a phone, enter a name,
+  email, password → lands on Clock in.
+- **End of day**: Closing → count the drawer → Close the day → share on WhatsApp.
+- **Card report**: Sales → Import card report → upload a CSV/Excel export.
+- **Change a sale**: Sales → Change on a sale → Change items (a higher total asks
+  you to collect the difference; a lower one goes to the owner when an
+  employee does it) or Refund (anyone; items go back to stock, refunds are
+  listed in their own section and taken off the cash expected at closing).

@@ -161,6 +161,10 @@ const rawDemoActions: AppActions = {
   // Card terminals need a real backend (provider webhooks): not available in the browser demo.
   async getDaySummary() { return { ok: false, error: tr("closing.notInDemo") }; },
   async closeDay() { return { ok: false, error: tr("closing.notInDemo") }; },
+  async getSaleChangeData() { return { ok: false, error: tr("saleChange.notInDemo") }; },
+  async exchangeSale() { return { ok: false, error: tr("saleChange.notInDemo") }; },
+  async requestSaleExchange() { return { ok: false, error: tr("saleChange.notInDemo") }; },
+  async refundSale() { return { ok: false, error: tr("saleChange.notInDemo") }; },
   async importCardReport() { return { ok: false, error: tr("cardImport.notInDemo") }; },
   async createInvite() { return { ok: false, error: tr("invites.notInDemo") }; },
   async revokeInvite() { return { ok: false, error: tr("invites.notInDemo") }; },

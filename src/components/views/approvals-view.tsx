@@ -6,9 +6,9 @@ import { formatMoney, variantLabel } from "@/lib/format";
 import { useT } from "@/i18n/client";
 
 export type ApprovalReq = {
-  id: string; kind: "archive_item" | "void_sale" | "edit_item"; status: "pending" | "approved" | "rejected";
+  id: string; kind: "archive_item" | "void_sale" | "edit_item" | "exchange_sale"; status: "pending" | "approved" | "rejected";
   item_id: string | null; sale_id: string | null; store_id: string; reason: string | null;
-  changes: Record<string, string | number | null> | null; requested_by: string; requested_at: string;
+  changes: Record<string, unknown> | null; requested_by: string; requested_at: string;
   decided_at: string | null; decision_note: string | null;
 };
 type ItemLite = { id: string; name: string; size: string | null; color: string | null; quantity: number } & Record<string, unknown>;
@@ -42,6 +42,10 @@ export function ApprovalsView({
   const done = sorted.filter((r) => r.status !== "pending");
 
   const describe = (r: ApprovalReq) => {
+    if (r.kind === "exchange_sale") {
+      const c = (r.changes ?? {}) as { old_total_cents?: number; new_total_cents?: number };
+      return t("approvals.changeSale", { from: formatMoney(c.old_total_cents ?? 0), to: formatMoney(c.new_total_cents ?? 0) });
+    }
     if (r.kind === "void_sale") {
       const s = saleById.get(r.sale_id!);
       return s ? t("approvals.voidSaleOf", { label: `${s.quantity} × ${s.item_name}${variantLabel(s.size, s.color) ? ` (${variantLabel(s.size, s.color)})` : ""} · ${formatMoney(s.total_cents)}` }) : t("approvals.voidSale");
@@ -80,6 +84,30 @@ export function ApprovalsView({
             ))}
           </ul>
         )}
+        {r.kind === "exchange_sale" && r.changes && (() => {
+          const c = r.changes as {
+            lines?: { item_name: string; size: string | null; color: string | null; quantity: number; unit_price_cents: number }[];
+            old_total_cents?: number; new_total_cents?: number; payment_method?: string; payment_other?: string | null;
+          };
+          const back = (c.old_total_cents ?? 0) - (c.new_total_cents ?? 0);
+          const sold = r.sale_id ? saleById.get(r.sale_id) : null;
+          return (
+            <div className="grid gap-1 rounded-md bg-muted/60 px-3 py-2 text-sm">
+              {sold && <div className="text-muted-foreground">{t("approvals.changeFrom", { label: `${sold.quantity} × ${sold.item_name}` })}</div>}
+              <div className="font-medium">{t("approvals.changeTo")}</div>
+              <ul className="grid gap-0.5">
+                {(c.lines ?? []).map((l, i) => (
+                  <li key={i}>{l.quantity} × {l.item_name}{variantLabel(l.size, l.color) ? ` (${variantLabel(l.size, l.color)})` : ""} · {formatMoney(l.unit_price_cents * l.quantity)}</li>
+                ))}
+              </ul>
+              {back > 0 && (
+                <div className="font-semibold">
+                  {t("approvals.giveBack", { amount: formatMoney(back), method: c.payment_method === "other" ? (c.payment_other ?? t("payment.other")) : t(`payment.${(c.payment_method ?? "cash") as "cash" | "credit" | "other"}`) })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
         {r.reason && <p className="text-sm">“{r.reason}”</p>}
         {r.decision_note && <p className="text-xs text-muted-foreground">{t("approvals.note", { note: r.decision_note })}</p>}
       </li>

@@ -9,6 +9,7 @@ import { SalesView } from "@/components/views/sales-view";
 import { parseSalesRange, salesRangeStart } from "@/lib/sales-range";
 import type { Sale } from "@/lib/types";
 import type { PaymentEvent } from "@/lib/payments/types";
+import type { SaleRefund } from "@/lib/sale-change";
 import { getT } from "@/i18n/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { loadReceiptSettings } from "@/lib/receipts/issue";
@@ -62,9 +63,15 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
   ]);
 
   // Receipts (migration 20). Errors (no table yet) = none.
-  const [{ data: receiptRows }, receiptSettings] = await Promise.all([
+  const [{ data: receiptRows }, receiptSettings, refundsRes] = await Promise.all([
     supabase.from("receipts").select("*").gte("created_at", since).limit(5000),
     createAdminClient().then((a) => (a ? loadReceiptSettings(a, profile.business_id) : null)).catch(() => null),
+    // Refunds (migration 25). Errors (no table yet) = none.
+    (() => {
+      let q = supabase.from("sale_refunds").select("*").gte("created_at", since).order("created_at", { ascending: false }).limit(2000);
+      if (store) q = q.eq("store_id", store);
+      return q;
+    })(),
   ]);
   const receipts: Record<string, ReceiptInfo> = Object.fromEntries(
     ((receiptRows ?? []) as ReceiptRow[]).map((r) => [r.sale_ref, toReceiptInfo(r)]),
@@ -85,8 +92,9 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         terminalNames={Object.fromEntries((terminalsRes.error ? [] : terminalsRes.data ?? []).map((x) => [x.id, x.name]))}
         receipts={receipts}
         receiptsOn={!!receiptSettings && receiptSettings.provider !== "none"}
+        refunds={(refundsRes.error ? [] : refundsRes.data ?? []) as SaleRefund[]}
       />
-      <LiveRefresh tables={["sales", "payment_events", "receipts"]} toastSales={profile.role === "owner"} currentUserId={profile.id} />
+      <LiveRefresh tables={["sales", "payment_events", "receipts", "sale_refunds"]} toastSales={profile.role === "owner"} currentUserId={profile.id} />
     </>
   );
 }

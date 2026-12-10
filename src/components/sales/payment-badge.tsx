@@ -16,9 +16,9 @@ const ICONS = { cash: Banknote, credit: CreditCard, split: Split, other: Wallet 
 
 /** Small badge showing how a sale was paid. Older sales without a method count as cash. */
 export function PaymentBadge({
-  method, cashCents, creditCents, otherName, showAmounts = false, className,
+  method, cashCents, creditCents, otherCents, otherName, showAmounts = false, className,
 }: {
-  method?: PaymentMethod | null; cashCents?: number; creditCents?: number;
+  method?: PaymentMethod | null; cashCents?: number; creditCents?: number; otherCents?: number;
   /** For "other": what it was (Bit, bank transfer…). */
   otherName?: string | null;
   showAmounts?: boolean; className?: string;
@@ -27,7 +27,11 @@ export function PaymentBadge({
   const m: PaymentMethod = method ?? "cash";
   const Icon = ICONS[m];
   const detail = m === "split" && cashCents != null && creditCents != null
-    ? `${formatMoney(cashCents)} ${t("payment.cash")} + ${formatMoney(creditCents)} ${t("payment.credit")}`
+    ? [
+        cashCents > 0 && `${formatMoney(cashCents)} ${t("payment.cash")}`,
+        creditCents > 0 && `${formatMoney(creditCents)} ${t("payment.credit")}`,
+        (otherCents ?? 0) > 0 && `${formatMoney(otherCents ?? 0)} ${otherName || t("payment.other")}`,
+      ].filter(Boolean).join(" + ")
     : undefined;
   return (
     <span

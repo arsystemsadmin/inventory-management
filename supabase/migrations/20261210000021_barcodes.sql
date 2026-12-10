@@ -13,7 +13,7 @@ language sql immutable set search_path = '' as $$
 $$;
 
 create or replace function private.new_item_code(p_store_id uuid) returns text
-language plpgsql volatile set search_path = '' as $$
+language plpgsql volatile security definer set search_path = '' as $$
 declare v text;
 begin
   for i in 1 .. 8 loop
@@ -25,8 +25,9 @@ begin
   return v;
 end $$;
 
+-- Definer: signed-in users have no access to the private schema.
 create or replace function private.items_auto_code() returns trigger
-language plpgsql set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
 begin
   if new.sku is null or trim(new.sku) = '' then
     new.sku := private.new_item_code(new.store_id);

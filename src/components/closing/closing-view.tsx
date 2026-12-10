@@ -59,7 +59,7 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
 
   const openingC = cents(opening);
   const countedC = cents(counted);
-  const expected = (Number.isFinite(openingC) ? openingC : 0) + (summary?.cash_cents ?? 0);
+  const expected = (Number.isFinite(openingC) ? openingC : 0) + (summary?.cash_cents ?? 0) - (summary?.refund_cash_cents ?? 0);
   const diff = Number.isFinite(countedC) && counted !== "" ? countedC - expected : null;
 
   const save = () => startTransition(async () => {
@@ -77,6 +77,7 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
       `${t("closing.shareTitle", { store: storeName, day: c.day })}`,
       `${t("closing.sales")}: ${formatMoney(c.total_cents)} (${t("closing.salesCount", { count: c.sales_count })})`,
       `${t("payment.cash")}: ${formatMoney(c.cash_cents)} · ${t("payment.credit")}: ${formatMoney(c.credit_cents)}${c.other_cents ? ` · ${t("payment.other")}: ${formatMoney(c.other_cents)}` : ""}`,
+      ...((c.refund_cents ?? 0) > 0 ? [`${t("closing.refunds")}: −${formatMoney(c.refund_cents ?? 0)}`] : []),
       `${t("closing.counted")}: ${formatMoney(c.counted_cash_cents)} · ${t("closing.difference")}: ${formatMoney(c.difference_cents)}`,
       c.notes ? `${t("closing.notes")}: ${c.notes}` : "",
     ].filter(Boolean);
@@ -125,6 +126,7 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
               {row(t("payment.credit"), formatMoney(summary.credit_cents))}
               {summary.other_cents > 0 && row(t("payment.other"), formatMoney(summary.other_cents))}
               {summary.terminal_cents > 0 && row(t("closing.terminal"), formatMoney(summary.terminal_cents))}
+              {(summary.refund_cents ?? 0) > 0 && row(t("closing.refunds"), `−${formatMoney(summary.refund_cents ?? 0)}${(summary.refund_cash_cents ?? 0) > 0 ? ` (${t("payment.cash")} −${formatMoney(summary.refund_cash_cents ?? 0)})` : ""}`)}
               {summary.voided_count > 0 && row(t("closing.voided"), String(summary.voided_count))}
               {summary.people.length > 0 && (
                 <div className="py-2">

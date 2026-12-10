@@ -72,6 +72,10 @@ export type Sale = {
   payment_other?: string | null;
   /** Optional proof-of-payment photo (private storage path, or a data URL in demo mode). */
   proof_path?: string | null;
+  /** Set on lines written by "Change items" (migration 25). */
+  edited_at?: string | null;
+  /** Units of this line refunded so far (migration 25). */
+  refunded_qty?: number;
 };
 
 export type PaymentMethod = "cash" | "credit" | "split" | "other";

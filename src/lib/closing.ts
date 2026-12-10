@@ -9,6 +9,9 @@ export interface DaySummary {
   other_cents: number;
   voided_count: number;
   terminal_cents: number;
+  /** Refunds made that day (migration 25). */
+  refund_cents?: number;
+  refund_cash_cents?: number;
   people: { profile_id: string; name: string | null; total_cents: number; count: number }[];
 }
 
@@ -24,6 +27,9 @@ export interface StoreClosing {
   other_cents: number;
   voided_count: number;
   terminal_cents: number;
+  /** Refunds made that day (migration 25). */
+  refund_cents?: number;
+  refund_cash_cents?: number;
   opening_cash_cents: number;
   counted_cash_cents: number;
   difference_cents: number;

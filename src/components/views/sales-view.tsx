@@ -13,6 +13,8 @@ import { PieBreakdown } from "@/components/sales/pie-breakdown";
 import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { UnmatchedPayments } from "@/components/sales/unmatched-payments";
 import { ReceiptButton } from "@/components/sales/receipt-dialog";
+import { SaleChangeButton } from "@/components/sales/sale-change-dialog";
+import type { SaleRefund } from "@/lib/sale-change";
 import type { ReceiptInfo } from "@/lib/receipts/types";
 import type { PaymentEvent } from "@/lib/payments/types";
 import { Button } from "@/components/ui/button";
@@ -33,7 +35,7 @@ const otherOf = (s: Sale) => s.other_cents ?? (s.payment_method === "other" ? s.
 
 export function SalesView({
   sales, stores, peopleNames, pendingVoidIds, isOwner, range, store, asOf, unmatched = [], terminalNames = {},
-  receipts = {}, receiptsOn = false,
+  receipts = {}, receiptsOn = false, refunds = [],
 }: {
   sales: Sale[]; stores: { id: string; name: string }[]; peopleNames: Record<string, string>;
   pendingVoidIds: string[]; isOwner: boolean; range: SalesRange; store?: string; asOf: string;
@@ -41,11 +43,17 @@ export function SalesView({
   unmatched?: PaymentEvent[]; terminalNames?: Record<string, string>;
   /** Receipts by sale reference (cart id, else sale id). */
   receipts?: Record<string, ReceiptInfo>; receiptsOn?: boolean;
+  /** Refunds made in the period (by when the money went back). */
+  refunds?: SaleRefund[];
 }) {
   const t = useT();
   const router = useRouter();
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const pendingSet = new Set(pendingVoidIds);
+  // Lines voided because the sale's items were changed show as "replaced".
+  const editedRefs = new Set(sales.filter((s) => s.edited_at && !s.voided_at).map((s) => s.cart_id ?? s.id));
+  const shownRefunds = store ? refunds.filter((r) => r.store_id === store) : refunds;
+  const refundTotal = shownRefunds.reduce((n, r) => n + r.amount_cents, 0);
 
   // Filters that work on the loaded period (no reload needed).
   const [q, setQ] = useState("");
@@ -200,8 +208,12 @@ export function SalesView({
                       <div className={`line-clamp-2 font-medium ${s.voided_at ? "line-through text-muted-foreground" : ""}`}>{label}</div>
                       <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
                         <LocalTime iso={s.created_at} /> · {storeName.get(s.store_id)} · {peopleNames[s.sold_by] ?? "—"}
-                        {s.voided_at && <span className="font-medium text-red-700">· {t("sales.voided")}</span>}
-                        <PaymentBadge method={s.payment_method} cashCents={s.cash_cents} creditCents={s.credit_cents} otherName={s.payment_other} showAmounts className="ms-1" />
+                        {s.voided_at && (editedRefs.has(s.cart_id ?? s.id) && !s.edited_at
+                          ? <span className="font-medium text-muted-foreground">· {t("saleChange.replaced")}</span>
+                          : <span className="font-medium text-red-700">· {t("sales.voided")}</span>)}
+                        {!s.voided_at && s.edited_at && <span className="font-medium text-sky-700">· {t("saleChange.edited")}</span>}
+                        {!s.voided_at && (s.refunded_qty ?? 0) > 0 && <span className="font-medium text-amber-700">· {t("saleChange.refundedQty", { count: s.refunded_qty ?? 0 })}</span>}
+                        <PaymentBadge method={s.payment_method} cashCents={s.cash_cents} creditCents={s.credit_cents} otherCents={s.other_cents} otherName={s.payment_other} showAmounts className="ms-1" />
                       </div>
                     </div>
                     <div className="text-end">
@@ -212,6 +224,7 @@ export function SalesView({
                       <ReceiptButton saleRef={s.cart_id ?? s.id} receipt={receipts[s.cart_id ?? s.id]} totalLabel={formatMoney(s.total_cents)} />
                     )}
                     <SaleProofButton sale={s} label={label} />
+                    {!s.voided_at && <SaleChangeButton saleRef={s.cart_id ?? s.id} isOwner={isOwner} />}
                     {!s.voided_at && (
                       <SaleRowActions saleId={s.id} label={label} isOwner={isOwner} pendingRequest={pendingSet.has(s.id)} />
                     )}
@@ -229,6 +242,33 @@ export function SalesView({
         )}
       </CollapsibleSection>
 
+      {shownRefunds.length > 0 && (
+        <CollapsibleSection
+          storageKey="sales-refunds"
+          title={t("saleChange.refundsTitle")}
+          summary={`−${formatMoney(refundTotal)} · ${t("saleChange.refundsCount", { count: shownRefunds.length })} · ${t("saleChange.net", { amount: formatMoney(total - refundTotal) })}`}
+        >
+          <ul className="-mx-4 -my-3 divide-y">
+            {shownRefunds.map((r) => {
+              const v = variantLabel(r.size, r.color);
+              return (
+                <li key={r.id} className="flex items-center gap-3 px-4 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <div className="line-clamp-2 font-medium">{r.quantity} × {r.item_name}{v ? ` (${v})` : ""}</div>
+                    <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+                      <LocalTime iso={r.created_at} /> · {storeName.get(r.store_id)} · {peopleNames[r.refunded_by ?? ""] ?? "—"}
+                      · {r.method === "other" ? r.payment_other : t(`payment.${r.method}`)}
+                      {r.reason && <span className="italic">· {r.reason}</span>}
+                    </div>
+                  </div>
+                  <div className="font-semibold tabular-nums text-red-700">−{formatMoney(r.amount_cents)}</div>
+                </li>
+              );
+            })}
+          </ul>
+        </CollapsibleSection>
+      )}
+
       <CollapsibleSection storageKey="sales-summary" title={t("sales.summary")}>
         <div className="grid gap-3">
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -236,6 +276,7 @@ export function SalesView({
             {tile(t("sales.units"), String(units))}
             {tile(t("salesChart.salesCount"), String(valid.length))}
             {tile(t("sales.avgSale"), formatMoney(avg))}
+            {refundTotal > 0 && tile(t("saleChange.refundsTitle"), `−${formatMoney(refundTotal)}`, t("saleChange.net", { amount: formatMoney(total - refundTotal) }))}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <span className="inline-flex items-center gap-1"><PaymentBadge method="cash" /> <b className="tabular-nums">{formatMoney(cashTotal)}</b></span>

@@ -12,7 +12,7 @@ const en = {
   meta: { description: "Inventory for pop-up and permanent stores" },
   nav: {
     dashboard: "Dashboard", stores: "Stores", myStores: "My stores", inventory: "Inventory", sales: "Sales", closing: "Close day",
-    approvals: "Approvals", requests: "Requests", employees: "Employees", payroll: "Payroll", clock: "Clock", settings: "Settings", more: "More",
+    approvals: "Approvals", requests: "Requests", employees: "Employees", payroll: "Payroll", clock: "Clock", messages: "Messages", settings: "Settings", more: "More",
   },
   stock: { OUT: "Out", CRITICAL: "Critical", LOW: "Low", OK: "OK" },
   common: {
@@ -573,6 +573,17 @@ const en = {
     earlierShifts: "Earlier shifts", pickMonth: "Month", show: "Show", backToWeek: "Back to this week",
     shiftsIn: "Shifts in {{month}}", hoursIn: "Hours", earnedIn: "Earned", noShiftsMonth: "No shifts in this month.",
     tapForReceipt: "Tap a finished shift to get its receipt.",
+  },
+  chat: {
+    inboxNote: "One conversation with each employee. Only you and that employee can read it.",
+    withOwner: "Chat with the owner", placeholder: "Write a message…", send: "Send", sending: "Sending…",
+    retry: "Try again", sent: "Sent", seen: "Seen", seenAt: "Seen {{time}}", today: "Today", yesterday: "Yesterday",
+    you: "You", back: "Back to messages", startConversation: "No messages yet. Tap to start.",
+    empty: "No messages yet. Say hello 👋", noEmployees: "Add employees to chat with them.",
+    inactive: "This employee is inactive, so you can read the history but not send new messages.",
+    tooLong: "Messages can be up to {{max}} characters.", noEmployee: "That employee isn't active anymore.",
+    needsUpdate: "Messages need a database update. Ask the owner to run the latest update.",
+    notInDemo: "Messages are available with a real account, not in the demo.",
   },
   shiftReceipt: {
     title: "Work hours receipt", subtitleOne: "For one shift", subtitleMany: "For {{count}} shifts",

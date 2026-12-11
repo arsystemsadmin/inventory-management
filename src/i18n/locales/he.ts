@@ -17,7 +17,7 @@ const he = {
   meta: { description: "ניהול מלאי לחנויות פופ-אפ וחנויות קבועות" },
   nav: {
     dashboard: "לוח בקרה", stores: "חנויות", myStores: "החנויות שלי", inventory: "מלאי", sales: "מכירות", closing: "סגירת יום",
-    approvals: "אישורים", requests: "בקשות", employees: "עובדים", payroll: "שכר", clock: "שעון נוכחות", settings: "הגדרות", more: "עוד",
+    approvals: "אישורים", requests: "בקשות", employees: "עובדים", payroll: "שכר", clock: "שעון נוכחות", messages: "הודעות", settings: "הגדרות", more: "עוד",
   },
   stock: { OUT: "אזל", CRITICAL: "קריטי", LOW: "נמוך", OK: "תקין" },
   common: {
@@ -584,6 +584,17 @@ const he = {
     earlierShifts: "משמרות קודמות", pickMonth: "חודש", show: "הצגה", backToWeek: "חזרה לשבוע הנוכחי",
     shiftsIn: "משמרות ב{{month}}", hoursIn: "שעות", earnedIn: "הרווחת", noShiftsMonth: "אין משמרות בחודש הזה.",
     tapForReceipt: "הקישו על משמרת שהסתיימה כדי לקבל קבלה.",
+  },
+  chat: {
+    inboxNote: "שיחה אחת עם כל עובד/ת. רק את/ה והעובד/ת יכולים לקרוא אותה.",
+    withOwner: "שיחה עם הבעלים", placeholder: "כתבו הודעה…", send: "שליחה", sending: "שולח…",
+    retry: "לנסות שוב", sent: "נשלחה", seen: "נקראה", seenAt: "נקראה ב-{{time}}", today: "היום", yesterday: "אתמול",
+    you: "את/ה", back: "חזרה להודעות", startConversation: "אין עדיין הודעות. הקישו כדי להתחיל.",
+    empty: "אין עדיין הודעות. אפשר להתחיל בשלום 👋", noEmployees: "הוסיפו עובדים כדי לשוחח איתם.",
+    inactive: "העובד/ת לא פעיל/ה, אז אפשר לקרוא את ההיסטוריה אבל לא לשלוח הודעות חדשות.",
+    tooLong: "הודעה יכולה להכיל עד {{max}} תווים.", noEmployee: "העובד/ת כבר לא פעיל/ה.",
+    needsUpdate: "ההודעות דורשות עדכון של מסד הנתונים. בקשו מהבעלים להריץ את העדכון האחרון.",
+    notInDemo: "הודעות זמינות בחשבון אמיתי, לא בהדגמה.",
   },
   shiftReceipt: {
     title: "קבלה על שעות עבודה", subtitleOne: "עבור משמרת אחת", subtitleMany: "עבור {{count}} משמרות",

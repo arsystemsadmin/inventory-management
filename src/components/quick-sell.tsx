@@ -190,7 +190,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   };
 
   // Quick setup has its own bottom save bar; selling isn't needed there.
-  const hidden = pathname.startsWith("/inventory/setup");
+  const hidden = pathname.startsWith("/inventory/setup") || pathname.startsWith("/messages");
 
   return (
     <>

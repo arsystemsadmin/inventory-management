@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard, Store, Package, Receipt, ClipboardCheck, Users, Wallet, Clock, Settings, Menu, X, CalendarCheck,
+  LayoutDashboard, Store, Package, Receipt, ClipboardCheck, Users, Wallet, Clock, Settings, Menu, X, CalendarCheck, MessageCircle,
 } from "lucide-react";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { cn } from "@/lib/utils";
@@ -20,6 +20,7 @@ const OWNER = [
   { href: "/approvals", label: "nav.approvals", icon: ClipboardCheck },
   { href: "/employees", label: "nav.employees", icon: Users },
   { href: "/payroll", label: "nav.payroll", icon: Wallet },
+  { href: "/messages", label: "nav.messages", icon: MessageCircle },
   { href: "/settings", label: "nav.settings", icon: Settings },
 ] as const;
 const EMPLOYEE = [
@@ -29,40 +30,52 @@ const EMPLOYEE = [
   { href: "/clock", label: "nav.clock", icon: Clock },
   { href: "/closing", label: "nav.closing", icon: CalendarCheck },
   { href: "/approvals", label: "nav.requests", icon: ClipboardCheck },
+  { href: "/messages", label: "nav.messages", icon: MessageCircle },
   { href: "/settings", label: "nav.settings", icon: Settings },
 ] as const;
 
 // Phone tab bar: the few tabs used all day; everything else lives under "More".
 const MOBILE_MAIN: Record<Role, string[]> = {
   owner: ["/dashboard", "/inventory", "/sales", "/approvals"],
-  employee: ["/inventory", "/sales", "/clock"],
+  employee: ["/inventory", "/sales", "/clock", "/messages"],
 };
 
-export function AppNav({ role, pendingApprovals, variant }: { role: Role; pendingApprovals: number; variant: "desktop" | "mobile" }) {
+export function AppNav({
+  role, pendingApprovals, unreadMessages = 0, variant,
+}: { role: Role; pendingApprovals: number; unreadMessages?: number; variant: "desktop" | "mobile" }) {
   const pathname = usePathname();
   const t = useT();
   const items = role === "owner" ? OWNER : EMPLOYEE;
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
+  // Things waiting for this person, shown as a red count on the tab.
+  const counts: Record<string, number> = { "/approvals": pendingApprovals, "/messages": unreadMessages };
   const badge = (href: string) =>
-    href === "/approvals" && pendingApprovals > 0 ? (
+    (counts[href] ?? 0) > 0 ? (
       <span className="absolute -top-1 end-0 md:static md:ms-1 min-w-4 h-4 rounded-full bg-red-600 px-1 text-[10px] leading-4 text-white text-center">
-        {pendingApprovals}
+        {counts[href] > 99 ? "99+" : counts[href]}
       </span>
     ) : null;
 
+  // On computers Messages is an icon in the header (see MessagesButton), so the bar fits.
   if (variant === "desktop") return (
-      <nav className="hidden md:flex items-center gap-1">
-        {items.map(({ href, label, icon: Icon }) => (
+      // Every label only fits on wide screens; below that the links are icons
+      // (with a tooltip) and the current page keeps its label. The bar scrolls
+      // inside itself rather than ever widening the page.
+      <nav className="hidden md:flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+        {items.filter((i) => i.href !== "/messages").map(({ href, label, icon: Icon }) => (
           <Link
             key={href}
             href={href}
+            title={t(label)}
+            aria-label={t(label)}
             className={cn(
-              "flex items-center gap-1.5 rounded-md px-3 py-2 text-sm font-medium transition-colors",
+              "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
               isActive(href) ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <Icon className="size-4" /> {t(label)}
+            <Icon className="size-4" />
+            <span className={isActive(href) ? undefined : "hidden 2xl:inline"}>{t(label)}</span>
             {badge(href)}
           </Link>
         ))}
@@ -70,15 +83,15 @@ export function AppNav({ role, pendingApprovals, variant }: { role: Role; pendin
   );
   // Mobile: thumb-reachable bottom tab bar. Must live outside the header:
   // backdrop-filter on an ancestor would make `fixed` relative to it.
-  return <MobileNav items={items} role={role} pendingApprovals={pendingApprovals} isActive={isActive} badge={badge} />;
+  return <MobileNav items={items} role={role} counts={counts} isActive={isActive} badge={badge} />;
 }
 
 function MobileNav({
-  items, role, pendingApprovals, isActive, badge,
+  items, role, counts, isActive, badge,
 }: {
   items: readonly { href: string; label: string; icon: React.ComponentType<{ className?: string }> }[];
   role: Role;
-  pendingApprovals: number;
+  counts: Record<string, number>;
   isActive: (href: string) => boolean;
   badge: (href: string) => React.ReactNode;
 }) {
@@ -89,7 +102,7 @@ function MobileNav({
   const more = items.filter((i) => !MOBILE_MAIN[role].includes(i.href));
   const moreActive = more.some((i) => isActive(i.href));
   // Badge on "More" when something inside it needs attention.
-  const moreBadge = more.some((i) => i.href === "/approvals") && pendingApprovals > 0;
+  const moreBadge = more.some((i) => (counts[i.href] ?? 0) > 0);
 
   useEffect(() => { setOpen(false); }, [pathname]);
   useEffect(() => {
@@ -124,8 +137,8 @@ function MobileNav({
                 >
                   <Icon className="size-5 text-muted-foreground" />
                   <span className="flex-1">{t(label as never)}</span>
-                  {href === "/approvals" && pendingApprovals > 0 && (
-                    <span className="min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs leading-5 text-white">{pendingApprovals}</span>
+                  {(counts[href] ?? 0) > 0 && (
+                    <span className="min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs leading-5 text-white">{counts[href]}</span>
                   )}
                 </Link>
               </li>
@@ -161,5 +174,31 @@ function MobileNav({
         </div>
       </nav>
     </>
+  );
+}
+
+/** Header chat icon with the unread count (computers; phones use the tab bar). */
+export function MessagesButton({ unread }: { unread: number }) {
+  const pathname = usePathname();
+  const t = useT();
+  const active = pathname === "/messages" || pathname.startsWith("/messages/");
+  const label = unread > 0 ? `${t("nav.messages")} (${unread})` : t("nav.messages");
+  return (
+    <Link
+      href="/messages"
+      aria-label={label}
+      title={label}
+      className={cn(
+        "relative hidden size-9 shrink-0 items-center justify-center rounded-md md:inline-flex",
+        active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+      )}
+    >
+      <MessageCircle className="size-5" />
+      {unread > 0 && (
+        <span className="absolute -top-0.5 -end-0.5 min-w-4 h-4 rounded-full bg-red-600 px-1 text-[10px] leading-4 text-white text-center">
+          {unread > 99 ? "99+" : unread}
+        </span>
+      )}
+    </Link>
   );
 }

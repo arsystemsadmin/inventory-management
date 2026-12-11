@@ -3,7 +3,7 @@
 import { ReceiptHost } from "@/components/sales/receipt-dialog";
 import Link from "next/link";
 import { Boxes } from "lucide-react";
-import { AppNav } from "@/components/app-nav";
+import { AppNav, MessagesButton } from "@/components/app-nav";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { StoreSwitcher } from "@/components/store-switcher";
 import { InstallBanner } from "@/components/pwa/install-prompt";
@@ -12,11 +12,12 @@ import { useT } from "@/i18n/client";
 
 /** Header + navigation shared by the Supabase and browser-demo layouts. */
 export function AppShellView({
-  businessName, profile, pendingApprovals, banner, floating, children,
+  businessName, profile, pendingApprovals, unreadMessages = 0, banner, floating, children,
 }: {
   businessName: string;
   profile: Pick<Profile, "full_name" | "role">;
   pendingApprovals: number;
+  unreadMessages?: number;
   banner?: React.ReactNode;
   /** Floating controls shown on every page (the quick Sell button). */
   floating?: React.ReactNode;
@@ -26,16 +27,17 @@ export function AppShellView({
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4">
-          <Link href="/app" className="flex min-w-0 items-center gap-2 font-semibold md:shrink-0">
+        <div className="mx-auto flex h-14 max-w-6xl 2xl:max-w-[96rem] items-center gap-3 px-4">
+          <Link href="/app" className="flex min-w-0 items-center gap-2 font-semibold md:max-w-56 md:shrink-0">
             <Boxes className="size-5 shrink-0" />
             <bdi className="truncate">{businessName}</bdi>
           </Link>
-          <AppNav variant="desktop" role={profile.role} pendingApprovals={pendingApprovals} />
+          <AppNav variant="desktop" role={profile.role} pendingApprovals={pendingApprovals} unreadMessages={unreadMessages} />
           <div className="ms-auto flex shrink-0 items-center gap-2 text-sm">
-            <span className="hidden sm:inline md:hidden xl:inline whitespace-nowrap text-muted-foreground">
+            <span className="hidden sm:inline md:hidden whitespace-nowrap text-muted-foreground">
               {profile.full_name} · {profile.role === "owner" ? t("common.owner") : t("common.employee")}
             </span>
+            <MessagesButton unread={unreadMessages} />
             <StoreSwitcher isOwner={profile.role === "owner"} />
             <LanguageSwitcher className="hidden sm:inline-flex" />
           </div>
@@ -46,7 +48,7 @@ export function AppShellView({
       <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-40 md:pb-24">{children}</main>
       {floating}
       <ReceiptHost />
-      <AppNav variant="mobile" role={profile.role} pendingApprovals={pendingApprovals} />
+      <AppNav variant="mobile" role={profile.role} pendingApprovals={pendingApprovals} unreadMessages={unreadMessages} />
     </div>
   );
 }

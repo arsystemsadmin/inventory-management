@@ -22,7 +22,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     if (!count) redirect("/onboarding");
   }
   const isOwner = profile.role === "owner";
-  const [{ data: business }, { count: pending }, { data: stores }, jar, { count: employees }] = await Promise.all([
+  const [{ data: business }, { count: pending }, { data: stores }, jar, { count: employees }, { count: unread }] = await Promise.all([
     // "*": works before and after the plans migration (plan column).
     supabase.from("businesses").select("*").single(),
     supabase.from("approval_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
@@ -33,6 +33,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     isOwner
       ? supabase.from("profiles").select("id", { count: "exact", head: true }).eq("role", "employee").eq("active", true)
       : Promise.resolve({ count: 0 }),
+    // Unread chat messages from the other side (RLS limits it to visible conversations).
+    // Before the chat migration runs this errors and the count is simply empty.
+    supabase.from("chat_messages").select("id", { count: "exact", head: true }).is("read_at", null).neq("sender_id", profile.id),
   ]);
 
   return (
@@ -52,12 +55,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         businessName={business?.name ?? "Binventory"}
         profile={profile}
         pendingApprovals={pending ?? 0}
+        unreadMessages={unread ?? 0}
         floating={<QuickSell load={loadFromDatabase} />}
       >
         {children}
       </AppShellView>
-      {/* Keeps the approvals badge current for everyone. */}
+      {/* Keeps the approvals and messages badges current for everyone. */}
       <LiveRefresh tables={["approval_requests", "stores"]} />
+      {/* Separate channel, so a database without the chat table can't break the one above. */}
+      <LiveRefresh tables={["chat_messages"]} />
     </ActiveStoreProvider>
     </PlanProvider>
   );

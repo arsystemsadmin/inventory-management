@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import { Plus } from "lucide-react";
+import { FileText, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
@@ -119,9 +119,10 @@ export function TimeEntryDialog({
 }
 
 export function PayrollEntries({
-  entries, people, stores,
+  entries, people, stores, onReceipt,
 }: {
   entries: ShiftWithPay[]; people: Person[]; stores: { id: string; name: string }[];
+  onReceipt?: (entry: ShiftWithPay) => void;
 }) {
   const t = useT();
   const locale = useLocale();
@@ -142,8 +143,8 @@ export function PayrollEntries({
       {entries.length === 0 ? <p className="text-sm text-muted-foreground">{t("time.noShifts")}</p> : (
         <ul className="divide-y rounded-lg border bg-card text-sm">
           {entries.map((e) => (
-            <li key={e.id}>
-              <button type="button" onClick={() => setEditing(e)} className="flex w-full items-center gap-3 px-3 py-2.5 text-start hover:bg-muted/50">
+            <li key={e.id} className="flex items-stretch">
+              <button type="button" onClick={() => setEditing(e)} className="flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-start hover:bg-muted/50">
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">
                     {personName.get(e.profile_id)} <span className="font-normal text-muted-foreground">· {storeName.get(e.store_id)}</span>
@@ -159,6 +160,12 @@ export function PayrollEntries({
                   <div className="text-xs text-muted-foreground">{t("time.minutesAtRate", { time: mins(Number(e.worked_minutes)), rate: money(e.hourly_rate_cents_snapshot) })}</div>
                 </div>
               </button>
+              {onReceipt && !e.is_open && (
+                <button type="button" onClick={() => onReceipt(e)} aria-label={t("shiftReceipt.receipt")} title={t("shiftReceipt.receipt")}
+                  className="flex w-11 shrink-0 items-center justify-center border-s text-muted-foreground hover:bg-muted/50 hover:text-foreground">
+                  <FileText className="size-4" />
+                </button>
+              )}
             </li>
           ))}
         </ul>

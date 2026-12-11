@@ -152,16 +152,26 @@ export function DemoApprovalsPage() {
   );
 }
 
-export function DemoClockPage() {
+export function DemoClockPage({ month: asked }: { month?: string | null }) {
   const { state, user, now } = useDemoSession();
+  const currentMonth = localYmd(new Date(now)).slice(0, 7);
+  const month = asked && asked <= currentMonth ? asked : null;
   const week = periodStart("week", new Date(now)).toISOString();
-  const shifts = withPay(state, user, now).filter((t) => t.profile_id === user.id && (t.is_open || t.clock_in >= week));
+  const all = withPay(state, user, now).filter((t) => t.profile_id === user.id);
+  const shifts = month
+    ? all.filter((t) => localYmd(new Date(t.clock_in)).startsWith(month))
+    : all.filter((t) => t.is_open || t.clock_in >= week);
+  const stores = inventoryStores(state, user);
   return (
     <ClockView
       shifts={shifts}
+      openShift={all.find((t) => t.is_open) ?? null}
       rateCents={visiblePay(state, user).find((p) => p.profile_id === user.id)?.hourly_rate_cents ?? null}
-      stores={inventoryStores(state, user).filter((s) => s.status !== "closed").map(({ id, name }) => ({ id, name }))}
+      stores={stores.filter((s) => s.status !== "closed").map(({ id, name }) => ({ id, name }))}
+      storeNames={stores.map(({ id, name }) => ({ id, name }))}
       asOf={new Date(now).toISOString()}
+      month={month} currentMonth={currentMonth}
+      receipt={{ business: state.businesses.find((b) => b.id === user.business_id)?.name ?? "", employee: user.full_name, email: user.email }}
     />
   );
 }
@@ -231,6 +241,7 @@ function PayrollInner({ fromParam, toParam }: { fromParam?: string; toParam?: st
       from={from} to={to} rows={rows} entries={entries} asOf={new Date(now).toISOString()}
       people={people.filter((p) => p.role === "employee").map((p) => ({ id: p.id, full_name: p.full_name, rate_cents: rate(p.id) }))}
       stores={inventoryStores(state, user).map(({ id, name }) => ({ id, name }))}
+      business={state.businesses.find((b) => b.id === user.business_id)?.name ?? ""}
     />
   );
 }

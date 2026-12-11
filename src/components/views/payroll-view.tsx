@@ -1,10 +1,14 @@
 "use client";
 
-import { AlertTriangle } from "lucide-react";
+import { useState } from "react";
+import { AlertTriangle, FileText } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LocalTime } from "@/components/local-time";
 import { PayrollEntries } from "@/components/time/time-entry-dialog";
+import { ShiftReceiptDialog } from "@/components/time/shift-receipt-dialog";
+import { toReceiptShifts, type ShiftReceiptData } from "@/lib/shift-receipt";
 import { formatMinutes, formatMoney } from "@/lib/format";
 import type { ShiftWithPay } from "@/lib/time";
 import { useT } from "@/i18n/client";
@@ -15,12 +19,24 @@ export type PayrollRow = {
 };
 
 export function PayrollView({
-  from, to, rows, entries, people, stores, asOf,
+  from, to, rows, entries, people, stores, asOf, business, timeZone,
 }: {
   from: string; to: string; rows: PayrollRow[]; entries: ShiftWithPay[];
   people: { id: string; full_name: string; rate_cents: number | null }[]; stores: { id: string; name: string }[]; asOf: string;
+  business: string; timeZone?: string;
 }) {
   const t = useT();
+  const [receiptFor, setReceiptFor] = useState<ShiftReceiptData | null>(null);
+  const storeName = new Map(stores.map((s) => [s.id, s.name]));
+  const nameOf = new Map(rows.map((r) => [r.profile_id, r.full_name]));
+  /** Work-hours receipt for one person's finished shifts in this period (or one shift). */
+  const receiptOf = (profileId: string, shiftId?: string) => {
+    const shifts = toReceiptShifts(
+      entries.filter((e) => e.profile_id === profileId && (!shiftId || e.id === shiftId)),
+      (id) => storeName.get(id) ?? "",
+    );
+    return shifts.length ? { business, employee: nameOf.get(profileId) ?? "", shifts, timeZone } : null;
+  };
   const visible = rows.filter((r) => r.shifts > 0 || r.active);
   const totalCents = visible.reduce((n, r) => n + Number(r.amount_cents), 0);
   const totalMinutes = visible.reduce((n, r) => n + Number(r.worked_minutes), 0);
@@ -65,6 +81,11 @@ export function PayrollView({
                       {t("payroll.shifts", { count: r.shifts })}
                       {r.open_shifts > 0 && <span className="ms-1 rounded bg-amber-100 px-1 font-semibold text-amber-800">{t("payroll.openCount", { count: r.open_shifts })}</span>}
                     </div>
+                    {r.shifts > r.open_shifts && (
+                      <Button variant="link" size="sm" className="h-auto px-0 py-0.5 text-xs" onClick={() => setReceiptFor(receiptOf(r.profile_id))}>
+                        <FileText className="size-3.5" /> {t("shiftReceipt.receipt")}
+                      </Button>
+                    )}
                   </TableCell>
                   <TableCell className="text-end">{formatMinutes(Number(r.worked_minutes))}</TableCell>
                   <TableCell className="text-end">{r.current_rate_cents != null ? t("common.perHour", { rate: formatMoney(r.current_rate_cents) }) : "—"}</TableCell>
@@ -87,7 +108,9 @@ export function PayrollView({
         </CardContent>
       </Card>
 
-      <PayrollEntries entries={entries} people={people} stores={stores} />
+      <PayrollEntries entries={entries} people={people} stores={stores}
+        onReceipt={(e) => setReceiptFor(receiptOf(e.profile_id, e.id))} />
+      <ShiftReceiptDialog data={receiptFor} onClose={() => setReceiptFor(null)} />
     </div>
   );
 }

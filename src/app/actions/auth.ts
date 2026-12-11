@@ -7,7 +7,7 @@ import { supabaseConfigured } from "@/lib/supabase/config";
 
 export type AuthFormState = { error?: string; message?: string } | undefined;
 
-import { loginSchema, signupSchema } from "@/lib/validation";
+import { loginSchema, resetPasswordSchema, signupSchema } from "@/lib/validation";
 import { getTr } from "@/i18n/server";
 import { logged } from "@/lib/error-log";
 
@@ -59,6 +59,26 @@ async function signupImpl(_prev: AuthFormState, formData: FormData): Promise<Aut
   redirect("/app");
 }
 
+/** Set a new password for the user signed in by a recovery link (/auth/confirm). */
+async function resetPasswordImpl(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const tr = await getTr();
+  if (!supabaseConfigured) return { error: tr("demo.notConnected") };
+  const parsed = resetPasswordSchema.safeParse({ password: formData.get("password"), confirm: formData.get("confirm") });
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { error: tr("auth.linkExpired") };
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
+  if (error) {
+    // e.g. "New password should be different from the old password."
+    if (error.code === "same_password") return { error: tr("auth.samePassword") };
+    if (error.code === "weak_password") return { error: tr("auth.weakPassword") };
+    return { error: tr("auth.resetFailed") };
+  }
+  redirect("/app");
+}
+
 export async function logout() {
   const supabase = await createClient();
   await supabase.auth.signOut();
@@ -68,3 +88,4 @@ export async function logout() {
 // Failures are recorded in the developer error log (see src/lib/error-log.ts).
 export const login = logged("login", loginImpl, { logInput: false });
 export const signup = logged("signup", signupImpl, { logInput: false });
+export const resetPassword = logged("resetPassword", resetPasswordImpl, { logInput: false });

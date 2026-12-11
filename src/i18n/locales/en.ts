@@ -36,7 +36,13 @@ const en = {
     loadSampleNote: "3 stores, ~30 items, 2 employees, a week of sales and shifts. Good for a walkthrough.",
     creating: "Creating…", haveAccount: "Already have an account?",
     deactivated: "Your account is deactivated. Ask the owner.",
-    linkExpired: "That link has expired or was already used. Sign in, or sign up again.",
+    linkExpired: "That link has expired or was already used. Sign in, or ask for a new link.",
+    resetTitle: "Set a new password", resetNote: "Choose a new password for {{email}}.",
+    newPassword: "New password", repeatPassword: "Repeat the new password",
+    savePassword: "Save password", savingPassword: "Saving…",
+    samePassword: "That's your current password. Choose a different one.",
+    weakPassword: "That password is too easy to guess. Choose a stronger one.",
+    resetFailed: "Couldn't save the new password. Open the link again or ask for a new one.",
     checkEmail: "Check your email to confirm your account, then sign in.",
   },
   demo: {
@@ -726,6 +732,8 @@ const en = {
     tempPassword: "Temporary password must be at least 8 characters", clockOrder: "Clock-out must be after clock-in",
     password: "Enter your password", businessName: "Business name is required", yourName: "Your name is required",
     passwordLength: "Password must be at least 8 characters",
+    passwordTooLong: "Password can be at most 72 characters",
+    passwordsDontMatch: "The two passwords don't match",
   },
   landing: {
     metaTitle: "Binventory · Inventory for pop-up stores by AR Systems",

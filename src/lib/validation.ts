@@ -123,6 +123,11 @@ export const signupSchema = z.object({
   password: z.string().min(8, "validation.passwordLength").max(72),
 });
 
+export const resetPasswordSchema = z.object({
+  password: z.string().min(8, "validation.passwordLength").max(72, "validation.passwordTooLong"),
+  confirm: z.string(),
+}).refine((v) => v.password === v.confirm, { message: "validation.passwordsDontMatch", path: ["confirm"] });
+
 export const settingsSchema = z.object({
   full_name: z.string().trim().min(1, "form.required").max(200),
   default_store_id: uuid.nullable(),

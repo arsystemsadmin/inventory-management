@@ -29,6 +29,10 @@ import type { ShiftWithPay } from "@/lib/time";
 import { STOCK_STATUSES, type StockStatus } from "@/lib/types";
 import { DemoLoading, demoSignOut, useDemoSession } from "./demo-shell";
 import { useT } from "@/i18n/client";
+import { RackView, type SoldInfo } from "@/components/modules/pieces/rack-view";
+import { storeModule } from "@/lib/store-modules";
+import { useActiveStore, useStoreType } from "@/lib/active-store";
+import { RackReport, type ReportPeriod } from "@/components/modules/pieces/rack-report";
 
 // ------------------------------------------------------------- helpers ---
 
@@ -116,6 +120,14 @@ export function DemoInventoryPage({ status }: { status?: string }) {
   const t = useT();
   const { state, user } = useDemoSession();
   const initial = status === "ALERTS" || STOCK_STATUSES.includes(status as StockStatus) ? (status as StockStatus | "ALERTS") : undefined;
+  const mod = storeModule(useStoreType());
+  if (mod.stock === "rack") {
+    const sold: SoldInfo = {};
+    for (const s of [...state.sales].filter((x) => !x.voided_at).sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+      sold[s.item_id] = { at: s.created_at, cents: s.total_cents };
+    }
+    return <RackView items={visibleItems(state, user)} stores={inventoryStores(state, user)} role={user.role} sold={sold} />;
+  }
   return (
     <div className="grid gap-4">
       <h1 className="text-2xl font-semibold">{t("nav.inventory")}</h1>
@@ -318,4 +330,18 @@ export function DemoQuickSetupPage() {
   const items = visibleItems(state, user);
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
   return <QuickSetupView stores={inventoryStores(state, user)} categories={categories} />;
+}
+
+export function DemoReportsPage({ period }: { period: ReportPeriod }) {
+  return <OwnerOnly><ReportsInner period={period} /></OwnerOnly>;
+}
+function ReportsInner({ period }: { period: ReportPeriod }) {
+  const { state, user, now } = useDemoSession();
+  const { activeStoreId } = useActiveStore();
+  const since = new Date(now - period * 86_400_000).toISOString();
+  const items = visibleItems(state, user).filter((i) => !i.archived && (!activeStoreId || i.store_id === activeStoreId));
+  const sales = visibleSales(state, user)
+    .filter((s) => !s.voided_at && s.created_at >= since && (!activeStoreId || s.store_id === activeStoreId))
+    .map(({ item_id, created_at, total_cents, quantity }) => ({ item_id, created_at, total_cents, quantity }));
+  return <RackReport items={items} sales={sales} period={period} asOf={new Date(now).toISOString()} />;
 }

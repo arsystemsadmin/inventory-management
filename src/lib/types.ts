@@ -24,6 +24,8 @@ export type Store = {
   status: "upcoming" | "active" | "closed";
   inventory_locked_at: string | null;
   created_at: string;
+  /** What the store sells (migration 28). */
+  store_type?: string;
 };
 
 export type Item = {
@@ -45,6 +47,9 @@ export type Item = {
   variation_image_path: string | null; // photo for this exact size + color
   /** Tags ("Gold", "Pearl"…); missing before migration 27. */
   tags?: string[];
+  /** Rack / bin where the piece is (migration 28). */
+  location?: string | null;
+  created_at?: string;
   updated_at: string;
   stock_status: StockStatus;
 };

@@ -17,7 +17,7 @@ export type PlanInfo = {
   businessName: string;
   storesUsed: number;
   employeesUsed: number;
-  /** What the business sells ("catalog" until set, or before migration 27). */
+  /** Default type for new stores ("catalog" until set, or before migration 27). */
   storeType: StoreType;
 };
 const Ctx = createContext<PlanInfo>({ plan: null, testActive: false, testEnded: false, endsAt: null, businessName: "", storesUsed: 0, employeesUsed: 0, storeType: "catalog" });
@@ -43,5 +43,8 @@ export function usePlan() {
   return { ...v, canAddStore, canAddEmployee };
 }
 
-/** What the business sells (see Settings). */
-export const useStoreType = () => useContext(Ctx).storeType;
+/** Type given to new stores (each store has its own: see useStoreType). */
+export const useDefaultStoreType = () => useContext(Ctx).storeType;
+
+/** What the store you're working in sells. */
+export { useStoreType } from "@/lib/active-store";

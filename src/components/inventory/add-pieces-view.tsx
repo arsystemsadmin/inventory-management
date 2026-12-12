@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Camera, ChevronDown, Loader2, Minus, Plus, Printer, RotateCcw } from "lucide-react";
+import { Camera, ChevronDown, Loader2, MapPin, Minus, Plus, Printer, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,8 +11,8 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { TagPicker, TagChips } from "@/components/inventory/tag-picker";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useActions } from "@/lib/actions-context";
-import { useActiveStore } from "@/lib/active-store";
-import { useStoreType } from "@/lib/plan-context";
+import { storeTypeOf, useActiveStore } from "@/lib/active-store";
+import { storeModule } from "@/lib/store-modules";
 import { itemImageUrl, uploadItemImage } from "@/lib/item-images";
 import { formatMoney, parseMoneyToCents } from "@/lib/format";
 import { categoryKey, categoryLabel, categoryOptions, pieceWord, storedCategory } from "@/lib/tags";
@@ -35,10 +35,12 @@ export function AddPiecesView({ stores, categories }: {
   const t = useT();
   const lang = useLang();
   const actions = useActions();
-  const storeType = useStoreType();
-  const { activeStoreId } = useActiveStore();
+  const { activeStoreId, stores: typedStores } = useActiveStore();
   const [storeId, setStoreId] = useState(() => stores.find((s) => s.id === activeStoreId)?.id ?? stores[0]?.id ?? "");
   const store = stores.find((s) => s.id === storeId);
+  // The store being filled decides the categories, tags and extra fields.
+  const storeType = storeTypeOf(typedStores, storeId);
+  const mod = storeModule(storeType);
 
   const [photo, setPhoto] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -49,6 +51,8 @@ export function AddPiecesView({ stores, categories }: {
   const [title, setTitle] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [cost, setCost] = useState("");
+  // Rack / spot: usually the same for a whole batch, so it stays.
+  const [location, setLocation] = useState("");
   const [more, setMore] = useState(false);
   const [added, setAdded] = useState<Added[]>([]);
   const [pending, start] = useTransition();
@@ -88,6 +92,7 @@ export function AddPiecesView({ stores, categories }: {
       const res = await actions.createPiece({
         store_id: store.id, title: title.trim(), category: chosenCategory ? storedCategory(chosenCategory) : null,
         price_cents: cents, cost_cents: Number.isFinite(costCents) ? costCents : 0, quantity, tags, image_path: photo,
+        ...(mod.tracksLocation && location.trim() ? { location: location.trim() } : {}),
       });
       if (!res.ok) { toast.error(res.error); return; }
       toast.success(res.message ?? t("pieces.added", { name: res.data!.name }));
@@ -177,9 +182,18 @@ export function AddPiecesView({ stores, categories }: {
 
       <div className="grid gap-1.5">
         <span className="text-sm font-medium">{t("tags.title")}</span>
-        <TagPicker value={tags} onChange={setTags} />
+        <TagPicker value={tags} onChange={setTags} storeType={storeType} />
         {added.length > 0 && tags.length > 0 && <p className="text-xs text-muted-foreground">{t("pieces.keepTags")}</p>}
       </div>
+
+      {mod.tracksLocation && (
+        <div className="grid gap-1.5">
+          <Label htmlFor="piece-location" className="flex items-center gap-1.5"><MapPin className="size-4" /> {t("pieces.location")}</Label>
+          <Input id="piece-location" value={location} maxLength={40} dir="auto" onChange={(e) => setLocation(e.target.value)}
+            placeholder={t("pieces.locationPlaceholder")} />
+          {added.length > 0 && location.trim() && <p className="text-xs text-muted-foreground">{t("pieces.locationKept")}</p>}
+        </div>
+      )}
 
       <div className="grid gap-3 rounded-xl border p-3">
         <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}

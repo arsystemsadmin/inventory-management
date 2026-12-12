@@ -58,13 +58,23 @@ async function removeTagOptionImpl(id: string): Promise<ActionResult> {
   return { ok: true };
 }
 
-/** What the business sells; sets the app's defaults (owner only). */
-async function setStoreTypeImpl(type: StoreType): Promise<ActionResult> {
+/**
+ * What a store sells (owner only): decides that store's screens. The choice
+ * also becomes the business default, used for stores added later. Without a
+ * store (or before migration 28) only the business default changes.
+ */
+async function setStoreTypeImpl(type: StoreType, storeId?: string): Promise<ActionResult> {
   const tr = await getTr();
   if (!STORE_TYPES.includes(type)) return { ok: false, error: tr("tags.invalid") };
+  if (storeId !== undefined && !/^[0-9a-f-]{36}$/i.test(storeId)) return { ok: false, error: tr("errors.invalidStore") };
   const profile = await getCurrentProfile();
   if (profile?.role !== "owner") return { ok: false, error: tr("errors.OWNER_ONLY") };
   const supabase = await createClient();
+  if (storeId) {
+    const { data, error } = await supabase.from("stores").update({ store_type: type }).eq("id", storeId).select("id");
+    if (error) return { ok: false, error: missing(error.code) ? tr("tags.needsUpdate") : friendlyError(error, tr) };
+    if (!data?.length) return { ok: false, error: tr("errors.invalidStore") };
+  }
   const { error } = await supabase.from("businesses").update({ store_type: type }).eq("id", profile.business_id);
   if (error) return { ok: false, error: missing(error.code) ? tr("tags.needsUpdate") : friendlyError(error, tr) };
   revalidatePath("/", "layout");

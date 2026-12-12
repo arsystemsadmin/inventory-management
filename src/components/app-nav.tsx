@@ -6,7 +6,10 @@ import { usePendingPath } from "@/lib/nav-progress";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Store, Package, Receipt, ClipboardCheck, Users, Wallet, Clock, Settings, Menu, X, CalendarCheck, MessageCircle,
+  Camera, Shirt, Gem, BarChart3,
 } from "lucide-react";
+import { useStoreType } from "@/lib/active-store";
+import { storeModule, type StoreModule } from "@/lib/store-modules";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
@@ -35,11 +38,26 @@ const EMPLOYEE = [
   { href: "/settings", label: "nav.settings", icon: Settings },
 ] as const;
 
-// Phone tab bar: the few tabs used all day; everything else lives under "More".
-const MOBILE_MAIN: Record<Role, string[]> = {
-  owner: ["/dashboard", "/inventory", "/sales", "/approvals"],
-  employee: ["/inventory", "/sales", "/clock", "/messages"],
-};
+type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; primary?: boolean };
+
+/**
+ * The tabs for this kind of store: the stock tab takes the store's own name
+ * and icon, and stores of one-off pieces get an "Add" tab and a report.
+ */
+function navFor(role: Role, mod: StoreModule): NavItem[] {
+  const base: NavItem[] = (role === "owner" ? OWNER : EMPLOYEE).map((i) => ({ ...i }));
+  const out: NavItem[] = [];
+  for (const item of base) {
+    if (item.href === "/inventory") {
+      out.push({ ...item, label: mod.stockLabel, icon: mod.stock === "rack" ? (mod.type === "jewelry" ? Gem : Shirt) : Package });
+      if (mod.addFlow === "pieces") out.push({ href: "/inventory/add", label: "nav.add", icon: Camera, primary: true });
+      if (role === "owner" && mod.reports === "rack") out.push({ href: "/reports", label: "nav.reports", icon: BarChart3 });
+      continue;
+    }
+    out.push(item);
+  }
+  return out;
+}
 
 export function AppNav({
   role, pendingApprovals, unreadMessages = 0, variant,
@@ -49,8 +67,12 @@ export function AppNav({
   const currentPath = usePathname();
   const pathname = pendingPath ?? currentPath;
   const t = useT();
-  const items = role === "owner" ? OWNER : EMPLOYEE;
-  const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const mod = storeModule(useStoreType());
+  const items = navFor(role, mod);
+  // The most specific tab wins: "Add" (/inventory/add) is not also "Rack" (/inventory).
+  const matches = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
+  const current = items.map((i) => i.href).filter(matches).sort((a, b) => b.length - a.length)[0];
+  const isActive = (href: string) => href === current;
 
   // Things waiting for this person, shown as a red count on the tab.
   const counts: Record<string, number> = { "/approvals": pendingApprovals, "/messages": unreadMessages };
@@ -71,15 +93,15 @@ export function AppNav({
           <Link
             key={href}
             href={href}
-            title={t(label)}
-            aria-label={t(label)}
+            title={t(label as never)}
+            aria-label={t(label as never)}
             className={cn(
               "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors active:bg-secondary/70",
               isActive(href) ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
             <Icon className="size-4" />
-            <span className={isActive(href) ? undefined : "hidden 2xl:inline"}>{t(label)}</span>
+            <span className={isActive(href) ? undefined : "hidden 2xl:inline"}>{t(label as never)}</span>
             {badge(href)}
           </Link>
         ))}
@@ -87,14 +109,14 @@ export function AppNav({
   );
   // Mobile: thumb-reachable bottom tab bar. Must live outside the header:
   // backdrop-filter on an ancestor would make `fixed` relative to it.
-  return <MobileNav items={items} role={role} counts={counts} isActive={isActive} badge={badge} />;
+  return <MobileNav items={items} mainTabs={mod.mobileTabs[role]} counts={counts} isActive={isActive} badge={badge} />;
 }
 
 function MobileNav({
-  items, role, counts, isActive, badge,
+  items, mainTabs, counts, isActive, badge,
 }: {
-  items: readonly { href: string; label: string; icon: React.ComponentType<{ className?: string }> }[];
-  role: Role;
+  items: NavItem[];
+  mainTabs: string[];
   counts: Record<string, number>;
   isActive: (href: string) => boolean;
   badge: (href: string) => React.ReactNode;
@@ -105,8 +127,8 @@ function MobileNav({
   const currentPath = usePathname();
   const pathname = pendingPath ?? currentPath;
   const [open, setOpen] = useState(false);
-  const main = items.filter((i) => MOBILE_MAIN[role].includes(i.href));
-  const more = items.filter((i) => !MOBILE_MAIN[role].includes(i.href));
+  const main = mainTabs.map((h) => items.find((i) => i.href === h)).filter((i): i is NavItem => !!i);
+  const more = items.filter((i) => !mainTabs.includes(i.href));
   const moreActive = more.some((i) => isActive(i.href));
   // Badge on "More" when something inside it needs attention.
   const moreBadge = more.some((i) => (counts[i.href] ?? 0) > 0);
@@ -160,7 +182,18 @@ function MobileNav({
       )}
       <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t bg-background/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
         <div className="flex">
-          {main.map(({ href, label, icon: Icon }) => (
+          {main.map(({ href, label, icon: Icon, primary }) => primary ? (
+            // The main action of the store (e.g. photograph a new piece): a raised round button.
+            <Link key={href} href={href} aria-label={t(label as never)} className={cn(tab, "text-foreground")}>
+              <span className={cn(
+                "-mt-5 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background",
+                isActive(href) && "ring-primary/30",
+              )}>
+                <Icon className="size-6" />
+              </span>
+              {t(label as never)}
+            </Link>
+          ) : (
             <Link key={href} href={href} className={cn(tab, isActive(href) ? "text-foreground" : "text-muted-foreground")}>
               <Icon className={cn("size-6", isActive(href) && "stroke-[2.5]")} />
               {t(label as never)}

@@ -117,10 +117,11 @@ async function createItemImpl(input: unknown): Promise<ActionResult> {
   }
   const supabase = await createClient();
   // business_id is filled by trigger from the store; RLS checks membership.
-  const { variation_image_path, tags, ...row } = parsed.data;
+  const { variation_image_path, tags, location, ...row } = parsed.data;
   // Optional columns only when set, so inserts work before their migrations.
   const insertRow: Record<string, unknown> = {
     ...row, ...(variation_image_path ? { variation_image_path } : {}), ...(tags?.length ? { tags } : {}),
+    ...(location ? { location } : {}),
   };
   const { error } = await supabase.from("items").insert(insertRow);
   if (error) return { ok: false, error: friendlyError(error, tr) };
@@ -156,8 +157,9 @@ async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariatio
   }
   // Only send the variation photo when set, so inserts work even before the
   // variation_image_path column exists (migration 20261120000010).
-  const rows: Record<string, unknown>[] = fresh.map(({ variation_image_path, tags, ...r }) => ({
+  const rows: Record<string, unknown>[] = fresh.map(({ variation_image_path, tags, location, ...r }) => ({
     ...r, ...(variation_image_path ? { variation_image_path } : {}), ...(tags?.length ? { tags } : {}),
+    ...(location ? { location } : {}),
   }));
   const { error } = await supabase.from("items").insert(rows);
   if (error) return { ok: false, error: friendlyError(error, tr) };
@@ -176,7 +178,7 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
   const id = uuid.safeParse(input.itemId);
   const changes = itemFields.partial().safeParse(input.changes);
   if (!id.success || !changes.success) return { ok: false, error: changes.error?.issues[0].message ?? tr("errors.invalidItem") };
-  const { image_path, variant_image_path, variation_image_path, tags, ...rest } = changes.data;
+  const { image_path, variant_image_path, variation_image_path, tags, location, ...rest } = changes.data;
   const diff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
   const raw = input.changes as object;
   const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null } = {};
@@ -185,6 +187,8 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
   if ("variation_image_path" in raw) photo.variation_image_path = variation_image_path ?? null;
   // Tags don't change stock or price either: applied directly, like photos.
   if (tags !== undefined) (photo as Record<string, unknown>).tags = tags;
+  // So is moving a piece to another rack.
+  if (location !== undefined) (photo as Record<string, unknown>).location = location;
   const imageChanged = Object.keys(photo).length > 0;
   if (Object.keys(diff).length === 0 && !imageChanged) return { ok: false, error: tr("errors.NO_CHANGES") };
   if (badImage(photo.image_path) || badImage(photo.variant_image_path) || badImage(photo.variation_image_path)) {
@@ -202,6 +206,7 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
     if (Object.keys(diff).length === 0) {
       revalidateInventory();
       if (tags !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied", message: tr("tags.saved") };
+      if (location !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied", message: tr("pieces.locationSaved") };
       const added = [photo.image_path, photo.variant_image_path, photo.variation_image_path].some(Boolean);
       return { ok: true, data: "applied", message: added ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved") };
     }
@@ -344,6 +349,7 @@ async function createPieceImpl(input: unknown): Promise<ActionResult<{ id: strin
     store_id: v.store_id, name, category, price_cents: v.price_cents, cost_cents: v.cost_cents,
     quantity: v.quantity, low_stock_threshold: 0, image_path: v.image_path,
     ...(v.tags?.length ? { tags: v.tags } : {}),
+    ...(v.location ? { location: v.location } : {}),
   };
   // Two people adding at once can pick the same number: take the next one.
   for (let attempt = 0; attempt < 6; attempt++) {

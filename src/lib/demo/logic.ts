@@ -200,6 +200,7 @@ type ItemFields = {
   variant_image_path?: string | null;
   variation_image_path?: string | null;
   tags?: string[];
+  location?: string | null;
   name: string; sku: string | null; category: string | null; size: string | null; color: string | null;
   price_cents: number; cost_cents: number; low_stock_threshold: number;
 };
@@ -273,7 +274,7 @@ function applyEdit(s: DemoState, u: DemoUser, item: DemoItem, changes: Partial<I
 /** Photos never need approval: they don't change stock or price. */
 export function setItemImage(
   s: DemoState, uid: string | null, itemId: string,
-  photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; tags?: string[] },
+  photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; tags?: string[]; location?: string | null },
 ) {
   const u = requireUser(s, uid);
   const item = findItem(s, u, itemId);
@@ -398,6 +399,8 @@ export function saveStore(s: DemoState, uid: string | null, row: Pick<DemoStore,
   if (row.status !== "closed") checkStoreLimit(s, u.business_id);
   const store: DemoStore = {
     id: newId(), business_id: u.business_id, ...row, inventory_locked_at: null, inventory_locked_by: null, created_at: nowIso(),
+    // New stores take the business's current type.
+    store_type: s.businesses.find((b) => b.id === u.business_id)?.store_type ?? "catalog",
   };
   s.stores.push(store);
   return store.id;

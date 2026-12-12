@@ -5,7 +5,8 @@ import { Gem, Shirt, Sparkles, Tags, X, Package } from "lucide-react";
 import { toast } from "sonner";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useActions } from "@/lib/actions-context";
-import { useStoreType } from "@/lib/plan-context";
+import { useActiveStore, useStoreType, storeTypeOf } from "@/lib/active-store";
+import { NativeSelect } from "@/components/ui/native-select";
 import { useRefresh } from "@/lib/nav-progress";
 import { useLang, useT } from "@/i18n/client";
 import { STORE_TYPES, tagGroups, tagLabel, type StoreType } from "@/lib/tags";
@@ -17,22 +18,28 @@ const ICONS: Record<StoreType, React.ComponentType<{ className?: string }>> = {
   catalog: Package, jewelry: Gem, vintage: Shirt, pieces: Sparkles,
 };
 
-/** Owner: what the business sells, which sets how items are added. */
+/**
+ * Owner: what each store sells. It decides that store's screens: how stock
+ * is added and shown, the tabs, and the reports.
+ */
 export function StoreTypeCard() {
   const t = useT();
   const actions = useActions();
-  const current = useStoreType();
+  const { stores, activeStoreId } = useActiveStore();
+  const [storeId, setStoreId] = useState(activeStoreId || stores[0]?.id || "");
+  useEffect(() => { if (activeStoreId) setStoreId(activeStoreId); }, [activeStoreId]);
+  const current = storeTypeOf(stores, storeId);
   const [chosen, setChosen] = useState<StoreType>(current);
   const [pending, start] = useTransition();
   const [refresh] = useRefresh();
   useEffect(() => { setChosen(current); }, [current]);
 
   const choose = (type: StoreType) => {
-    if (type === chosen) return;
+    if (type === chosen || !storeId) return;
     const before = chosen;
     setChosen(type);
     start(async () => {
-      const r = await actions.setStoreType(type);
+      const r = await actions.setStoreType(type, storeId);
       if (!r.ok) { setChosen(before); toast.error(r.error); return; }
       toast.success(r.message);
       refresh();
@@ -45,7 +52,16 @@ export function StoreTypeCard() {
         <CardTitle className="flex items-center gap-2"><Sparkles className="size-4" /> {t("storeType.title")}</CardTitle>
         <CardDescription>{t("storeType.hint")}</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-2" role="radiogroup" aria-label={t("storeType.title")}>
+      <CardContent className="grid gap-2">
+        {stores.length > 1 && (
+          <label className="grid gap-1 text-sm">
+            <span className="text-muted-foreground">{t("storeType.forStore")}</span>
+            <NativeSelect value={storeId} onChange={(e) => setStoreId(e.target.value)} aria-label={t("storeType.forStore")}>
+              {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </NativeSelect>
+          </label>
+        )}
+        <div className="grid gap-2" role="radiogroup" aria-label={t("storeType.title")}>
         {STORE_TYPES.map((type) => {
           const Icon = ICONS[type];
           const on = chosen === type;
@@ -63,6 +79,7 @@ export function StoreTypeCard() {
             </button>
           );
         })}
+        </div>
       </CardContent>
     </Card>
   );

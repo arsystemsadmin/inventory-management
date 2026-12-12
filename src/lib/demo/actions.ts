@@ -66,12 +66,13 @@ const rawDemoActions: AppActions = {
   async saveItemEdit({ itemId, changes, reason }) {
     const p = itemFields.partial().safeParse(changes);
     if (!p.success) return invalid(p.error);
-    const { image_path, variant_image_path, variation_image_path, tags, ...rest } = p.data;
+    const { image_path, variant_image_path, variation_image_path, tags, location, ...rest } = p.data;
     const diff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Record<string, string | number | null>;
     const raw = changes as object;
-    const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; tags?: string[] } = {};
-    // Tags are applied directly, like photos.
+    const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; tags?: string[]; location?: string | null } = {};
+    // Tags and rack location are applied directly, like photos.
     if (tags !== undefined) photo.tags = tags;
+    if (location !== undefined) photo.location = location;
     if ("image_path" in raw) photo.image_path = image_path ?? null;
     if ("variant_image_path" in raw) photo.variant_image_path = variant_image_path ?? null;
     if ("variation_image_path" in raw) photo.variation_image_path = variation_image_path ?? null;
@@ -85,6 +86,7 @@ const rawDemoActions: AppActions = {
       if (!r.ok) return r;
       if (!Object.keys(diff).length) {
         if (tags !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied" as const, message: tr("tags.saved") };
+        if (location !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied" as const, message: tr("pieces.locationSaved") };
         return { ok: true, data: "applied" as const, message: [photo.image_path, photo.variant_image_path, photo.variation_image_path].some(Boolean) ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved") };
       }
     }
@@ -185,7 +187,7 @@ const rawDemoActions: AppActions = {
       const item = L.createItem(s, getUserId(), {
         store_id: v.store_id, name, category, sku: null, size: null, color: null, price_cents: v.price_cents,
         cost_cents: v.cost_cents, quantity: v.quantity, low_stock_threshold: 0, image_path: v.image_path,
-        variant_image_path: null, variation_image_path: null, tags: v.tags ?? [],
+        variant_image_path: null, variation_image_path: null, tags: v.tags ?? [], location: v.location ?? null,
       });
       return { id: item.id, name: item.name, sku: item.sku };
     }));
@@ -211,10 +213,15 @@ const rawDemoActions: AppActions = {
     const r = run(() => commit((s) => { s.tagOptions = (s.tagOptions ?? []).filter((o) => !(o.id === id && o.business_id === u!.business_id)); }));
     return r.ok ? { ok: true } : r;
   },
-  async setStoreType(type) {
+  async setStoreType(type, storeId) {
     const u = me();
     if (!L.isOwner(u) || !STORE_TYPES.includes(type)) return { ok: false, error: tr("errors.OWNER_ONLY") };
-    const r = run(() => commit((s) => { const b = s.businesses.find((x) => x.id === u!.business_id); if (b) b.store_type = type; }), tr("storeType.saved"));
+    const r = run(() => commit((s) => {
+      const b = s.businesses.find((x) => x.id === u!.business_id);
+      if (b) b.store_type = type;
+      const st = s.stores.find((x) => x.id === storeId && x.business_id === u!.business_id);
+      if (st) st.store_type = type;
+    }), tr("storeType.saved"));
     return r.ok ? { ok: true, message: r.message } : r;
   },
   async createInvite() { return { ok: false, error: tr("invites.notInDemo") }; },

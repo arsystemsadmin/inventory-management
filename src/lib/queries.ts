@@ -16,6 +16,20 @@ export async function loadInventory(storeId?: string) {
   return { items: (items ?? []) as Item[], stores: (stores ?? []) as InventoryStore[] };
 }
 
+/** When each sold-out piece last sold and for how much (Sold tab of the rack). */
+export async function loadSoldPieces(itemIds: string[]) {
+  const out: Record<string, { at: string; cents: number }> = {};
+  if (!itemIds.length) return out;
+  const supabase = await createClient();
+  // Chunks keep the request URL short.
+  for (let i = 0; i < itemIds.length && i < 4000; i += 200) {
+    const { data } = await supabase.from("sales").select("item_id, created_at, total_cents")
+      .in("item_id", itemIds.slice(i, i + 200)).is("voided_at", null).order("created_at", { ascending: true });
+    for (const s of data ?? []) out[s.item_id] = { at: s.created_at, cents: s.total_cents };
+  }
+  return out;
+}
+
 /**
  * Everything a product or color page needs, starting from any one variation
  * id: every variation of that product (same store + name, removed ones too),

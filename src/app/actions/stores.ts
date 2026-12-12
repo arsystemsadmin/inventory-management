@@ -17,13 +17,18 @@ async function createStoreImpl(input: unknown): Promise<ActionResult<string>> {
   const parsed = storeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("stores")
-    .insert({ ...toRow(parsed.data), business_id: owner.business_id })
-    .select("id")
-    .single();
+  // New stores take the business's current type (Settings → What do you sell?).
+  const { data: biz } = await supabase.from("businesses").select("*").single();
+  const storeType = (biz as { store_type?: string } | null)?.store_type;
+  const row: Record<string, unknown> = { ...toRow(parsed.data), business_id: owner.business_id };
+  let res = await supabase.from("stores").insert(storeType ? { ...row, store_type: storeType } : row).select("id").single();
+  // Before migration 28 stores have no type column.
+  if (res.error && storeType && (res.error.code === "PGRST204" || res.error.code === "42703")) {
+    res = await supabase.from("stores").insert(row).select("id").single();
+  }
+  const { data, error } = res;
   if (error) return { ok: false, error: friendlyError(error, tr) };
-  revalidatePath("/stores");
+  revalidatePath("/", "layout");
   return { ok: true, data: data.id, message: tr("toasts.storeCreated") };
 }
 

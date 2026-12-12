@@ -165,6 +165,12 @@ export function tagChipLabel(def: TagDef, lang: Lang) {
   return (def.short ?? def)[lang];
 }
 
+/** Short tag text for tight spots: "M" for "Size M", "54" for "Ring size 54". */
+export function shortTagLabel(tag: string, lang: Lang) {
+  const def = TAG_INDEX.get(normalizeName(tag));
+  return def ? (def.short ?? def)[lang] : colorName(tag, lang);
+}
+
 /** The built-in group a stored tag belongs to, if any. */
 export function tagGroupOf(tag: string) {
   const def = TAG_INDEX.get(normalizeName(tag));

@@ -1,0 +1,167 @@
+"use client";
+
+import { useEffect, useState, useTransition } from "react";
+import Link from "next/link";
+import { toast } from "sonner";
+import { ExternalLink, MapPin, Printer, ShoppingBag, Tag } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { ItemThumb } from "@/components/inventory/item-thumb";
+import { TagChips } from "@/components/inventory/tag-picker";
+import { SellDialog } from "@/components/inventory/sell-dialog";
+import { useActions } from "@/lib/actions-context";
+import { addToCart, openCart } from "@/lib/cart";
+import { useRefresh } from "@/lib/nav-progress";
+import { cn } from "@/lib/utils";
+import { formatDate, formatMoney, isolate, parseMoneyToCents } from "@/lib/format";
+import { categoryLabel } from "@/lib/tags";
+import { ageBand, daysOut, storeModule } from "@/lib/store-modules";
+import { useStoreType } from "@/lib/active-store";
+import { productHref } from "@/lib/product-links";
+import { useLang, useT } from "@/i18n/client";
+import type { Item, Role } from "@/lib/types";
+import { AGE_STYLE } from "./age-style";
+
+const MARKDOWNS = [10, 20, 30, 50];
+
+/** Price after taking a percentage off, to the whole shekel. */
+export const markedDown = (cents: number, pct: number) => Math.max(100, Math.round((cents * (100 - pct)) / 100 / 100) * 100);
+
+/**
+ * One piece, big: everything needed at the rail or the counter. Sell it now,
+ * put it in the bag with others, take money off, or note which rack it's on.
+ */
+export function PieceSheet({ item, role, sold, onClose }: {
+  item: Item | null;
+  role: Role;
+  sold?: { at: string; cents: number };
+  onClose: () => void;
+}) {
+  const t = useT();
+  const lang = useLang();
+  const actions = useActions();
+  const mod = storeModule(useStoreType());
+  const [refresh] = useRefresh();
+  const [selling, setSelling] = useState<Item | null>(null);
+  const [pending, start] = useTransition();
+  const [location, setLocation] = useState("");
+  const [customPrice, setCustomPrice] = useState("");
+  useEffect(() => { setLocation(item?.location ?? ""); setCustomPrice(""); }, [item?.id, item?.location]);
+
+  if (!item && !selling) return null;
+  const days = item ? daysOut(item.created_at) : null;
+  const inStock = !!item && item.quantity > 0;
+
+  const setPrice = (cents: number) => {
+    if (!item || cents === item.price_cents) return;
+    start(async () => {
+      const r = await actions.saveItemEdit({ itemId: item.id, changes: { price_cents: cents }, reason: t("rack.markdownReason") });
+      if (!r.ok) { toast.error(r.error); return; }
+      toast.success(r.data === "requested" ? r.message : t("rack.priceNow", { price: formatMoney(cents) }));
+      setCustomPrice("");
+      refresh();
+    });
+  };
+  const saveLocation = () => {
+    if (!item || location.trim() === (item.location ?? "")) return;
+    start(async () => {
+      const r = await actions.saveItemEdit({ itemId: item.id, changes: { location: location.trim() } });
+      if (!r.ok) { toast.error(r.error); return; }
+      toast.success(r.message);
+      refresh();
+    });
+  };
+  const bag = () => {
+    if (!item) return;
+    addToCart(item, 1);
+    toast.success(t("rack.inBag", { name: isolate(item.name) }), { action: { label: t("cart.view"), onClick: () => openCart() } });
+    onClose();
+  };
+
+  return (
+    <>
+      <Dialog open={!!item && !selling} onOpenChange={(o) => { if (!o) onClose(); }}>
+        {item && (
+          <DialogContent className="max-h-[92dvh] gap-3 overflow-y-auto p-0 sm:max-w-md">
+            <div className="relative">
+              <ItemThumb path={item.image_path} alt={item.name} className="aspect-square w-full rounded-none border-0" />
+              {mod.tracksAge && days !== null && inStock && (
+                <span className={cn("absolute bottom-2 start-2 rounded-full px-2.5 py-1 text-xs font-semibold", AGE_STYLE[ageBand(days)])}>
+                  {t("rack.onRackFor", { count: days })}
+                </span>
+              )}
+            </div>
+            <div className="grid gap-3 px-4 pb-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <DialogTitle className="truncate text-lg"><bdi>{item.name}</bdi></DialogTitle>
+                  <DialogDescription className="text-sm">
+                    {[categoryLabel(item.category, lang), item.sku].filter(Boolean).join(" · ")}
+                  </DialogDescription>
+                </div>
+                <span className="text-2xl font-bold tabular-nums">{formatMoney(item.price_cents)}</span>
+              </div>
+              <TagChips tags={item.tags} max={20} />
+
+              {inStock ? (
+                <div className="grid grid-cols-[1fr_auto] gap-2">
+                  <Button size="xl" onClick={() => setSelling(item)} data-testid="piece-sell">
+                    {t("rack.sellFor", { price: formatMoney(item.price_cents) })}
+                  </Button>
+                  <Button size="xl" variant="outline" onClick={bag} aria-label={t("rack.addToBag")} title={t("rack.addToBag")}>
+                    <ShoppingBag className="size-5" />
+                  </Button>
+                </div>
+              ) : (
+                <p className="rounded-lg bg-muted px-3 py-2 text-sm">
+                  {sold ? t("rack.soldOn", { date: formatDate(sold.at, lang === "he" ? "he-IL" : "en-US"), price: formatMoney(sold.cents) }) : t("rack.soldShort")}
+                </p>
+              )}
+
+              {inStock && (
+                <section className="grid gap-1.5" aria-label={t("rack.markdown")}>
+                  <span className="flex items-center gap-1.5 text-sm font-medium"><Tag className="size-4" /> {t("rack.markdown")}</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {MARKDOWNS.map((pct) => (
+                      <button key={pct} type="button" disabled={pending} onClick={() => setPrice(markedDown(item.price_cents, pct))}
+                        className="rounded-full border px-3 py-1.5 text-sm hover:bg-muted active:scale-95 disabled:opacity-50">
+                        −{pct}% <span className="text-muted-foreground">→ {formatMoney(markedDown(item.price_cents, pct))}</span>
+                      </button>
+                    ))}
+                  </div>
+                  <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const c = parseMoneyToCents(customPrice); if (c > 0) setPrice(c); }}>
+                    <Input inputMode="decimal" value={customPrice} onChange={(e) => setCustomPrice(e.target.value)} placeholder={t("rack.newPrice")} aria-label={t("rack.newPrice")} />
+                    <Button type="submit" variant="outline" disabled={pending || !(parseMoneyToCents(customPrice) > 0)}>{t("common.save")}</Button>
+                  </form>
+                  {role !== "owner" && <p className="text-xs text-muted-foreground">{t("rack.markdownApproval")}</p>}
+                </section>
+              )}
+
+              {mod.tracksLocation && (
+                <form className="grid gap-1.5" onSubmit={(e) => { e.preventDefault(); saveLocation(); }}>
+                  <label htmlFor="piece-location" className="flex items-center gap-1.5 text-sm font-medium"><MapPin className="size-4" /> {t("pieces.location")}</label>
+                  <div className="flex gap-2">
+                    <Input id="piece-location" value={location} maxLength={40} onChange={(e) => setLocation(e.target.value)} onBlur={saveLocation}
+                      placeholder={t("pieces.locationPlaceholder")} />
+                  </div>
+                </form>
+              )}
+
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-3 text-sm">
+                {item.created_at && <span className="text-muted-foreground">{t("rack.added", { date: formatDate(item.created_at, lang === "he" ? "he-IL" : "en-US") })}</span>}
+                <Link href={`/inventory/labels?store=${item.store_id}&ids=${item.id}`} className="flex items-center gap-1 underline-offset-2 hover:underline">
+                  <Printer className="size-4" /> {t("rack.printTag")}
+                </Link>
+                <Link href={productHref(item.id)} className={cn(buttonVariants({ variant: "link", size: "sm" }), "h-auto px-0")}>
+                  <ExternalLink className="size-4" /> {t("rack.details")}
+                </Link>
+              </div>
+            </div>
+          </DialogContent>
+        )}
+      </Dialog>
+      <SellDialog item={selling} variants={selling ? [selling] : []} onClose={() => { setSelling(null); onClose(); }} />
+    </>
+  );
+}

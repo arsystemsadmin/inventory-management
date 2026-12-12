@@ -8,7 +8,7 @@ import { ActionsProvider } from "@/lib/actions-context";
 import { demoActions } from "@/lib/demo/actions";
 import { activeEmployees, currentUser, demoPlan, isOwner, openStores, visibleApprovals, visibleItems, visibleSales, visibleStores } from "@/lib/demo/logic";
 import { QuickSell } from "@/components/quick-sell";
-import { ActiveStoreProvider } from "@/lib/active-store";
+import { ActiveStoreProvider, asStoreType } from "@/lib/active-store";
 import { PlanProvider } from "@/lib/plan-context";
 import { setSessionUser, tick, useDemo, type DemoState, type DemoUser } from "@/lib/demo/store";
 import { formatMoney, isolate, variantLabel } from "@/lib/format";
@@ -95,7 +95,9 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
         >
         <ActiveStoreProvider
           stores={visibleStores(snap.state, user).sort((a, b) => a.name.localeCompare(b.name))
-            .map(({ id, name, status, inventory_locked_at }) => ({ id, name, status, live: !!inventory_locked_at }))}
+            .map(({ id, name, status, inventory_locked_at, store_type }) => ({
+              id, name, status, live: !!inventory_locked_at, type: asStoreType(store_type, asStoreType(business?.store_type)),
+            }))}
           defaultStoreId={user.default_store_id ?? null}
         >
         <AppShellView

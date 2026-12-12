@@ -30,6 +30,10 @@ export const cartSchema = z.object({
 export const tagsSchema = z.array(z.string().trim().min(1).max(40)).max(40, "tags.tooMany").optional()
   .transform((v) => (v ? [...new Map(v.map((t) => [t.toLowerCase(), t.replace(/\s+/g, " ")])).values()] : v));
 
+/** Rack / bin ("Rack 2"). Missing = unchanged; empty = cleared. */
+export const locationSchema = z.string().trim().max(40, "pieces.locationTooLong").nullable().optional()
+  .transform((v) => (v === undefined ? undefined : v || null));
+
 export const itemFields = z.object({
   name: z.string().trim().min(1, "validation.nameRequired").max(200),
   sku: optText(64),
@@ -44,6 +48,7 @@ export const itemFields = z.object({
   variant_image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
   variation_image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
   tags: tagsSchema,
+  location: locationSchema,
 });
 
 /** Storage paths look like <business uuid>/<store uuid>/<file uuid>.jpg */
@@ -148,5 +153,6 @@ export const newPieceSchema = z.object({
   cost_cents: cents.optional().default(0),
   quantity: z.coerce.number().int().min(1, "validation.qtyMin").max(10000).default(1),
   tags: tagsSchema,
+  location: locationSchema,
   image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
 });

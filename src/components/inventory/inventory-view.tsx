@@ -8,7 +8,7 @@ import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { StockBadge } from "@/components/stock-badge";
 import { cn } from "@/lib/utils";
-import { formatMoney, STOCK_ORDER, variantLabel } from "@/lib/format";
+import { formatMoney, STOCK_ORDER } from "@/lib/format";
 import { groupProducts, sortVariants, type Product } from "@/lib/products";
 import { STOCK_STATUSES, type Item, type Role, type StockStatus } from "@/lib/types";
 import { SellDialog } from "./sell-dialog";
@@ -18,6 +18,8 @@ import { QuantityDialog } from "./quantity-dialog";
 import { colorHref, colorKey, productHref } from "@/lib/product-links";
 import { useActiveStore } from "@/lib/active-store";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
+import { searchableName } from "@/lib/color-names";
 
 export type InventoryStore = { id: string; business_id: string; name: string; inventory_locked_at: string | null; status: string };
 
@@ -35,6 +37,7 @@ export function InventoryView({
   fixedStoreId?: string;
   initialStatus?: StockStatus | "ALERTS";
 }) {
+  const names = useNames();
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<StockStatus | "ALERTS" | "">(initialStatus === "ALERTS" ? "" : initialStatus ?? "");
@@ -81,7 +84,7 @@ export function InventoryView({
         // Product name/category match shows all variations; otherwise only matching ones.
         const productMatch = !needle || [p.name, p.category].some((v) => v?.toLowerCase().includes(needle));
         const variants = p.variants.filter((v) => statusOk(v) &&
-          (productMatch || [v.sku, v.size, v.color].some((x) => x?.toLowerCase().includes(needle))));
+          (productMatch || [v.sku, searchableName(v.size), searchableName(v.color)].some((x) => x?.toLowerCase().includes(needle))));
         return { product: p, variants };
       })
       .filter((x) => x.variants.length > 0);
@@ -100,7 +103,7 @@ export function InventoryView({
         const productMatch = !needle || [p.name, p.category].some((v) => v?.toLowerCase().includes(needle));
         const variants = p.variants
           .filter((v) => v.stock_status !== "OK" &&
-            (productMatch || [v.sku, v.size, v.color].some((x) => x?.toLowerCase().includes(needle))))
+            (productMatch || [v.sku, searchableName(v.size), searchableName(v.color)].some((x) => x?.toLowerCase().includes(needle))))
           .sort((a, b) => STOCK_ORDER[a.stock_status] - STOCK_ORDER[b.stock_status] || a.quantity - b.quantity);
         return { product: p, variants };
       })
@@ -126,7 +129,7 @@ export function InventoryView({
     }
     return [...map.entries()].map(([key, vs]) => ({
       key,
-      label: vs[0].color ?? t("common.noColor"),
+      label: names.colorAmong(vs[0].color, variants.map((v) => v.color)) || t("common.noColor"),
       out: vs.every((v) => v.quantity <= 0),
       someOut: vs.some((v) => v.quantity <= 0),
       warn: vs.some((v) => v.stock_status !== "OK"),
@@ -261,7 +264,7 @@ export function InventoryView({
                             <li key={colorKey(c.color)} className="bg-muted/20">
                               <Link href={colorHref(c.id)} className="flex items-center gap-2.5 px-3 pt-2 pb-1 hover:underline">
                                 <ItemThumb path={c.variant_image_path ?? c.variation_image_path ?? p.image_path} alt={p.name} className="size-8" />
-                                <bdi className="min-w-0 truncate text-sm font-semibold">{c.color ?? t("common.noColor")}</bdi>
+                                <bdi className="min-w-0 truncate text-sm font-semibold">{names.color(c.color) || t("common.noColor")}</bdi>
                                 <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
                               </Link>
                               <ul className="pb-1.5">
@@ -273,7 +276,7 @@ export function InventoryView({
                                     </span>
                                     <StockBadge status={v.stock_status} />
                                     {!closed && (
-                                      <Button size="sm" variant="outline" onClick={() => setSettingQty(v)} aria-label={`${t("inventory.addStock")} ${variantLabel(v.size, v.color)}`}>
+                                      <Button size="sm" variant="outline" onClick={() => setSettingQty(v)} aria-label={`${t("inventory.addStock")} ${names.variant(v.size, v.color)}`}>
                                         <PackagePlus /> <span className="hidden min-[400px]:inline">{t("inventory.addStock")}</span>
                                       </Button>
                                     )}

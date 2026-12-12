@@ -33,6 +33,11 @@ export function useLocale(): string {
   return localeOf(useLang());
 }
 
+/** The app language in browser-only code such as event handlers (not during render). */
+export function clientLang(): Lang {
+  return ((current?.language as Lang | undefined) ?? "en");
+}
+
 /** Translate outside React components (falls back to English before the provider mounts). */
 export function tClient(key: string, options?: Record<string, unknown>): string {
   if (!current) current = getI18n("en");

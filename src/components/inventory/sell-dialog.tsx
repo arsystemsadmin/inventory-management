@@ -17,8 +17,9 @@ import { ItemThumb } from "./item-thumb";
 import { cn } from "@/lib/utils";
 import { formatMoney, isolate, STOCK_ORDER, variantLabel } from "@/lib/format";
 import type { Item, PaymentMethod, SellResult } from "@/lib/types";
-import { useT } from "@/i18n/client";
+import { clientLang, useT } from "@/i18n/client";
 import { openReceipt } from "@/components/sales/receipt-dialog";
+import { useNames } from "@/lib/use-names";
 
 /**
  * Fast sale confirmation: pick the variant (size/color), the quantity, confirm.
@@ -33,7 +34,7 @@ export function receiptToastAction(receipt: SellResult["receipt"], totalLabel: s
 
 /** Success toast for one sold line, plus a warning if it just ran low or out. */
 export function announceSale(r: SellResult, method: PaymentMethod, t: ReturnType<typeof useT>, quiet = false) {
-  const v = variantLabel(r.size, r.color);
+  const v = variantLabel(r.size, r.color, clientLang());
   const name = `${isolate(r.item_name)}${v ? ` (${v})` : ""}`;
   if (!quiet) {
     toast.success(t("sell.sold", { label: `${r.quantity_sold} × ${name}` }), {
@@ -59,6 +60,7 @@ export function SellDialog({
   /** "cart": only pick the variation and quantity, then add it to the quick-sale cart. */
   mode?: "sell" | "cart";
 }) {
+  const names = useNames();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [pending, startTransition] = useTransition();
@@ -97,7 +99,7 @@ export function SellDialog({
   const confirm = () => {
     if (!pay.valid) return;
     const method = pay.method;
-    const label = `${qty} × ${isolate(selected.name)}${variantLabel(selected.size, selected.color) ? ` (${variantLabel(selected.size, selected.color)})` : ""}`;
+    const label = `${qty} × ${isolate(selected.name)}${names.variant(selected.size, selected.color) ? ` (${names.variant(selected.size, selected.color)})` : ""}`;
     startTransition(async () => {
       if (method === "terminal") {
         // Send the total to the card terminal; the sale is recorded when the card is approved.
@@ -116,7 +118,7 @@ export function SellDialog({
 
   const addLine = () => {
     const inCart = addToCart(selected, qty);
-    const v = variantLabel(selected.size, selected.color);
+    const v = names.variant(selected.size, selected.color);
     toast.success(t("cart.added", { label: `${qty} × ${isolate(selected.name)}${v ? ` (${v})` : ""}` }), {
       description: t("cart.inCartNow", { count: inCart }),
       ...(mode === "sell" ? { action: { label: t("cart.view"), onClick: () => openCart() } } : {}),
@@ -167,7 +169,7 @@ export function SellDialog({
                 return (
                   <button key={c || "none"} type="button" className={chip((selected.color ?? "") === c, stock === 0)}
                     onClick={() => pick(selected.size ?? "", c)}>
-                    {c || "—"}
+                    <bdi>{names.colorAmong(c, colors) || "—"}</bdi>
                   </button>
                 );
               })}
@@ -192,7 +194,7 @@ export function SellDialog({
           </div>
         )}
         <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
-          <span><bdi className="font-medium">{variantLabel(selected.size, selected.color) || t("common.standard")}</bdi> · <bdi>{t("sell.inStock", { count: max })}</bdi></span>
+          <span><bdi className="font-medium">{names.variant(selected.size, selected.color) || t("common.standard")}</bdi> · <bdi>{t("sell.inStock", { count: max })}</bdi></span>
           <StockBadge status={selected.stock_status} />
         </div>
 
@@ -232,7 +234,7 @@ export function SellDialog({
           <div className="grid gap-2">
             <Button size="xl" variant="success" disabled={pending || max === 0 || qty > max || !pay.valid} onClick={confirm}>
               {max === 0 ? t("sell.outOfStock") : pending ? t("sell.selling")
-                : pay.method === "terminal" ? t("payments.chargeOnTerminal", { amount: formatMoney(qty * selected.price_cents) }) : t("sell.confirm", { label: `${qty} × ${variantLabel(selected.size, selected.color) || isolate(selected.name)}` })}
+                : pay.method === "terminal" ? t("payments.chargeOnTerminal", { amount: formatMoney(qty * selected.price_cents) }) : t("sell.confirm", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })}
             </Button>
             <Button size="lg" variant="outline" disabled={pending || max === 0 || qty > max} onClick={addLine}>
               <ShoppingCart /> {t("cart.addMore")}
@@ -240,7 +242,7 @@ export function SellDialog({
           </div>
         ) : (
           <Button size="xl" variant="success" disabled={max === 0 || qty > max} onClick={addLine}>
-            <ShoppingCart /> {max === 0 ? t("sell.outOfStock") : t("cart.addToCart", { label: `${qty} × ${variantLabel(selected.size, selected.color) || isolate(selected.name)}` })}
+            <ShoppingCart /> {max === 0 ? t("sell.outOfStock") : t("cart.addToCart", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })}
           </Button>
         )}
         </>)}

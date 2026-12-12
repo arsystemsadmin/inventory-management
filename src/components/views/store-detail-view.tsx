@@ -8,10 +8,11 @@ import { PaymentBadge } from "@/components/sales/payment-badge";
 import { SetupBanner, StoreOwnerActions } from "@/components/stores/store-admin";
 import { AcceptCardsPrompt } from "@/components/payments/add-terminal-dialog";
 import { StoreStatusBadge, StoreTypeBadge } from "@/components/stores/store-badges";
-import { formatMoney, formatStoreDate, variantLabel } from "@/lib/format";
+import { formatMoney, formatStoreDate } from "@/lib/format";
 import type { Item, PaymentMethod, Role, Store } from "@/lib/types";
 import type { StoreTodaySummary } from "./stores-view";
 import { useT, useLocale } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
 
 export type RecentSale = {
   id: string; item_name: string; size: string | null; color: string | null; quantity: number;
@@ -25,6 +26,7 @@ export function StoreDetailView({
   store: Store; items: Item[]; stores: InventoryStore[]; today?: StoreTodaySummary; recent: RecentSale[]; role: Role;
   employees: { id: string; full_name: string; active: boolean }[]; memberIds: string[];
 }) {
+  const names = useNames();
   const t = useT();
   const locale = useLocale();
   const isOwner = role === "owner";
@@ -68,7 +70,7 @@ export function StoreDetailView({
           <ul className="divide-y rounded-lg border text-sm">
             {recent.map((r) => (
               <li key={r.id} className={`flex items-center justify-between gap-2 px-3 py-2 ${r.voided_at ? "text-muted-foreground line-through" : ""}`}>
-                <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{r.quantity} × {r.item_name}{variantLabel(r.size, r.color) && ` (${variantLabel(r.size, r.color)})`}</span><PaymentBadge method={r.payment_method} cashCents={r.cash_cents} creditCents={r.credit_cents} /></span>
+                <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{r.quantity} × {r.item_name}{names.variant(r.size, r.color) && ` (${names.variant(r.size, r.color)})`}</span><PaymentBadge method={r.payment_method} cashCents={r.cash_cents} creditCents={r.credit_cents} /></span>
                 <span className="shrink-0">{formatMoney(r.total_cents)} · <LocalTime iso={r.created_at} /></span>
               </li>
             ))}

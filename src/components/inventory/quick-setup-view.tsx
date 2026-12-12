@@ -19,6 +19,7 @@ import {
 } from "@/lib/quick-setup";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { COLOR_LIST_ID, ColorSuggestions } from "@/components/inventory/color-suggestions";
 
 const draftKey = (storeId: string) => `binventory-setup-${storeId}`;
 
@@ -167,6 +168,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
 
   return (
     <div className="mx-auto grid w-full max-w-2xl gap-4 pb-24">
+      <ColorSuggestions />
       <Link href="/inventory" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-4 rtl:rotate-180" /> {t("nav.inventory")}
       </Link>
@@ -298,7 +300,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                             className="size-10"
                           />
                           <Input id={`color-${c.key}`} value={c.color} onChange={(e) => updateColor(p.key, c.key, { color: e.target.value })}
-                            placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto"
+                            placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
                             className="h-10 min-w-0 flex-1 bg-background font-medium" />
                           <span className="shrink-0 text-xs text-muted-foreground">{t("bulk.pcs", { count: colorUnits(c) })}</span>
                           <Button type="button" variant="ghost" size="icon" aria-label={t("bulk.removeColor", { color: c.color || "—" })}

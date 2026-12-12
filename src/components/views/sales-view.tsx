@@ -20,10 +20,12 @@ import type { PaymentEvent } from "@/lib/payments/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { formatMoney, variantLabel } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { PAYMENT_METHODS, type PaymentMethod, type Sale } from "@/lib/types";
 import { SALES_RANGES, type SalesRange } from "@/lib/sales-range";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
+import { searchableName } from "@/lib/color-names";
 
 type Status = "active" | "voided" | "all";
 type Sort = "newest" | "oldest" | "highest" | "lowest";
@@ -46,6 +48,7 @@ export function SalesView({
   /** Refunds made in the period (by when the money went back). */
   refunds?: SaleRefund[];
 }) {
+  const names = useNames();
   const t = useT();
   const router = useRouter();
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
@@ -76,7 +79,7 @@ export function SalesView({
     return sales.filter((s) =>
       (!seller || s.sold_by === seller)
       && (!payment || (s.payment_method ?? "cash") === payment)
-      && (!needle || [s.item_name, s.size, s.color, s.payment_other].some((x) => x?.toLowerCase().includes(needle))));
+      && (!needle || [s.item_name, searchableName(s.size), searchableName(s.color), s.payment_other].some((x) => x?.toLowerCase().includes(needle))));
   }, [sales, q, seller, payment]);
   const valid = useMemo(() => matching.filter((s) => !s.voided_at), [matching]);
   const voided = matching.filter((s) => s.voided_at);
@@ -104,7 +107,6 @@ export function SalesView({
   }, new Map<string, number>())];
   const avg = valid.length ? Math.round(total / valid.length) : 0;
 
-
   const go = (patch: { store?: string; range?: string }) => {
     const p = new URLSearchParams();
     const merged = { store: store ?? "", range, ...patch };
@@ -123,7 +125,6 @@ export function SalesView({
       {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
-
 
   return (
     <div className="grid grid-cols-1 gap-4">
@@ -200,7 +201,7 @@ export function SalesView({
           <>
             <ul className="-mx-4 -my-3 divide-y">
               {list.slice(0, limit).map((s) => {
-                const v = variantLabel(s.size, s.color);
+                const v = names.variant(s.size, s.color);
                 const label = `${s.quantity} × ${s.item_name}${v ? ` (${v})` : ""}`;
                 return (
                   <li key={s.id} className="flex items-center gap-3 px-4 py-2.5">
@@ -250,7 +251,7 @@ export function SalesView({
         >
           <ul className="-mx-4 -my-3 divide-y">
             {shownRefunds.map((r) => {
-              const v = variantLabel(r.size, r.color);
+              const v = names.variant(r.size, r.color);
               return (
                 <li key={r.id} className="flex items-center gap-3 px-4 py-2.5">
                   <div className="min-w-0 flex-1">

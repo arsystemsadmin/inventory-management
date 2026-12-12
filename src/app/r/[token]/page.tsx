@@ -58,7 +58,7 @@ export default async function ReceiptSlipPage({ params }: { params: Promise<{ to
         </div>
         <ul className="divide-y text-sm">
           {rows.map((l, i) => {
-            const v = variantLabel(l.size, l.color);
+            const v = variantLabel(l.size, l.color, lang);
             return (
               <li key={i} className="flex justify-between gap-3 py-2">
                 <span className="min-w-0"><bdi>{l.item_name}</bdi>{v ? <span className="text-muted-foreground"> (<bdi>{v}</bdi>)</span> : null}

@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatMoney, variantLabel } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import type { Sale } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useLocale, useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
+import { colorKeyAnyLang, normalizeName, sizeName } from "@/lib/color-names";
 
 export type PieMeasure = "revenue" | "units" | "count";
 export type PieGroup = "product" | "variation" | "color" | "size" | "seller" | "store" | "payment";
@@ -34,6 +36,7 @@ export function PieBreakdown({
   storeNames: Map<string, string>;
   showStores: boolean;
 }) {
+  const names = useNames();
   const t = useT();
   const locale = useLocale();
   const [measure, setMeasure] = useState<PieMeasure>("revenue");
@@ -47,11 +50,12 @@ export function PieBreakdown({
       switch (by) {
         case "product": return [`${s.store_id}|${s.item_name.trim().toLowerCase()}`, s.item_name];
         case "variation": {
-          const v = variantLabel(s.size, s.color);
+          const v = names.variant(s.size, s.color);
           return [s.item_id, v ? `${s.item_name} · ${v}` : s.item_name];
         }
-        case "color": return [(s.color ?? "").trim().toLowerCase(), s.color?.trim() || t("common.noColor")];
-        case "size": return [(s.size ?? "").trim().toLowerCase(), s.size?.trim() || t("common.noSize")];
+        // "Black" and "שחור" are the same slice, named in the app's language.
+        case "color": return [colorKeyAnyLang(s.color), names.color(s.color?.trim()) || t("common.noColor")];
+        case "size": return [normalizeName(sizeName(s.size, "en")), names.size(s.size?.trim()) || t("common.noSize")];
         case "seller": return [s.sold_by, peopleNames[s.sold_by] ?? "—"];
         case "store": return [s.store_id, storeNames.get(s.store_id) ?? "—"];
         case "payment": {
@@ -75,7 +79,7 @@ export function PieBreakdown({
     return [...all.slice(0, MAX_SLICES), rest.reduce<Slice>((o, g) => ({
       ...o, value: o.value + g.value, revenue: o.revenue + g.revenue, units: o.units + g.units, count: o.count + g.count,
     }), { key: "__other", name: t("pie.others", { count: rest.length }), value: 0, revenue: 0, units: 0, count: 0, other: true })];
-  }, [sales, by, measure, peopleNames, storeNames, t]);
+  }, [sales, by, measure, peopleNames, storeNames, t, names]);
 
   const total = slices.reduce((n, s) => n + s.value, 0);
   const fmt = (n: number) => (measure === "revenue" ? formatMoney(n) : n.toLocaleString(locale));

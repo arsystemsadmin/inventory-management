@@ -13,7 +13,7 @@ import { PlanProvider } from "@/lib/plan-context";
 import { setSessionUser, tick, useDemo, type DemoState, type DemoUser } from "@/lib/demo/store";
 import { formatMoney, isolate, variantLabel } from "@/lib/format";
 import { PAY_REFRESH_MS } from "@/lib/time";
-import { tClient } from "@/i18n/client";
+import { clientLang, tClient } from "@/i18n/client";
 
 // Set while signing out, so the "no session -> login?next=" redirect doesn't race it.
 let signingOut = false;
@@ -47,7 +47,7 @@ function SaleToasts({ state, user }: { state: DemoState; user: DemoUser }) {
       if (seen.current.has(s.id)) continue;
       seen.current.add(s.id);
       if (user.role === "owner" && s.sold_by !== user.id) {
-        const v = variantLabel(s.size, s.color);
+        const v = variantLabel(s.size, s.color, clientLang());
         toast.info(tClient("toasts.newSale", { label: `${s.quantity} × ${isolate(s.item_name)}${v ? ` (${v})` : ""}` }), { description: formatMoney(s.total_cents) });
       }
     }

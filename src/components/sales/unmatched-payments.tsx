@@ -13,11 +13,13 @@ import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useActions } from "@/lib/actions-context";
 import { createClient } from "@/lib/supabase/client";
-import { formatMoney, variantLabel } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import type { PaymentEvent } from "@/lib/payments/types";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
+import { searchableName } from "@/lib/color-names";
 
 /**
  * Card payments charged straight on a terminal (or whose sale couldn't be
@@ -68,6 +70,7 @@ export function UnmatchedPayments({ events, terminalNames }: { events: PaymentEv
 type Line = { item: Item; quantity: number };
 
 function AssignDialog({ event, onClose }: { event: PaymentEvent | null; onClose: () => void }) {
+  const names = useNames();
   const t = useT();
   const actions = useActions();
   const router = useRouter();
@@ -101,7 +104,7 @@ function AssignDialog({ event, onClose }: { event: PaymentEvent | null; onClose:
   const results = useMemo(() => {
     const needle = q.trim().toLowerCase();
     if (!items || !needle) return [];
-    return items.filter((i) => [i.name, i.color, i.size, i.sku].some((x) => x?.toLowerCase().includes(needle))).slice(0, 30);
+    return items.filter((i) => [i.name, searchableName(i.color), searchableName(i.size), i.sku].some((x) => x?.toLowerCase().includes(needle))).slice(0, 30);
   }, [items, q]);
 
   const add = (item: Item, quantity = 1) => setLines((ls) => {
@@ -126,7 +129,7 @@ function AssignDialog({ event, onClose }: { event: PaymentEvent | null; onClose:
       <ItemThumb path={it.variation_image_path ?? it.variant_image_path ?? it.image_path} alt={it.name} className="size-9" />
       <span className="min-w-0 flex-1">
         <bdi className="block truncate text-sm font-medium">{it.name}</bdi>
-        <span className="block truncate text-xs text-muted-foreground"><bdi>{variantLabel(it.size, it.color)}</bdi> · {t("sell.inStock", { count: it.quantity })}</span>
+        <span className="block truncate text-xs text-muted-foreground"><bdi>{names.variant(it.size, it.color)}</bdi> · {t("sell.inStock", { count: it.quantity })}</span>
       </span>
       <span className="shrink-0 text-sm font-semibold tabular-nums">{qty > 1 ? `${qty} × ` : ""}{formatMoney(it.price_cents)}</span>
     </button>
@@ -158,7 +161,7 @@ function AssignDialog({ event, onClose }: { event: PaymentEvent | null; onClose:
               <ul className="divide-y rounded-lg border">
                 {lines.map((l) => (
                   <li key={l.item.id} className="flex items-center gap-2 px-2.5 py-2">
-                    <span className="min-w-0 flex-1 text-sm"><bdi className="font-medium">{l.item.name}</bdi> <span className="text-xs text-muted-foreground"><bdi>{variantLabel(l.item.size, l.item.color)}</bdi></span></span>
+                    <span className="min-w-0 flex-1 text-sm"><bdi className="font-medium">{l.item.name}</bdi> <span className="text-xs text-muted-foreground"><bdi>{names.variant(l.item.size, l.item.color)}</bdi></span></span>
                     <Button type="button" variant="outline" size="icon" onClick={() => setQty(l.item.id, l.quantity - 1)} aria-label={t("common.decrease")}><Minus /></Button>
                     <span className="w-6 text-center font-semibold tabular-nums">{l.quantity}</span>
                     <Button type="button" variant="outline" size="icon" disabled={l.quantity >= l.item.quantity} onClick={() => setQty(l.item.id, l.quantity + 1)} aria-label={t("common.increase")}><Plus /></Button>

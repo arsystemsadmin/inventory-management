@@ -2,8 +2,9 @@
 
 import { LocalTime } from "@/components/local-time";
 import { ApprovalActions } from "@/components/sales/approval-actions";
-import { formatMoney, variantLabel } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
 
 export type ApprovalReq = {
   id: string; kind: "archive_item" | "void_sale" | "edit_item" | "exchange_sale"; status: "pending" | "approved" | "rejected";
@@ -33,6 +34,7 @@ export function ApprovalsView({
   reqs: ApprovalReq[]; items: ItemLite[]; sales: SaleLite[]; storeNames: Record<string, string>;
   peopleNames: Record<string, string>; isOwner: boolean;
 }) {
+  const names = useNames();
   const t = useT();
   const units = (n: number) => t("approvals.units", { count: n });
   const itemById = new Map(items.map((i) => [i.id, i]));
@@ -48,10 +50,10 @@ export function ApprovalsView({
     }
     if (r.kind === "void_sale") {
       const s = saleById.get(r.sale_id!);
-      return s ? t("approvals.voidSaleOf", { label: `${s.quantity} × ${s.item_name}${variantLabel(s.size, s.color) ? ` (${variantLabel(s.size, s.color)})` : ""} · ${formatMoney(s.total_cents)}` }) : t("approvals.voidSale");
+      return s ? t("approvals.voidSaleOf", { label: `${s.quantity} × ${s.item_name}${names.variant(s.size, s.color) ? ` (${names.variant(s.size, s.color)})` : ""} · ${formatMoney(s.total_cents)}` }) : t("approvals.voidSale");
     }
     const i = itemById.get(r.item_id!);
-    const name = i ? `${i.name}${variantLabel(i.size, i.color) ? ` (${variantLabel(i.size, i.color)})` : ""}` : t("approvals.item");
+    const name = i ? `${i.name}${names.variant(i.size, i.color) ? ` (${names.variant(i.size, i.color)})` : ""}` : t("approvals.item");
     return r.kind === "archive_item" ? t("approvals.removeItem", { name }) : t("approvals.editItem", { name });
   };
 
@@ -97,7 +99,7 @@ export function ApprovalsView({
               <div className="font-medium">{t("approvals.changeTo")}</div>
               <ul className="grid gap-0.5">
                 {(c.lines ?? []).map((l, i) => (
-                  <li key={i}>{l.quantity} × {l.item_name}{variantLabel(l.size, l.color) ? ` (${variantLabel(l.size, l.color)})` : ""} · {formatMoney(l.unit_price_cents * l.quantity)}</li>
+                  <li key={i}>{l.quantity} × {l.item_name}{names.variant(l.size, l.color) ? ` (${names.variant(l.size, l.color)})` : ""} · {formatMoney(l.unit_price_cents * l.quantity)}</li>
                 ))}
               </ul>
               {back > 0 && (

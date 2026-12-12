@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { AlertTriangle, ArrowLeftRight, Minus, Plus, Search, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
-import { formatMoney, variantLabel } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import { refundSplit, type MoneyMethod, type SaleChangeData, type StoreItemOption } from "@/lib/sale-change";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,12 +14,17 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
+import { searchableName } from "@/lib/color-names";
 
 type Tab = "change" | "refund";
 type Line = { itemId: string; name: string; variant: string; price: number; qty: number };
 
-const nameOf = (i: { name?: string; item_name?: string; size: string | null; color: string | null }) => {
-  const v = variantLabel(i.size, i.color);
+const nameOf = (
+  i: { name?: string; item_name?: string; size: string | null; color: string | null },
+  label: (size: string | null, color: string | null) => string,
+) => {
+  const v = label(i.size, i.color);
   return { name: i.name ?? i.item_name ?? "", variant: v };
 };
 
@@ -108,6 +113,7 @@ function ChangeBody({ data, isOwner, onDone }: { data: SaleChangeData; isOwner: 
 // Change items
 // ---------------------------------------------------------------------------
 function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner: boolean; onDone: () => void }) {
+  const names = useNames();
   const t = useT();
   const actions = useActions();
   const router = useRouter();
@@ -116,10 +122,10 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
     for (const l of data.lines) {
       const cur = m.get(l.item_id);
       if (cur) cur.qty += l.quantity;
-      else m.set(l.item_id, { itemId: l.item_id, ...nameOf(l), price: l.unit_price_cents, qty: l.quantity });
+      else m.set(l.item_id, { itemId: l.item_id, ...nameOf(l, names.variant), price: l.unit_price_cents, qty: l.quantity });
     }
     return [...m.values()];
-  }, [data.lines]);
+  }, [data.lines, names.variant]);
   const [lines, setLines] = useState<Line[]>(startLines);
   const [query, setQuery] = useState("");
   const [method, setMethod] = useState<MoneyMethod>("cash");
@@ -145,7 +151,7 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
   const matches = useMemo(() => {
     const q = query.trim().toLowerCase();
     if (!q) return [];
-    return data.items.filter((i) => `${i.name} ${i.size ?? ""} ${i.color ?? ""} ${i.sku ?? ""}`.toLowerCase().includes(q)).slice(0, 12);
+    return data.items.filter((i) => `${i.name} ${searchableName(i.size)} ${searchableName(i.color)} ${i.sku ?? ""}`.toLowerCase().includes(q)).slice(0, 12);
   }, [query, data.items]);
 
   const setQty = (id: string, q: number) =>
@@ -156,7 +162,7 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
       const cur = ls.find((l) => l.itemId === i.id);
       if (cur) return ls.map((l) => (l.itemId === i.id ? { ...l, qty: Math.min(l.qty + 1, available(i.id)) } : l));
       if (available(i.id) < 1) { toast.error(t("saleChange.noStock")); return ls; }
-      return [...ls, { itemId: i.id, ...nameOf(i), price: i.price_cents, qty: 1 }];
+      return [...ls, { itemId: i.id, ...nameOf(i, names.variant), price: i.price_cents, qty: 1 }];
     });
   };
 
@@ -226,7 +232,7 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
         {matches.length > 0 && (
           <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border bg-popover shadow-lg">
             {matches.map((i) => {
-              const n = nameOf(i);
+              const n = nameOf(i, names.variant);
               const left = available(i.id) - (lines.find((l) => l.itemId === i.id)?.qty ?? 0);
               return (
                 <li key={i.id}>
@@ -285,6 +291,7 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
 // Refund
 // ---------------------------------------------------------------------------
 function RefundTab({ data, onDone }: { data: SaleChangeData; onDone: () => void }) {
+  const names = useNames();
   const t = useT();
   const actions = useActions();
   const router = useRouter();
@@ -338,7 +345,7 @@ function RefundTab({ data, onDone }: { data: SaleChangeData; onDone: () => void 
     <div className="grid gap-3">
       <ul className="grid divide-y rounded-lg border">
         {data.lines.map((l) => {
-          const n = nameOf(l);
+          const n = nameOf(l, names.variant);
           const max = left(l.id);
           const q = qty[l.id] ?? 0;
           return (

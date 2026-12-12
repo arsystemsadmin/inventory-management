@@ -9,12 +9,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
-import { centsToInput, formatMoney, parseMoneyToCents, variantLabel } from "@/lib/format";
+import { centsToInput, formatMoney, parseMoneyToCents } from "@/lib/format";
 import { usualPrice, type Product } from "@/lib/products";
 import type { Item } from "@/lib/types";
 import { PhotoField } from "./photo-field";
 import { SizeQuantityPicker, type SizeRow } from "./size-quantity-picker";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
+import { COLOR_LIST_ID, ColorSuggestions } from "@/components/inventory/color-suggestions";
 
 type StoreOpt = { id: string; name: string; business_id: string };
 
@@ -42,6 +44,7 @@ export function ItemFormDialog({
   needsApproval: (storeId: string) => boolean;
   categories: string[];
 }) {
+  const names = useNames();
   const [f, setF] = useState(empty);
   const [storeId, setStoreId] = useState(defaultStoreId ?? stores[0]?.id ?? "");
   const [reason, setReason] = useState("");
@@ -178,7 +181,7 @@ export function ItemFormDialog({
   };
 
   const title = mode === "edit"
-    ? t("form.editTitle", { name: `${item!.name}${variantLabel(item!.size, item!.color) ? ` · ${variantLabel(item!.size, item!.color)}` : ""}` })
+    ? t("form.editTitle", { name: `${item!.name}${names.variant(item!.size, item!.color) ? ` · ${names.variant(item!.size, item!.color)}` : ""}` })
     : mode === "variations" ? t("form.addVariationsTitle", { name: product!.name }) : t("inventory.addProduct");
   const description = approval
     ? t("form.needsApprovalNote")
@@ -189,6 +192,7 @@ export function ItemFormDialog({
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
+        <ColorSuggestions />
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -222,14 +226,14 @@ export function ItemFormDialog({
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="color">{t("fields.color")}</Label>
-                <Input id="color" ref={colorRef} value={f.color} onChange={set("color")} maxLength={40} placeholder={t("form.colorPlaceholder")} />
+                <Input id="color" ref={colorRef} value={f.color} onChange={set("color")} maxLength={40} placeholder={t("form.colorPlaceholder")} list={COLOR_LIST_ID} autoComplete="off" />
               </div>
             </div>
           ) : (
             <>
               <div className="grid gap-1.5">
                 <Label htmlFor="color">{t("fields.color")}{req}</Label>
-                <Input id="color" ref={colorRef} value={f.color} onChange={set("color")} maxLength={40} placeholder={t("form.colorPlaceholder")}
+                <Input id="color" ref={colorRef} value={f.color} onChange={set("color")} maxLength={40} placeholder={t("form.colorPlaceholder")} list={COLOR_LIST_ID} autoComplete="off"
                   aria-invalid={showErrors && missing.color} />
                 {errorFor("color")}
               </div>

@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, isolate, variantLabel } from "@/lib/format";
-import { tClient } from "@/i18n/client";
+import { clientLang, tClient } from "@/i18n/client";
 
 type Table = "sales" | "items" | "time_entries" | "approval_requests" | "stores" | "payment_events" | "payment_requests" | "receipts" | "store_closings" | "sale_refunds" | "chat_messages";
 
@@ -43,7 +43,7 @@ export function LiveRefresh({
         if (toastSales && table === "sales" && payload.eventType === "INSERT") {
           const s = payload.new as { item_name: string; size: string | null; color: string | null; quantity: number; total_cents: number; sold_by: string };
           if (s.sold_by !== currentUserId) {
-            const v = variantLabel(s.size, s.color);
+            const v = variantLabel(s.size, s.color, clientLang());
             toast.info(tClient("toasts.newSale", { label: `${s.quantity} × ${isolate(s.item_name)}${v ? ` (${v})` : ""}` }), {
               description: formatMoney(s.total_cents),
             });

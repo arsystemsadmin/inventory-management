@@ -1,4 +1,6 @@
 import type { StockStatus } from "./types";
+import type { Lang } from "@/i18n/settings";
+import { colorName, sizeName } from "./color-names";
 
 // Israeli shekels. Amounts are stored as integer agorot (1/100 shekel).
 const money = new Intl.NumberFormat("en-IL", { style: "currency", currency: "ILS", currencyDisplay: "narrowSymbol" });
@@ -44,8 +46,9 @@ export function isolate(text: string | null | undefined): string {
   return text ? `\u2068${text}\u2069` : "";
 }
 
-export function variantLabel(size?: string | null, color?: string | null) {
-  return [size, color].filter(Boolean).map(isolate).join(" · ");
+/** "M · Black". With a language, known colours and sizes are shown in it ("M · שחור"). */
+export function variantLabel(size?: string | null, color?: string | null, lang?: Lang) {
+  return [sizeName(size, lang), colorName(color, lang)].filter(Boolean).map(isolate).join(" · ");
 }
 
 export const STOCK_ORDER: Record<StockStatus, number> = { OUT: 0, CRITICAL: 1, LOW: 2, OK: 3 };

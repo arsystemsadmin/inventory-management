@@ -9,10 +9,11 @@ import { LocalTime } from "@/components/local-time";
 import { StockBadge } from "@/components/stock-badge";
 import { PaymentBadge } from "@/components/sales/payment-badge";
 import { StoreStatusBadge } from "@/components/stores/store-badges";
-import { formatMinutes, formatMoney, STOCK_ORDER, variantLabel } from "@/lib/format";
+import { formatMinutes, formatMoney, STOCK_ORDER } from "@/lib/format";
 import type { ShiftWithPay } from "@/lib/time";
 import type { Item, Sale, Store } from "@/lib/types";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
 
 export type DashboardSummary = {
   store_id: string; store_name: string; store_status: Store["status"]; today_cents: number; today_units: number;
@@ -25,6 +26,7 @@ export function DashboardView({
   summary: DashboardSummary[]; alerts: Item[]; openShifts: ShiftWithPay[]; weekPayrollCents: number;
   pendingApprovals: number; recent: Sale[]; peopleNames: Record<string, string>; asOf: string;
 }) {
+  const names = useNames();
   const t = useT();
   const sortedAlerts = [...alerts].sort((a, b) => STOCK_ORDER[a.stock_status] - STOCK_ORDER[b.stock_status] || a.quantity - b.quantity);
   const storeName = new Map(summary.map((s) => [s.store_id, s.store_name]));
@@ -127,7 +129,7 @@ export function DashboardView({
                 {sortedAlerts.map((i) => (
                   <li key={i.id} className="flex items-center justify-between gap-2 py-2">
                     <Link href={`/stores/${i.store_id}`} className="min-w-0">
-                      <div className="truncate font-medium">{i.name}{variantLabel(i.size, i.color) && <span className="text-muted-foreground"> · {variantLabel(i.size, i.color)}</span>}</div>
+                      <div className="truncate font-medium">{i.name}{names.variant(i.size, i.color) && <span className="text-muted-foreground"> · {names.variant(i.size, i.color)}</span>}</div>
                       <div className="text-xs text-muted-foreground">{storeName.get(i.store_id)} · {t("dashboard.alertAt", { count: i.low_stock_threshold })}</div>
                     </Link>
                     <div className="flex shrink-0 items-center gap-2"><span className="font-semibold">{i.quantity}</span><StockBadge status={i.stock_status} /></div>
@@ -146,7 +148,7 @@ export function DashboardView({
                 {recent.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-2 py-2">
                     <div className="min-w-0">
-                      <div className="truncate font-medium">{s.quantity} × {s.item_name}{variantLabel(s.size, s.color) && ` (${variantLabel(s.size, s.color)})`}</div>
+                      <div className="truncate font-medium">{s.quantity} × {s.item_name}{names.variant(s.size, s.color) && ` (${names.variant(s.size, s.color)})`}</div>
                       <div className="text-xs text-muted-foreground">{storeName.get(s.store_id)} · {peopleNames[s.sold_by]} · <LocalTime iso={s.created_at} mode="time" /></div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-0.5">

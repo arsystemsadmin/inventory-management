@@ -7,9 +7,10 @@ import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { variantLabel } from "@/lib/format";
+
 import type { Item } from "@/lib/types";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
 
 /**
  * Set the stock for one variation (one color of one size). Increases are
@@ -17,6 +18,7 @@ import { useT } from "@/i18n/client";
  * during setup, otherwise sent to the owner for approval).
  */
 export function QuantityDialog({ item, onClose, needsApproval }: { item: Item | null; onClose: () => void; needsApproval: boolean }) {
+  const names = useNames();
   const actions = useActions();
   const [qty, setQty] = useState(0);
   const [reason, setReason] = useState("");
@@ -30,7 +32,7 @@ export function QuantityDialog({ item, onClose, needsApproval }: { item: Item | 
   if (!item) return null;
 
   const delta = qty - item.quantity;
-  const label = variantLabel(item.size, item.color) || t("common.standard");
+  const label = names.variant(item.size, item.color) || t("common.standard");
 
   const save = () => startTransition(async () => {
     if (delta === 0) { onClose(); return; }

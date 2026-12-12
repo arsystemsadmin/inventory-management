@@ -5,7 +5,7 @@ import { ArrowLeft, Loader2, Minus, Plus, ScanLine, Search, ShoppingBag, Shoppin
 import { toast } from "sonner";
 import { useT } from "@/i18n/client";
 import { createClient } from "@/lib/supabase/client";
-import { formatMoney, isolate, variantLabel } from "@/lib/format";
+import { formatMoney, isolate } from "@/lib/format";
 import { addToCart, cartTotal, cartUnits, clearCart, onOpenCart, openCart, refreshCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,8 @@ import { announceSale, receiptToastAction, SellDialog } from "@/components/inven
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { CameraScanner, useScannerGun } from "@/components/barcodes/camera-scanner";
 import { StockBadge } from "@/components/stock-badge";
+import { useNames } from "@/lib/use-names";
+import { searchableName } from "@/lib/color-names";
 
 export type QuickSellStore = { id: string; name: string; status: string };
 export type QuickSellData = { items: Item[]; stores: QuickSellStore[] };
@@ -50,6 +52,7 @@ const STORE_KEY = "binventory-quick-sell-store";
  * cart (color, size, quantity each), then pay once for everything.
  */
 export function QuickSell({ load }: { load: QuickSellLoader }) {
+  const names = useNames();
   const t = useT();
   const actions = useActions();
   const cart = useCart();
@@ -83,7 +86,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     const c = code.trim().toLowerCase();
     const item = items.find((i) => i.store_id === store && !i.archived && (i.sku ?? "").toLowerCase() === c);
     if (!item) { toast.error(t("scan.notFound", { code })); return false; }
-    const v = variantLabel(item.size, item.color);
+    const v = names.variant(item.size, item.color);
     const label = `${isolate(item.name)}${v ? ` (${v})` : ""}`;
     if (item.quantity <= 0) { toast.error(t("scan.outOfStock", { name: label })); return false; }
     const before = cart.find((l) => l.item.id === item.id)?.quantity ?? 0;
@@ -147,7 +150,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     const needle = q.trim().toLowerCase();
     return groupProducts(data.items.filter((i) => i.store_id === storeId))
       .filter((p) => !needle || p.name.toLowerCase().includes(needle) || (p.category ?? "").toLowerCase().includes(needle)
-        || p.variants.some((v) => [v.sku, v.size, v.color].some((x) => x?.toLowerCase().includes(needle))))
+        || p.variants.some((v) => [v.sku, searchableName(v.size), searchableName(v.color)].some((x) => x?.toLowerCase().includes(needle))))
       .sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0) || a.name.localeCompare(b.name));
   }, [data, storeId, q]);
 
@@ -238,7 +241,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
               ) : (
                 <ul className="max-h-[40dvh] divide-y overflow-y-auto rounded-lg border">
                   {cart.map((l) => {
-                    const v = variantLabel(l.item.size, l.item.color);
+                    const v = names.variant(l.item.size, l.item.color);
                     return (
                       <li key={l.item.id} className="grid gap-2 px-3 py-2.5">
                         <div className="flex items-start gap-3">

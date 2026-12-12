@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
-import { formatMoney, variantLabel } from "@/lib/format";
+import { formatMoney } from "@/lib/format";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
+import { searchableName } from "@/lib/color-names";
 
 /** The barcode itself: EAN-13 when the code is a valid one, Code 128 for anything else. */
 export function BarcodeSvg({ code, height = 40, className }: { code: string; height?: number; className?: string }) {
@@ -36,6 +38,7 @@ type Layout = "sheet" | "roll";
 export function LabelsView({ items, stores, initialStore, initialName, initialColor }: {
   items: Item[]; stores: { id: string; name: string }[]; initialStore: string; initialName: string; initialColor: string;
 }) {
+  const names = useNames();
   const t = useT();
   const [store, setStore] = useState(initialStore);
   const [q, setQ] = useState(initialName);
@@ -48,7 +51,7 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
     return items
       .filter((i) => i.store_id === store && i.sku)
       .filter((i) => !initialColor || (i.color ?? "").toLowerCase() === initialColor.toLowerCase())
-      .filter((i) => !needle || [i.name, i.color, i.size, i.sku, i.category].some((x) => x?.toLowerCase().includes(needle)))
+      .filter((i) => !needle || [i.name, searchableName(i.color), searchableName(i.size), i.sku, i.category].some((x) => x?.toLowerCase().includes(needle)))
       .sort((a, b) => a.name.localeCompare(b.name) || (a.color ?? "").localeCompare(b.color ?? "") || (a.size ?? "").localeCompare(b.size ?? ""));
   }, [items, store, q, initialColor]);
 
@@ -98,7 +101,7 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
             ) : (
               <ul className="max-h-[50dvh] divide-y overflow-y-auto">
                 {list.map((i) => {
-                  const v = variantLabel(i.size, i.color);
+                  const v = names.variant(i.size, i.color);
                   return (
                     <li key={i.id} className="flex items-center gap-3 px-4 py-2">
                       <div className="min-w-0 flex-1">
@@ -133,7 +136,7 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
         : "@media print { @page { size: 50mm 30mm; margin: 0; } }"}</style>
       <div className={cn("hidden print:grid", layout === "sheet" ? "grid-cols-3 gap-x-[2.5mm]" : "grid-cols-1")}>
         {labels.map(({ item, key }) => {
-          const v = variantLabel(item.size, item.color);
+          const v = names.variant(item.size, item.color);
           return (
             <div key={key} className={cn("flex flex-col items-center justify-center overflow-hidden text-center text-black",
               layout === "sheet" ? "h-[34mm] break-inside-avoid border border-dashed border-gray-300 px-1" : "h-[30mm] w-[50mm] break-after-page px-1")}>

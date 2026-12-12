@@ -19,12 +19,13 @@ import { ProductEditDialog } from "@/components/inventory/product-edit-dialog";
 import type { InventoryStore } from "@/components/inventory/inventory-view";
 import { useActions } from "@/lib/actions-context";
 import { useProvideSellTarget } from "@/lib/sell-target";
-import { formatMoney, STOCK_ORDER, variantLabel } from "@/lib/format";
+import { formatMoney, STOCK_ORDER } from "@/lib/format";
 import { groupProducts, sortVariants, usualPrice } from "@/lib/products";
 import { colorHref, colorKey, productHref } from "@/lib/product-links";
 import type { Item, Movement, Role, Sale, StockStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
 
 export type DetailProps = {
   /** The variation the address points at. */
@@ -78,6 +79,7 @@ function Fact({ name, children }: { name: string; children: React.ReactNode }) {
 }
 
 function SalesCard({ sales, peopleNames, showVariant }: { sales: Sale[]; peopleNames: Record<string, string>; showVariant: "color+size" | "size" }) {
+  const names = useNames();
   const t = useT();
   const [limit, setLimit] = useState(20);
   return (
@@ -88,7 +90,7 @@ function SalesCard({ sales, peopleNames, showVariant }: { sales: Sale[]; peopleN
           <>
             <ul className="divide-y">
               {sales.slice(0, limit).map((s) => {
-                const v = showVariant === "size" ? (s.size ?? "") : variantLabel(s.size, s.color);
+                const v = showVariant === "size" ? (s.size ?? "") : names.variant(s.size, s.color);
                 return (
                   <li key={s.id} className="flex items-center gap-3 py-2.5">
                     <div className="min-w-0 flex-1">
@@ -181,6 +183,7 @@ function useSaleTotals(sales: Sale[]) {
 
 /** A product with every color listed; tap a color for its sizes. */
 export function ProductDetailView({ anchor, siblings, store, sales, movements, peopleNames, role }: DetailProps) {
+  const names = useNames();
   const t = useT();
   const actions = useActions();
   const [selling, setSelling] = useState(false);
@@ -264,10 +267,10 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
                 <li key={g.key}>
                   <Link href={colorHref(g.variants[0].id)} className="flex items-start gap-3 px-4 py-3 hover:bg-muted/50">
                     <ItemThumb path={g.photo ?? g.variants.find((v) => v.variation_image_path)?.variation_image_path ?? product.image_path}
-                      alt={`${product.name} ${g.color ?? ""}`} className="size-12 shrink-0" />
+                      alt={`${product.name} ${names.color(g.color)}`} className="size-12 shrink-0" />
                     <div className="grid min-w-0 flex-1 gap-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <bdi className="font-semibold">{g.color ?? t("common.noColor")}</bdi>
+                        <bdi className="font-semibold">{names.colorAmong(g.color, groups.map((x) => x.color)) || t("common.noColor")}</bdi>
                         {g.status !== "OK" && <StockBadge status={g.status} />}
                         <span className="text-xs text-muted-foreground">{t("sell.inStock", { count: g.quantity })}</span>
                       </div>
@@ -289,7 +292,7 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
             <ul className="divide-y">
               {removed.sort(sortVariants).map((v) => (
                 <li key={v.id} className="flex items-center gap-3 py-2 text-sm">
-                  <bdi className="flex-1">{variantLabel(v.size, v.color) || t("common.standard")}</bdi>
+                  <bdi className="flex-1">{names.variant(v.size, v.color) || t("common.standard")}</bdi>
                   {isOwner && (
                     <Button size="sm" variant="outline" disabled={restoring === v.id} onClick={() => restore(v.id)}>
                       <Undo2 /> {t("actions.restoreVariation")}
@@ -328,6 +331,7 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
 
 /** One color of a product: all its sizes with stock, photos and actions. */
 export function ColorDetailView({ anchor, siblings, store, sales, movements, peopleNames, role }: DetailProps) {
+  const names = useNames();
   const t = useT();
   const actions = useActions();
   const [selling, setSelling] = useState(false);
@@ -349,7 +353,7 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
   const colorSales = sales.filter((s) => ids.has(s.item_id));
   const colorMoves = movements.filter((m) => ids.has(m.item_id));
   const totals = useSaleTotals(colorSales);
-  const colorName = anchor.color ?? t("common.noColor");
+  const colorName = names.colorAmong(anchor.color, siblings.map((v) => v.color)) || t("common.noColor");
   const productPhoto = product.image_path;
   const cost = usualPrice(sizes, "cost_cents");
   const price = usualPrice(sizes);
@@ -369,7 +373,7 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
   };
   const setSizePhoto = async (v: Item, path: string | null) => {
     const res = await actions.saveItemEdit({ itemId: v.id, changes: { variation_image_path: path } });
-    const label = variantLabel(v.size, v.color) || t("inventory.thisVariation");
+    const label = names.variant(v.size, v.color) || t("inventory.thisVariation");
     if (!res.ok) { toast.error(res.error); return; }
     toast.success(path ? t("inventory.photoSaved", { label }) : t("inventory.photoRemoved", { label }));
   };
@@ -429,7 +433,7 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
                 g.key === key ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted",
                 g.status === "OUT" && g.key !== key && "text-red-700 line-through",
               )}>
-              <bdi>{g.color ?? t("common.noColor")}</bdi>
+              <bdi>{names.colorAmong(g.color, groups.map((x) => x.color)) || t("common.noColor")}</bdi>
             </Link>
           ))}
         </div>
@@ -441,7 +445,7 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
           <CardContent className="px-0 pb-1">
             <ul className="divide-y border-t">
               {sizes.map((v) => {
-                const label = variantLabel(v.size, v.color) || t("inventory.thisVariation");
+                const label = names.variant(v.size, v.color) || t("inventory.thisVariation");
                 return (
                   <li key={v.id} className="flex items-center gap-2 px-4 py-2">
                     <SizePhotoButton value={v.variation_image_path} fallback={group?.photo ?? productPhoto} label={label}

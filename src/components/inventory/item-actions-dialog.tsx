@@ -10,9 +10,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { StockBadge } from "@/components/stock-badge";
-import { variantLabel } from "@/lib/format";
+
 import type { Item } from "@/lib/types";
 import { useT } from "@/i18n/client";
+import { useNames } from "@/lib/use-names";
 
 type Mode = "menu" | "add" | "remove" | "delete";
 
@@ -25,6 +26,7 @@ export function ItemActionsDialog({
   needsApproval: boolean;
   isOwner: boolean;
 }) {
+  const names = useNames();
   const [mode, setMode] = useState<Mode>("menu");
   const [qty, setQty] = useState("1");
   const [reason, setReason] = useState("");
@@ -54,7 +56,7 @@ export function ItemActionsDialog({
         <DialogHeader>
           <DialogTitle>{item.name}</DialogTitle>
           <DialogDescription className="flex items-center gap-2">
-            {variantLabel(item.size, item.color) || t("common.standard")} · {t("sell.inStock", { count: item.quantity })} <StockBadge status={item.stock_status} />
+            {names.variant(item.size, item.color) || t("common.standard")} · {t("sell.inStock", { count: item.quantity })} <StockBadge status={item.stock_status} />
           </DialogDescription>
         </DialogHeader>
 

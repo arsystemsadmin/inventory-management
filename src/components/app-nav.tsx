@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { usePendingPath } from "@/lib/nav-progress";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard, Store, Package, Receipt, ClipboardCheck, Users, Wallet, Clock, Settings, Menu, X, CalendarCheck, MessageCircle,
@@ -43,7 +44,10 @@ const MOBILE_MAIN: Record<Role, string[]> = {
 export function AppNav({
   role, pendingApprovals, unreadMessages = 0, variant,
 }: { role: Role; pendingApprovals: number; unreadMessages?: number; variant: "desktop" | "mobile" }) {
-  const pathname = usePathname();
+  // The tapped page counts as current straight away, while it loads.
+  const pendingPath = usePendingPath();
+  const currentPath = usePathname();
+  const pathname = pendingPath ?? currentPath;
   const t = useT();
   const items = role === "owner" ? OWNER : EMPLOYEE;
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
@@ -70,7 +74,7 @@ export function AppNav({
             title={t(label)}
             aria-label={t(label)}
             className={cn(
-              "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors",
+              "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors active:bg-secondary/70",
               isActive(href) ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
           >
@@ -96,7 +100,10 @@ function MobileNav({
   badge: (href: string) => React.ReactNode;
 }) {
   const t = useT();
-  const pathname = usePathname();
+  // Closes the menu as soon as a page in it is tapped.
+  const pendingPath = usePendingPath();
+  const currentPath = usePathname();
+  const pathname = pendingPath ?? currentPath;
   const [open, setOpen] = useState(false);
   const main = items.filter((i) => MOBILE_MAIN[role].includes(i.href));
   const more = items.filter((i) => !MOBILE_MAIN[role].includes(i.href));
@@ -112,7 +119,7 @@ function MobileNav({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const tab = "relative flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium";
+  const tab = "relative flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium transition-[color,transform] active:scale-90 [-webkit-tap-highlight-color:transparent]";
   return (
     <>
       {open && (
@@ -131,7 +138,7 @@ function MobileNav({
                   href={href}
                   role="menuitem"
                   className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-3 text-base font-medium",
+                    "flex items-center gap-3 rounded-lg px-3 py-3 text-base font-medium active:bg-secondary",
                     isActive(href) ? "bg-secondary" : "hover:bg-muted",
                   )}
                 >
@@ -179,7 +186,9 @@ function MobileNav({
 
 /** Header chat icon with the unread count (computers; phones use the tab bar). */
 export function MessagesButton({ unread }: { unread: number }) {
-  const pathname = usePathname();
+  const pendingPath = usePendingPath();
+  const currentPath = usePathname();
+  const pathname = pendingPath ?? currentPath;
   const t = useT();
   const active = pathname === "/messages" || pathname.startsWith("/messages/");
   const label = unread > 0 ? `${t("nav.messages")} (${unread})` : t("nav.messages");

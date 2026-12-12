@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
+import { useLoadingWhile } from "@/lib/nav-progress";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { FileUp, Search, X } from "lucide-react";
@@ -51,6 +52,12 @@ export function SalesView({
   const names = useNames();
   const t = useT();
   const router = useRouter();
+  // Period and store reload the page: show the choice straight away and dim the old figures meanwhile.
+  const [reloading, startReload] = useTransition();
+  const [chosen, setChosen] = useState<{ store?: string; range?: SalesRange }>({});
+  useLoadingWhile(reloading);
+  const shownRange = reloading && chosen.range ? chosen.range : range;
+  const shownStore = reloading && chosen.store !== undefined ? chosen.store : store ?? "";
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const pendingSet = new Set(pendingVoidIds);
   // Lines voided because the sale's items were changed show as "replaced".
@@ -107,13 +114,14 @@ export function SalesView({
   }, new Map<string, number>())];
   const avg = valid.length ? Math.round(total / valid.length) : 0;
 
-  const go = (patch: { store?: string; range?: string }) => {
+  const go = (patch: { store?: string; range?: SalesRange }) => {
+    setChosen(patch);
     const p = new URLSearchParams();
     const merged = { store: store ?? "", range, ...patch };
     // Always send store (empty = all stores) so the active-store default doesn't override a choice.
     p.set("store", merged.store);
     p.set("range", merged.range);
-    router.push(`/sales?${p}`);
+    startReload(() => router.push(`/sales?${p}`));
   };
   const filtersOn = q || seller || payment || status !== "active";
   const clear = () => { setQ(""); setSeller(""); setPayment(""); setStatus("active"); };
@@ -127,21 +135,24 @@ export function SalesView({
   );
 
   return (
-    <div className="grid grid-cols-1 gap-4">
+    <div
+      aria-busy={reloading || undefined}
+      className={`grid grid-cols-1 gap-4 [&>*]:transition-opacity ${reloading ? "[&>*:nth-child(n+4)]:pointer-events-none [&>*:nth-child(n+4)]:opacity-50" : ""}`}
+    >
       <h1 className="text-2xl font-semibold">{t("nav.sales")}</h1>
 
       {/* Period + store (reloads) */}
       <div className="flex flex-wrap gap-2">
         {stores.length > 1 && (
-          <NativeSelect value={store ?? ""} onChange={(e) => go({ store: e.target.value })} aria-label={t("dashboard.store")} className="w-auto min-w-40">
+          <NativeSelect value={shownStore} onChange={(e) => go({ store: e.target.value })} aria-label={t("dashboard.store")} className="w-auto min-w-40">
             <option value="">{t("common.allStores")}</option>
             {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </NativeSelect>
         )}
         <div className="flex flex-wrap gap-1">
           {(Object.keys(SALES_RANGES) as SalesRange[]).map((r) => (
-            <button key={r} type="button" onClick={() => go({ range: r })} aria-pressed={r === range}
-              className={`flex h-10 items-center rounded-md border px-3 text-sm ${r === range ? "bg-foreground text-background" : "bg-background"}`}>
+            <button key={r} type="button" onClick={() => go({ range: r })} aria-pressed={r === shownRange}
+              className={`flex h-10 items-center rounded-md border px-3 text-sm active:scale-95 transition-transform ${r === shownRange ? "bg-foreground text-background" : "bg-background"}`}>
               {t(`sales.range_${r}`)}
             </button>
           ))}

@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useRefresh } from "@/lib/nav-progress";
 
 import { ACTIVE_STORE_COOKIE } from "@/lib/active-store-cookie";
 
@@ -40,7 +40,7 @@ export function ActiveStoreProvider({
   initialCookie?: string;
   children: React.ReactNode;
 }) {
-  const router = useRouter();
+  const [refresh] = useRefresh();
   const [cookie, setCookie] = useState<string | undefined>(() => initialCookie ?? readActiveStoreCookie());
   const activeStoreId = resolveActiveStore(cookie, defaultStoreId, stores.map((s) => s.id));
 
@@ -49,8 +49,8 @@ export function ActiveStoreProvider({
     document.cookie = `${ACTIVE_STORE_COOKIE}=${encodeURIComponent(value)}; path=/; max-age=31536000; samesite=lax`;
     setCookie(value);
     // Server-rendered pages (e.g. sales) read the cookie too.
-    router.refresh();
-  }, [router]);
+    refresh();
+  }, [refresh]);
 
   const value = useMemo(() => ({ activeStoreId, stores, defaultStoreId, setActiveStore }), [activeStoreId, stores, defaultStoreId, setActiveStore]);
   return <ActiveStoreContext.Provider value={value}>{children}</ActiveStoreContext.Provider>;

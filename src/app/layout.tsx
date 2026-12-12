@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
+import { Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { ErrorNet } from "@/components/error-net";
+import { NavProgress } from "@/components/nav-progress";
 import { RegisterServiceWorker } from "@/components/pwa/register-sw";
 import { I18nProvider } from "@/i18n/client";
 import { getLang, getT } from "@/i18n/server";
@@ -40,6 +42,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
     <html lang={lang} dir={dirOf(lang)}>
       <body>
         <I18nProvider lang={lang}>
+          <Suspense fallback={null}><NavProgress /></Suspense>
           {children}
           <Toaster />
           <ErrorNet />

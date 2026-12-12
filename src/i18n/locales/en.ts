@@ -135,6 +135,12 @@ const en = {
     wholeCart: "applies to every item in this checkout",
     privacy: "Private: only people with access to this store can see it.",
   },
+  cardCharge: {
+    typeOnTerminal: "Type on the card terminal", plusCash: "Plus cash to collect",
+    step1: "Type this amount on the card terminal.", step2: "The customer taps or inserts their card.",
+    step3: "When the terminal says approved, tap the green button to save the sale.",
+    approved: "Card approved, save sale", back: "Back (card declined or change payment)",
+  },
   payments: {
     cardTerminal: "Card terminal", terminal: "Terminal",
     terminalHint: "The total is sent to {{name}}. The sale records itself when the card is approved.",

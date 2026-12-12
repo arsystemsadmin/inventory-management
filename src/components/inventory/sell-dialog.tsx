@@ -10,6 +10,7 @@ import { StockBadge } from "@/components/stock-badge";
 import { PaymentPicker, usePayment } from "@/components/sales/payment-picker";
 import { ProofField } from "@/components/sales/proof-field";
 import { TerminalWait } from "@/components/sales/terminal-wait";
+import { CardCharge } from "@/components/sales/card-charge";
 import { useTerminals } from "@/lib/payments/use-terminals";
 import { useRouter } from "next/navigation";
 import { addToCart, openCart } from "@/lib/cart";
@@ -71,10 +72,12 @@ export function SellDialog({
   const [proof, setProof] = useState<string | null>(null);
   // Card terminal: the open payment request while we wait for the card.
   const [waiting, setWaiting] = useState<{ id: string; amountCents: number; terminalName: string; label: string } | null>(null);
+  // Card typed into a stand-alone terminal: show the amount, save once approved.
+  const [charging, setCharging] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
-    if (item) { setSelectedId(item.id); setQty(1); pay.reset(); setProof(null); setWaiting(null); }
+    if (item) { setSelectedId(item.id); setQty(1); pay.reset(); setProof(null); setWaiting(null); setCharging(false); }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [item?.id]);
 
@@ -96,9 +99,10 @@ export function SellDialog({
     if (match) { setSelectedId(match.id); setQty(1); }
   };
 
-  const confirm = () => {
+  const confirm = (cardApproved = false) => {
     if (!pay.valid) return;
     const method = pay.method;
+    if (pay.cardCents > 0 && !cardApproved) { setCharging(true); return; }
     const label = `${qty} × ${isolate(selected.name)}${names.variant(selected.size, selected.color) ? ` (${names.variant(selected.size, selected.color)})` : ""}`;
     startTransition(async () => {
       if (method === "terminal") {
@@ -149,6 +153,17 @@ export function SellDialog({
                 router.refresh();
                 setTimeout(onClose, 900);
               }} />
+          </>
+        ) : charging ? (
+          <>
+            <DialogHeader>
+              <DialogTitle>{t("sell.title", { name: isolate(selected.name) })}</DialogTitle>
+              <DialogDescription>
+                {`${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}`} · {formatMoney(qty * selected.price_cents)}
+              </DialogDescription>
+            </DialogHeader>
+            <CardCharge cardCents={pay.cardCents} cashCents={pay.splitCashCents} pending={pending}
+              onApproved={() => confirm(true)} onBack={() => setCharging(false)} />
           </>
         ) : (<>
         <DialogHeader className="flex-row items-center gap-3">
@@ -232,7 +247,7 @@ export function SellDialog({
 
         {mode === "sell" ? (
           <div className="grid gap-2">
-            <Button size="xl" variant="success" disabled={pending || max === 0 || qty > max || !pay.valid} onClick={confirm}>
+            <Button size="xl" variant="success" disabled={pending || max === 0 || qty > max || !pay.valid} onClick={() => confirm()}>
               {max === 0 ? t("sell.outOfStock") : pending ? t("sell.selling")
                 : pay.method === "terminal" ? t("payments.chargeOnTerminal", { amount: formatMoney(qty * selected.price_cents) }) : t("sell.confirm", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })}
             </Button>

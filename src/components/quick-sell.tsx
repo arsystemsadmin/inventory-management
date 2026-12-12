@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { PaymentPicker, usePayment } from "@/components/sales/payment-picker";
 import { ProofField } from "@/components/sales/proof-field";
 import { TerminalWait } from "@/components/sales/terminal-wait";
+import { CardCharge } from "@/components/sales/card-charge";
 import { useTerminals } from "@/lib/payments/use-terminals";
 import { useRouter } from "next/navigation";
 import { groupProducts, type Product } from "@/lib/products";
@@ -72,6 +73,9 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const cartStore = cart.length && cart.every((l) => l.item.store_id === cart[0].item.store_id) ? cart[0].item.store_id : null;
   const terminals = useTerminals(cartStore);
   const [waiting, setWaiting] = useState<{ id: string; amountCents: number; terminalName: string; units: number } | null>(null);
+  // Card typed into a stand-alone terminal: show the amount, save once approved.
+  const [charging, setCharging] = useState(false);
+  useEffect(() => { if (!open) setCharging(false); }, [open]);
   const router = useRouter();
   const [proof, setProof] = useState<string | null>(null);
   const pathname = usePathname();
@@ -162,9 +166,10 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   };
   const donePicking = () => { setPicking(null); setOpen(true); };
 
-  const checkout = () => {
+  const checkout = (cardApproved = false) => {
     if (!cart.length || !pay.valid) return;
     const method = pay.method;
+    if (pay.cardCents > 0 && !cardApproved) { setCharging(true); return; }
     startTransition(async () => {
       if (method === "terminal") {
         const req = await actions.createPaymentRequest({ terminalId: pay.terminalId, lines: cart.map((l) => ({ itemId: l.item.id, quantity: l.quantity })) });
@@ -188,6 +193,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
       clearCart();
       pay.reset();
       setProof(null);
+      setCharging(false);
       setOpen(false);
     });
   };
@@ -229,6 +235,15 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                   clearCart(); pay.reset(); setProof(null); router.refresh();
                   setTimeout(() => { setWaiting(null); setOpen(false); }, 900);
                 }} />
+            </>
+          ) : charging && view === "cart" && cart.length > 0 ? (
+            <>
+              <DialogHeader>
+                <DialogTitle>{t("cart.title")}</DialogTitle>
+                <DialogDescription>{t("cart.items", { count: units })} · {formatMoney(total)}</DialogDescription>
+              </DialogHeader>
+              <CardCharge cardCents={pay.cardCents} cashCents={pay.splitCashCents} pending={pending}
+                onApproved={() => checkout(true)} onBack={() => setCharging(false)} />
             </>
           ) : view === "cart" ? (
             <>
@@ -283,7 +298,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
               )}
               <div className="grid gap-2">
                 {cart.length > 0 && (
-                  <Button size="xl" variant="success" disabled={pending || !pay.valid} onClick={checkout}>
+                  <Button size="xl" variant="success" disabled={pending || !pay.valid} onClick={() => checkout()}>
                     {pending ? t("sell.selling") : pay.method === "terminal"
                       ? t("payments.chargeOnTerminal", { amount: formatMoney(total) }) : t("cart.checkout", { total: formatMoney(total) })}
                   </Button>

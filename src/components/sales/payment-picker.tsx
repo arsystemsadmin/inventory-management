@@ -31,6 +31,10 @@ export function usePayment(total: number) {
   return {
     method, setMethod, splitEdit, setSplitEdit, total, typedOk, otherName, setOtherName, terminalId, setTerminalId,
     valid: (method !== "split" || typedOk) && (method !== "other" || otherName.trim().length > 0) && (method !== "terminal" || !!terminalId),
+    /** What goes on a card typed into a stand-alone terminal (credit, or the card part of a split). */
+    cardCents: method === "credit" ? total : method === "split" && typedOk ? total - cashCents : 0,
+    /** Cash to take alongside a split card payment. */
+    splitCashCents: method === "split" && typedOk ? cashCents : 0,
     cashText: splitEdit.field === "cash" ? splitEdit.text : typedOk ? centsToInput(total - typed) : "",
     creditText: splitEdit.field === "credit" ? splitEdit.text : typedOk ? centsToInput(total - typed) : "",
     /** The recorded payment (not used for "terminal": the terminal's approval records it as credit). */

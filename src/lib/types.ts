@@ -43,6 +43,8 @@ export type Item = {
   image_path: string | null; // product photo
   variant_image_path: string | null; // photo for this size (shared by its colors)
   variation_image_path: string | null; // photo for this exact size + color
+  /** Tags ("Gold", "Pearl"…); missing before migration 27. */
+  tags?: string[];
   updated_at: string;
   stock_status: StockStatus;
 };

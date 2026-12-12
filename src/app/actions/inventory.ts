@@ -7,9 +7,10 @@ import { getCurrentProfile } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
 import type { ActionResult, AddVariationsResult, CartLineInput, CartResult, PaymentInput, SellResult } from "@/lib/types";
 import { variantLabel } from "@/lib/format";
+import { pieceWord, storedCategory } from "@/lib/tags";
 
-import { cartSchema, itemFields, newItemSchema, proofPath as proofSchema, newItemsSchema, paymentSchema, qty, STORAGE_IMAGE_PATH, uuid } from "@/lib/validation";
-import { getTr } from "@/i18n/server";
+import { cartSchema, itemFields, newItemSchema, newPieceSchema, proofPath as proofSchema, newItemsSchema, paymentSchema, qty, STORAGE_IMAGE_PATH, uuid } from "@/lib/validation";
+import { getLang, getTr } from "@/i18n/server";
 import { logged } from "@/lib/error-log";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { autoIssueReceipt } from "@/lib/receipts/issue";
@@ -116,8 +117,11 @@ async function createItemImpl(input: unknown): Promise<ActionResult> {
   }
   const supabase = await createClient();
   // business_id is filled by trigger from the store; RLS checks membership.
-  const { variation_image_path, ...row } = parsed.data;
-  const insertRow: Record<string, unknown> = variation_image_path ? { ...row, variation_image_path } : row;
+  const { variation_image_path, tags, ...row } = parsed.data;
+  // Optional columns only when set, so inserts work before their migrations.
+  const insertRow: Record<string, unknown> = {
+    ...row, ...(variation_image_path ? { variation_image_path } : {}), ...(tags?.length ? { tags } : {}),
+  };
   const { error } = await supabase.from("items").insert(insertRow);
   if (error) return { ok: false, error: friendlyError(error, tr) };
   revalidateInventory();
@@ -152,7 +156,9 @@ async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariatio
   }
   // Only send the variation photo when set, so inserts work even before the
   // variation_image_path column exists (migration 20261120000010).
-  const rows: Record<string, unknown>[] = fresh.map(({ variation_image_path, ...r }) => (variation_image_path ? { ...r, variation_image_path } : r));
+  const rows: Record<string, unknown>[] = fresh.map(({ variation_image_path, tags, ...r }) => ({
+    ...r, ...(variation_image_path ? { variation_image_path } : {}), ...(tags?.length ? { tags } : {}),
+  }));
   const { error } = await supabase.from("items").insert(rows);
   if (error) return { ok: false, error: friendlyError(error, tr) };
   revalidateInventory();
@@ -170,13 +176,15 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
   const id = uuid.safeParse(input.itemId);
   const changes = itemFields.partial().safeParse(input.changes);
   if (!id.success || !changes.success) return { ok: false, error: changes.error?.issues[0].message ?? tr("errors.invalidItem") };
-  const { image_path, variant_image_path, variation_image_path, ...rest } = changes.data;
+  const { image_path, variant_image_path, variation_image_path, tags, ...rest } = changes.data;
   const diff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
   const raw = input.changes as object;
   const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null } = {};
   if ("image_path" in raw) photo.image_path = image_path ?? null;
   if ("variant_image_path" in raw) photo.variant_image_path = variant_image_path ?? null;
   if ("variation_image_path" in raw) photo.variation_image_path = variation_image_path ?? null;
+  // Tags don't change stock or price either: applied directly, like photos.
+  if (tags !== undefined) (photo as Record<string, unknown>).tags = tags;
   const imageChanged = Object.keys(photo).length > 0;
   if (Object.keys(diff).length === 0 && !imageChanged) return { ok: false, error: tr("errors.NO_CHANGES") };
   if (badImage(photo.image_path) || badImage(photo.variant_image_path) || badImage(photo.variation_image_path)) {
@@ -193,7 +201,8 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
     if (error) return { ok: false, error: friendlyError(error, tr) };
     if (Object.keys(diff).length === 0) {
       revalidateInventory();
-      const added = Object.values(photo).some(Boolean);
+      if (tags !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied", message: tr("tags.saved") };
+      const added = [photo.image_path, photo.variant_image_path, photo.variation_image_path].some(Boolean);
       return { ok: true, data: "applied", message: added ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved") };
     }
   }
@@ -307,6 +316,50 @@ async function restoreItemImpl(itemId: string): Promise<ActionResult> {
 }
 
 // Failures are recorded in the developer error log (see src/lib/error-log.ts).
+/**
+ * One unique piece (quick "Add pieces" screen). Without a title it's named
+ * after its category and numbered: "Ring #12". Sold pieces don't raise
+ * low-stock alerts (threshold 0).
+ */
+async function createPieceImpl(input: unknown): Promise<ActionResult<{ id: string; name: string; sku: string | null }>> {
+  const tr = await getTr();
+  const parsed = newPieceSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
+  const v = parsed.data;
+  if (badImage(v.image_path)) return { ok: false, error: tr("errors.invalidPhoto") };
+  const supabase = await createClient();
+  const category = v.category ? storedCategory(v.category) : null;
+
+  let name = v.title;
+  let number = 0;
+  let prefix = "";
+  if (!name) {
+    prefix = `${pieceWord(category, await getLang())} #`;
+    const { data: same } = await supabase.from("items").select("name")
+      .ilike("name", `${prefix.replace(/[%_\\]/g, "\\$&")}%`).limit(5000);
+    number = Math.max(0, ...(same ?? []).map((r) => Number(r.name.slice(prefix.length)) || 0)) + 1;
+    name = `${prefix}${number}`;
+  }
+  const row: Record<string, unknown> = {
+    store_id: v.store_id, name, category, price_cents: v.price_cents, cost_cents: v.cost_cents,
+    quantity: v.quantity, low_stock_threshold: 0, image_path: v.image_path,
+    ...(v.tags?.length ? { tags: v.tags } : {}),
+  };
+  // Two people adding at once can pick the same number: take the next one.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const { data, error } = await supabase.from("items").insert(row).select("id, name, sku").single();
+    if (!error) {
+      revalidateInventory();
+      return { ok: true, data: data!, message: tr("pieces.added", { name: data!.name }) };
+    }
+    if (error.code !== "23505" || !prefix) return { ok: false, error: friendlyError(error, tr) };
+    number += 1;
+    row.name = `${prefix}${number}`;
+  }
+  return { ok: false, error: tr("errors.generic") };
+}
+
+export const createPiece = logged("createPiece", createPieceImpl);
 export const sellItem = logged("sellItem", sellItemImpl);
 export const sellCart = logged("sellCart", sellCartImpl);
 export const createItem = logged("createItem", createItemImpl);

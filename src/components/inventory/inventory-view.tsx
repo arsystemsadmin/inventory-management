@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, ChevronDown, ChevronRight, PackagePlus, Plus, Rows3, Search, Barcode } from "lucide-react";
+import { AlertTriangle, Camera, ChevronDown, ChevronRight, PackagePlus, Plus, Rows3, Search, Barcode } from "lucide-react";
+import { categoryKey, categoryLabel, hasTag, isPiecesStore, searchableCategory, searchableTags, tagKey, tagLabel, toggleTag } from "@/lib/tags";
+import { TagChips } from "@/components/inventory/tag-picker";
+import { useStoreType } from "@/lib/plan-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
@@ -17,7 +20,7 @@ import { ItemThumb } from "./item-thumb";
 import { QuantityDialog } from "./quantity-dialog";
 import { colorHref, colorKey, productHref } from "@/lib/product-links";
 import { useActiveStore } from "@/lib/active-store";
-import { useT } from "@/i18n/client";
+import { useLang, useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
 
@@ -38,6 +41,8 @@ export function InventoryView({
   initialStatus?: StockStatus | "ALERTS";
 }) {
   const names = useNames();
+  const lang = useLang();
+  const piecesStore = isPiecesStore(useStoreType());
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState<StockStatus | "ALERTS" | "">(initialStatus === "ALERTS" ? "" : initialStatus ?? "");
@@ -63,10 +68,25 @@ export function InventoryView({
     () => items.filter((i) => (storeId ? i.store_id === storeId : true) && i.archived === showArchived),
     [items, storeId, showArchived],
   );
-  const categories = useMemo(
-    () => Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort(),
-    [items],
-  );
+  // One entry per category, whichever language it was typed in.
+  const categories = useMemo(() => {
+    const seen = new Map<string, string>();
+    for (const i of items) if (i.category && !seen.has(categoryKey(i.category))) seen.set(categoryKey(i.category), i.category);
+    return [...seen.entries()].map(([key, c]) => ({ key, label: categoryLabel(c, lang) })).sort((a, b) => a.label.localeCompare(b.label, lang));
+  }, [items, lang]);
+  // Tags on the items in view, most used first: tap to narrow the list.
+  const [tagFilter, setTagFilter] = useState<string[]>([]);
+  const tagCounts = useMemo(() => {
+    const m = new Map<string, { tag: string; n: number }>();
+    for (const i of scoped) for (const tg of i.tags ?? []) {
+      const k = tagKey(tg); const e = m.get(k);
+      if (e) e.n++; else m.set(k, { tag: tg, n: 1 });
+    }
+    return [...m.values()].sort((a, b) => b.n - a.n);
+  }, [scoped]);
+  // Raw category names for the add-item form's suggestions.
+  const categoryNames = useMemo(() => Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort(), [items]);
+  const tagOk = (v: Item) => tagFilter.every((tg) => hasTag(v.tags ?? [], tg));
   // Counts are per variation: that's what runs out.
   const counts = useMemo(() => {
     const c: Record<StockStatus, number> = { OUT: 0, CRITICAL: 0, LOW: 0, OK: 0 };
@@ -79,16 +99,17 @@ export function InventoryView({
     const needle = q.trim().toLowerCase();
     const statusOk = (i: Item) => !status || (status === "ALERTS" ? i.stock_status !== "OK" : i.stock_status === status);
     return groupProducts(scoped)
-      .filter((p) => !category || p.category === category)
+      .filter((p) => !category || categoryKey(p.category) === category)
       .map((p) => {
         // Product name/category match shows all variations; otherwise only matching ones.
-        const productMatch = !needle || [p.name, p.category].some((v) => v?.toLowerCase().includes(needle));
-        const variants = p.variants.filter((v) => statusOk(v) &&
-          (productMatch || [v.sku, searchableName(v.size), searchableName(v.color)].some((x) => x?.toLowerCase().includes(needle))));
+        const productMatch = !needle || [p.name.toLowerCase(), searchableCategory(p.category)].some((v) => v.includes(needle));
+        const variants = p.variants.filter((v) => statusOk(v) && tagOk(v) &&
+          (productMatch || [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags)].some((x) => x?.toLowerCase().includes(needle))));
         return { product: p, variants };
       })
       .filter((x) => x.variants.length > 0);
-  }, [scoped, q, category, status]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scoped, q, category, status, tagFilter]);
 
   const totalProducts = useMemo(() => groupProducts(scoped).length, [scoped]);
 
@@ -98,12 +119,12 @@ export function InventoryView({
     const needle = q.trim().toLowerCase();
     const active = items.filter((i) => (storeId ? i.store_id === storeId : true) && !i.archived);
     return groupProducts(active)
-      .filter((p) => !category || p.category === category)
+      .filter((p) => !category || categoryKey(p.category) === category)
       .map((p) => {
-        const productMatch = !needle || [p.name, p.category].some((v) => v?.toLowerCase().includes(needle));
+        const productMatch = !needle || [p.name.toLowerCase(), searchableCategory(p.category)].some((v) => v.includes(needle));
         const variants = p.variants
-          .filter((v) => v.stock_status !== "OK" &&
-            (productMatch || [v.sku, searchableName(v.size), searchableName(v.color)].some((x) => x?.toLowerCase().includes(needle))))
+          .filter((v) => v.stock_status !== "OK" && tagOk(v) &&
+            (productMatch || [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags)].some((x) => x?.toLowerCase().includes(needle))))
           .sort((a, b) => STOCK_ORDER[a.stock_status] - STOCK_ORDER[b.stock_status] || a.quantity - b.quantity);
         return { product: p, variants };
       })
@@ -111,7 +132,8 @@ export function InventoryView({
       .sort((a, b) => STOCK_ORDER[a.variants[0].stock_status] - STOCK_ORDER[b.variants[0].stock_status]
         || b.variants.filter((v) => v.quantity <= 0).length - a.variants.filter((v) => v.quantity <= 0).length
         || a.product.name.localeCompare(b.product.name));
-  }, [items, storeId, category, q]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items, storeId, category, q, tagFilter]);
   const restockCount = restock.reduce((n, r) => n + r.variants.length, 0);
   // Restock products start collapsed; open one to see its colors and sizes.
   const [restockOpen, setRestockOpen] = useState<Set<string>>(new Set());
@@ -173,12 +195,22 @@ export function InventoryView({
           )}
           <NativeSelect value={category} onChange={(e) => setCategory(e.target.value)} aria-label={t("fields.category")} className="sm:w-40">
             <option value="">{t("inventory.allCategories")}</option>
-            {categories.map((c) => <option key={c} value={c}>{c}</option>)}
+            {categories.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
           </NativeSelect>
         </div>
         {editableStores.length > 0 && (
           <div className="grid grid-cols-2 gap-2 sm:flex">
-            <Button size="lg" onClick={() => setAdding(true)}><Plus /> {t("inventory.addProduct")}</Button>
+            {piecesStore ? (
+              <>
+                <Button size="lg" asChild><Link href="/inventory/add"><Camera /> {t("pieces.button")}</Link></Button>
+                <Button size="lg" variant="outline" onClick={() => setAdding(true)}><Plus /> {t("inventory.addProduct")}</Button>
+              </>
+            ) : (
+              <>
+                <Button size="lg" onClick={() => setAdding(true)}><Plus /> {t("inventory.addProduct")}</Button>
+                <Button size="lg" variant="outline" asChild><Link href="/inventory/add"><Camera /> {t("pieces.button")}</Link></Button>
+              </>
+            )}
             <Button size="lg" variant="outline" asChild>
               <Link href="/inventory/setup"><Rows3 /> {t("bulk.open")}</Link>
             </Button>
@@ -188,6 +220,24 @@ export function InventoryView({
           </div>
         )}
       </div>
+
+      {tagCounts.length > 0 && (
+        <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label={t("tags.filter")}>
+          {[...tagFilter.filter((tg) => !tagCounts.some((c) => tagKey(c.tag) === tagKey(tg))).map((tag) => ({ tag, n: 0 })), ...tagCounts].slice(0, 30).map(({ tag, n }) => {
+            const on = hasTag(tagFilter, tag);
+            return (
+              <button key={tagKey(tag)} type="button" role="checkbox" aria-checked={on} onClick={() => setTagFilter((f) => toggleTag(f, tag))}
+                className={cn(
+                  "flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-sm font-medium whitespace-nowrap active:scale-95 transition-transform",
+                  on ? "border-foreground bg-foreground text-background" : "bg-background",
+                )}>
+                <bdi>{tagLabel(tag, lang)}</bdi>
+                {n > 0 && <span className={cn("text-xs", on ? "opacity-70" : "text-muted-foreground")}>{n}</span>}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       <div role="tablist" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
         {(["products", "restock"] as const).map((v) => (
@@ -330,6 +380,9 @@ export function InventoryView({
             // One short line of colors: the first few, then "+N".
             const colors = colorSummary(p.variants);
             const shown = colors.slice(0, 2);
+            // A single piece (no sizes or colours) reads by its category and tags instead.
+            const single = p.variants.length === 1 && !p.variants[0].size && !p.variants[0].color;
+            const productTags = [...new Map(p.variants.flatMap((v) => v.tags ?? []).map((tg) => [tagKey(tg), tg])).values()];
             return (
               <li key={p.key} className="rounded-xl border bg-card">
                 <div className="flex items-start gap-3 p-3">
@@ -350,9 +403,12 @@ export function InventoryView({
                         )}
                       </div>
                       <div className="truncate text-xs text-muted-foreground">
-                        {t("inventory.colors", { count: colors.length })} · {t("product.variationsCount", { count: p.variants.length })}
+                        {single
+                          ? <bdi>{categoryLabel(p.category, lang) || t("inventory.colors", { count: colors.length })}</bdi>
+                          : <>{t("inventory.colors", { count: colors.length })} · {t("product.variationsCount", { count: p.variants.length })}</>}
                         {!fixedStoreId && stores.length > 1 && store ? ` · ${store.name}` : ""}
                       </div>
+                      <TagChips tags={productTags} max={5} className="mt-1" />
                       {colors.length > 1 && (
                         <div className="mt-1 flex min-w-0 gap-1 overflow-hidden">
                           {shown.map((c) => (
@@ -393,7 +449,7 @@ export function InventoryView({
         stores={editableStores}
         defaultStoreId={fixedStoreId || storeId || undefined}
         needsApproval={needsApproval}
-        categories={categories}
+        categories={categoryNames}
       />
       <QuantityDialog
         item={settingQty}

@@ -1,5 +1,6 @@
 "use client";
 
+import { AddPiecesView } from "@/components/inventory/add-pieces-view";
 import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -302,6 +303,14 @@ export function DemoColorPage({ id }: { id: string }) {
   const { user } = useDemoSession();
   const d = useDemoDetail(id);
   return d ? <ColorDetailView {...d} role={user.role} /> : <DemoNotFound />;
+}
+
+export function DemoAddPiecesPage() {
+  const { state, user } = useDemoSession();
+  const items = visibleItems(state, user);
+  const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
+  const stores = inventoryStores(state, user).filter((s) => s.status !== "closed");
+  return <AddPiecesView stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} />;
 }
 
 export function DemoQuickSetupPage() {

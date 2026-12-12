@@ -12,7 +12,7 @@ export async function generateMetadata() {
 }
 
 /** Printable barcode labels for a store, a product or one color. */
-export default async function LabelsPage({ searchParams }: { searchParams: Promise<{ store?: string; name?: string; color?: string }> }) {
+export default async function LabelsPage({ searchParams }: { searchParams: Promise<{ store?: string; name?: string; color?: string; ids?: string }> }) {
   const sp = await searchParams;
   if (isDemoMode) {
     const t = await getT();
@@ -30,6 +30,7 @@ export default async function LabelsPage({ searchParams }: { searchParams: Promi
       initialStore={store}
       initialName={sp.name ?? ""}
       initialColor={sp.color ?? ""}
+      initialIds={(sp.ids ?? "").split(",").filter((id) => /^[0-9a-f-]{36}$/i.test(id)).slice(0, 200)}
     />
   );
 }

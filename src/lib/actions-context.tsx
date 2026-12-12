@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { addStock, createItem, createItems, removeItem, removeStock, restoreItem, saveItemEdit, saveProductEdit, sellCart, sellItem } from "@/app/actions/inventory";
+import { addStock, createItem, createItems, createPiece, removeItem, removeStock, restoreItem, saveItemEdit, saveProductEdit, sellCart, sellItem } from "@/app/actions/inventory";
 import { createStore, finishSetup, reopenSetup, setStoreMembers, updateStore } from "@/app/actions/stores";
 import { decideApproval, exchangeSale, getSaleChangeData, refundSale, requestSaleExchange, requestVoid, setSaleProof, voidSale } from "@/app/actions/sales";
 import { createEmployee, setEmployeeActive, updateEmployee } from "@/app/actions/employees";
@@ -15,6 +15,7 @@ import { getReceiptSettings, issueReceiptFor, receiptsEnabled, saveReceiptSettin
 import { createInvite, revokeInvite } from "@/app/actions/invites";
 import { closeDay, getDaySummary } from "@/app/actions/closing";
 import { importCardReport } from "@/app/actions/card-import";
+import { addTagOption, getTagOptions, removeTagOption, setStoreType } from "@/app/actions/tags";
 import { safeActions } from "@/lib/safe-call";
 
 /**
@@ -22,7 +23,7 @@ import { safeActions } from "@/lib/safe-call";
  * implementations. Every action is wrapped so it can never throw into the UI.
  */
 const rawServerActions = {
-  sellItem, sellCart, createItem, createItems, saveItemEdit, saveProductEdit, addStock, removeStock, removeItem, restoreItem,
+  sellItem, sellCart, createItem, createItems, createPiece, saveItemEdit, saveProductEdit, addStock, removeStock, removeItem, restoreItem,
   createStore, updateStore, finishSetup, reopenSetup, setStoreMembers,
   voidSale, requestVoid, decideApproval, setSaleProof,
   getSaleChangeData, exchangeSale, requestSaleExchange, refundSale,
@@ -35,6 +36,7 @@ const rawServerActions = {
   createInvite, revokeInvite,
   getDaySummary, closeDay,
   importCardReport,
+  getTagOptions, addTagOption, removeTagOption, setStoreType,
 };
 
 export type AppActions = typeof rawServerActions;

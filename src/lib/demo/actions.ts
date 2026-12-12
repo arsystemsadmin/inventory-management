@@ -4,11 +4,12 @@ import { z } from "zod";
 import { friendlyError } from "@/lib/errors";
 import { safeActions } from "@/lib/safe-call";
 import { variantLabel } from "@/lib/format";
-import { tClient as tr } from "@/i18n/client";
+import { clientLang, tClient as tr } from "@/i18n/client";
+import { pieceWord, STORE_TYPES, storedCategory } from "@/lib/tags";
 import type { AppActions } from "@/lib/actions-context";
 import type { ActionResult } from "@/lib/types";
 import {
-  cartSchema, proofPath, settingsSchema, createEmployeeSchema, itemFields, newItemSchema, newItemsSchema, paymentSchema, qty, storeSchema, storeToRow, timeEntrySchema, updateEmployeeSchema, uuid,
+  cartSchema, proofPath, settingsSchema, createEmployeeSchema, itemFields, newItemSchema, newItemsSchema, newPieceSchema, paymentSchema, qty, storeSchema, storeToRow, timeEntrySchema, updateEmployeeSchema, uuid,
 } from "@/lib/validation";
 import * as L from "./logic";
 import { commit, getState, getUserId, hashPassword } from "./store";
@@ -65,10 +66,12 @@ const rawDemoActions: AppActions = {
   async saveItemEdit({ itemId, changes, reason }) {
     const p = itemFields.partial().safeParse(changes);
     if (!p.success) return invalid(p.error);
-    const { image_path, variant_image_path, variation_image_path, ...rest } = p.data;
-    const diff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+    const { image_path, variant_image_path, variation_image_path, tags, ...rest } = p.data;
+    const diff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Record<string, string | number | null>;
     const raw = changes as object;
-    const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null } = {};
+    const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; tags?: string[] } = {};
+    // Tags are applied directly, like photos.
+    if (tags !== undefined) photo.tags = tags;
     if ("image_path" in raw) photo.image_path = image_path ?? null;
     if ("variant_image_path" in raw) photo.variant_image_path = variant_image_path ?? null;
     if ("variation_image_path" in raw) photo.variation_image_path = variation_image_path ?? null;
@@ -81,7 +84,8 @@ const rawDemoActions: AppActions = {
       const r = run(() => commit((s) => L.setItemImage(s, u.id, itemId, photo)));
       if (!r.ok) return r;
       if (!Object.keys(diff).length) {
-        return { ok: true, data: "applied" as const, message: Object.values(photo).some(Boolean) ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved") };
+        if (tags !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied" as const, message: tr("tags.saved") };
+        return { ok: true, data: "applied" as const, message: [photo.image_path, photo.variant_image_path, photo.variation_image_path].some(Boolean) ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved") };
       }
     }
     if (L.canEditDirectly(getState(), u, item.store_id)) {
@@ -166,6 +170,53 @@ const rawDemoActions: AppActions = {
   async requestSaleExchange() { return { ok: false, error: tr("saleChange.notInDemo") }; },
   async refundSale() { return { ok: false, error: tr("saleChange.notInDemo") }; },
   async importCardReport() { return { ok: false, error: tr("cardImport.notInDemo") }; },
+  async createPiece(input) {
+    const p = newPieceSchema.safeParse(input);
+    if (!p.success) return invalid(p.error);
+    const v = p.data;
+    const category = v.category ? storedCategory(v.category) : null;
+    return run(() => commit((s) => {
+      let name = v.title;
+      if (!name) {
+        const prefix = `${pieceWord(category, clientLang())} #`;
+        const nums = s.items.filter((i) => i.name.startsWith(prefix)).map((i) => Number(i.name.slice(prefix.length)) || 0);
+        name = `${prefix}${Math.max(0, ...nums) + 1}`;
+      }
+      const item = L.createItem(s, getUserId(), {
+        store_id: v.store_id, name, category, sku: null, size: null, color: null, price_cents: v.price_cents,
+        cost_cents: v.cost_cents, quantity: v.quantity, low_stock_threshold: 0, image_path: v.image_path,
+        variant_image_path: null, variation_image_path: null, tags: v.tags ?? [],
+      });
+      return { id: item.id, name: item.name, sku: item.sku };
+    }));
+  },
+  async getTagOptions() {
+    const u = me();
+    return { ok: true, data: (getState().tagOptions ?? []).filter((o) => o.business_id === u?.business_id).map(({ id, grp, name }) => ({ id, grp, name })) };
+  },
+  async addTagOption(input) {
+    const grp = input.grp?.trim().replace(/\s+/g, " ").slice(0, 40);
+    const name = input.name?.trim().replace(/\s+/g, " ").slice(0, 40);
+    const u = me();
+    if (!grp || !name || !u) return { ok: false, error: tr("tags.invalid") };
+    const same = (getState().tagOptions ?? []).find((o) => o.business_id === u.business_id
+      && o.grp.toLowerCase() === grp.toLowerCase() && o.name.toLowerCase() === name.toLowerCase());
+    if (same) return { ok: true, data: { id: same.id, grp: same.grp, name: same.name } };
+    const row = { id: crypto.randomUUID(), business_id: u.business_id, grp, name, created_at: new Date().toISOString() };
+    return run(() => commit((s) => { s.tagOptions = [...(s.tagOptions ?? []), row]; return { id: row.id, grp, name }; }));
+  },
+  async removeTagOption(id) {
+    const u = me();
+    if (!L.isOwner(u)) return { ok: false, error: tr("errors.OWNER_ONLY") };
+    const r = run(() => commit((s) => { s.tagOptions = (s.tagOptions ?? []).filter((o) => !(o.id === id && o.business_id === u!.business_id)); }));
+    return r.ok ? { ok: true } : r;
+  },
+  async setStoreType(type) {
+    const u = me();
+    if (!L.isOwner(u) || !STORE_TYPES.includes(type)) return { ok: false, error: tr("errors.OWNER_ONLY") };
+    const r = run(() => commit((s) => { const b = s.businesses.find((x) => x.id === u!.business_id); if (b) b.store_type = type; }), tr("storeType.saved"));
+    return r.ok ? { ok: true, message: r.message } : r;
+  },
   async createInvite() { return { ok: false, error: tr("invites.notInDemo") }; },
   async revokeInvite() { return { ok: false, error: tr("invites.notInDemo") }; },
   async getReceiptSettings() { return { ok: false, error: tr("receipts.notInDemo") }; },

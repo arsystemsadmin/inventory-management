@@ -26,6 +26,10 @@ export const cartSchema = z.object({
   proofPath,
 });
 
+/** Item tags: built-in names or what the owner typed, each kept once. */
+export const tagsSchema = z.array(z.string().trim().min(1).max(40)).max(40, "tags.tooMany").optional()
+  .transform((v) => (v ? [...new Map(v.map((t) => [t.toLowerCase(), t.replace(/\s+/g, " ")])).values()] : v));
+
 export const itemFields = z.object({
   name: z.string().trim().min(1, "validation.nameRequired").max(200),
   sku: optText(64),
@@ -39,6 +43,7 @@ export const itemFields = z.object({
   image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
   variant_image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
   variation_image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
+  tags: tagsSchema,
 });
 
 /** Storage paths look like <business uuid>/<store uuid>/<file uuid>.jpg */
@@ -132,4 +137,16 @@ export const settingsSchema = z.object({
   full_name: z.string().trim().min(1, "form.required").max(200),
   default_store_id: uuid.nullable(),
   business_name: z.string().trim().min(1, "form.required").max(200).optional(),
+});
+
+/** One unique piece from the quick "Add pieces" screen. */
+export const newPieceSchema = z.object({
+  store_id: uuid,
+  title: z.string().trim().max(200).optional().transform((v) => v || ""),
+  category: optText(100),
+  price_cents: cents,
+  cost_cents: cents.optional().default(0),
+  quantity: z.coerce.number().int().min(1, "validation.qtyMin").max(10000).default(1),
+  tags: tagsSchema,
+  image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
 });

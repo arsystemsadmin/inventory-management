@@ -1,5 +1,7 @@
 "use client";
 
+import { TagChips } from "@/components/inventory/tag-picker";
+import { categoryLabel, tagKey } from "@/lib/tags";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, ChevronRight, MoreHorizontal, Pencil, Plus, ShoppingBag, Undo2, Barcode } from "lucide-react";
@@ -24,7 +26,7 @@ import { groupProducts, sortVariants, usualPrice } from "@/lib/products";
 import { colorHref, colorKey, productHref } from "@/lib/product-links";
 import type { Item, Movement, Role, Sale, StockStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useT } from "@/i18n/client";
+import { useLang, useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 
 export type DetailProps = {
@@ -183,6 +185,7 @@ function useSaleTotals(sales: Sale[]) {
 
 /** A product with every color listed; tap a color for its sizes. */
 export function ProductDetailView({ anchor, siblings, store, sales, movements, peopleNames, role }: DetailProps) {
+  const lang = useLang();
   const names = useNames();
   const t = useT();
   const actions = useActions();
@@ -225,8 +228,9 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
           </div>
           <div className="text-lg font-semibold tabular-nums">{priceRange(active)}</div>
           <div className="text-sm text-muted-foreground">
-            {[t("sell.inStock", { count: product.quantity }), store?.name, product.category].filter(Boolean).join(" · ")}
+            {[t("sell.inStock", { count: product.quantity }), store?.name, categoryLabel(product.category, lang)].filter(Boolean).join(" · ")}
           </div>
+          <TagChips tags={[...new Map(active.flatMap((v) => v.tags ?? []).map((tg) => [tagKey(tg), tg])).values()]} max={12} />
           <Link href={`/inventory/labels?store=${anchor.store_id}&name=${encodeURIComponent(product.name)}`}
             className="inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
             <Barcode className="size-4" /> {t("labels.printProduct")}

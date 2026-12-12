@@ -42,6 +42,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <PlanProvider
       planId={(business as { plan?: string } | null)?.plan}
       planEndsAt={(business as { plan_ends_at?: string | null } | null)?.plan_ends_at}
+      storeType={(business as { store_type?: string } | null)?.store_type}
       businessName={business?.name ?? ""}
       storesUsed={(stores ?? []).filter((s) => s.status !== "closed").length}
       employeesUsed={employees ?? 0}

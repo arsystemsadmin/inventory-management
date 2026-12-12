@@ -1,0 +1,255 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import Link from "next/link";
+import { Camera, ChevronDown, Loader2, Minus, Plus, Printer, RotateCcw } from "lucide-react";
+import { toast } from "sonner";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
+import { TagPicker, TagChips } from "@/components/inventory/tag-picker";
+import { ItemThumb } from "@/components/inventory/item-thumb";
+import { useActions } from "@/lib/actions-context";
+import { useActiveStore } from "@/lib/active-store";
+import { useStoreType } from "@/lib/plan-context";
+import { itemImageUrl, uploadItemImage } from "@/lib/item-images";
+import { formatMoney, parseMoneyToCents } from "@/lib/format";
+import { categoryKey, categoryLabel, categoryOptions, pieceWord, storedCategory } from "@/lib/tags";
+import { useLang, useT } from "@/i18n/client";
+import { cn } from "@/lib/utils";
+
+type Added = { id: string; name: string; price_cents: number; image_path: string | null; tags: string[] };
+const OTHER = "__other";
+
+/**
+ * Adding one-of-a-kind pieces quickly: photo, price, category, tags, then
+ * Save & next. Category and tags stay selected for the next piece, since a
+ * batch usually has most of them in common.
+ */
+export function AddPiecesView({ stores, categories }: {
+  stores: { id: string; name: string; business_id: string }[];
+  /** Categories already used in the business. */
+  categories: string[];
+}) {
+  const t = useT();
+  const lang = useLang();
+  const actions = useActions();
+  const storeType = useStoreType();
+  const { activeStoreId } = useActiveStore();
+  const [storeId, setStoreId] = useState(() => stores.find((s) => s.id === activeStoreId)?.id ?? stores[0]?.id ?? "");
+  const store = stores.find((s) => s.id === storeId);
+
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [price, setPrice] = useState("");
+  const [category, setCategory] = useState("");
+  const [otherCategory, setOtherCategory] = useState("");
+  const [tags, setTags] = useState<string[]>([]);
+  const [title, setTitle] = useState("");
+  const [quantity, setQuantity] = useState(1);
+  const [cost, setCost] = useState("");
+  const [more, setMore] = useState(false);
+  const [added, setAdded] = useState<Added[]>([]);
+  const [pending, start] = useTransition();
+  const [tried, setTried] = useState(false);
+  const priceRef = useRef<HTMLInputElement>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+
+  // Built-in categories for this kind of store first, then the ones already used.
+  const choices = useMemo(() => {
+    const builtIn = categoryOptions(storeType).map((c) => c.en);
+    const seen = new Set(builtIn.map(categoryKey));
+    return [...builtIn, ...categories.filter((c) => !seen.has(categoryKey(c)) && seen.add(categoryKey(c)))];
+  }, [storeType, categories]);
+
+  const chosenCategory = category === OTHER ? otherCategory.trim() : category;
+  const cents = parseMoneyToCents(price || "x");
+  const priceOk = Number.isFinite(cents) && cents >= 0 && price.trim() !== "";
+  const costCents = cost.trim() ? parseMoneyToCents(cost) : 0;
+
+  const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file || !store) return;
+    setUploading(true);
+    const res = await uploadItemImage(file, store.business_id, store.id);
+    setUploading(false);
+    if (!res.ok) { toast.error(res.error); return; }
+    setPhoto(res.path);
+    priceRef.current?.focus();
+  };
+
+  const save = () => {
+    setTried(true);
+    if (!store) { toast.error(t("pieces.noStore")); return; }
+    if (!priceOk) { toast.error(t("pieces.priceRequired")); priceRef.current?.focus(); return; }
+    start(async () => {
+      const res = await actions.createPiece({
+        store_id: store.id, title: title.trim(), category: chosenCategory ? storedCategory(chosenCategory) : null,
+        price_cents: cents, cost_cents: Number.isFinite(costCents) ? costCents : 0, quantity, tags, image_path: photo,
+      });
+      if (!res.ok) { toast.error(res.error); return; }
+      toast.success(res.message ?? t("pieces.added", { name: res.data!.name }));
+      setAdded((a) => [{ id: res.data!.id, name: res.data!.name, price_cents: cents, image_path: photo, tags }, ...a]);
+      // Next piece: same category and tags, everything else fresh.
+      setPhoto(null); setPrice(""); setTitle(""); setQuantity(1); setCost(""); setTried(false);
+      topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  };
+
+  useEffect(() => { if (!stores.some((s) => s.id === storeId)) setStoreId(stores[0]?.id ?? ""); }, [stores, storeId]);
+
+  if (!stores.length) return <p className="py-10 text-center text-muted-foreground">{t("pieces.noStore")}</p>;
+
+  const photoUrl = itemImageUrl(photo);
+  const example = `${pieceWord(chosenCategory || null, lang)} #…`;
+  const labelsHref = `/inventory/labels?store=${storeId}&ids=${added.map((a) => a.id).join(",")}`;
+
+  return (
+    <div className="mx-auto grid w-full max-w-xl gap-5 pb-28" ref={topRef}>
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">{t("pieces.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("pieces.hint")}</p>
+        </div>
+        {stores.length > 1 && (
+          <NativeSelect value={storeId} onChange={(e) => setStoreId(e.target.value)} aria-label={t("pieces.store")} className="w-auto max-w-44">
+            {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+          </NativeSelect>
+        )}
+      </div>
+
+      {/* Photo first: one big target that opens the camera on phones. */}
+      <label className={cn(
+        "relative grid aspect-[4/3] w-full cursor-pointer place-items-center overflow-hidden rounded-2xl border-2 border-dashed bg-muted/40 active:scale-[0.99] transition-transform",
+        photoUrl && "border-solid",
+      )}>
+        {uploading ? <Loader2 className="size-8 animate-spin text-muted-foreground" />
+          : photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element -- user photos; no image optimizer on Workers
+            <img src={photoUrl} alt="" className="absolute inset-0 size-full object-cover" />
+          ) : (
+            <span className="grid justify-items-center gap-2 text-muted-foreground">
+              <Camera className="size-10" />
+              <span className="text-base font-medium">{t("pieces.photo")}</span>
+            </span>
+          )}
+        {photoUrl && !uploading && (
+          <span className="absolute bottom-2 end-2 flex items-center gap-1 rounded-full bg-black/60 px-3 py-1.5 text-sm text-white">
+            <RotateCcw className="size-4" /> {t("pieces.retake")}
+          </span>
+        )}
+        <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPhoto} disabled={uploading} data-testid="piece-photo" />
+      </label>
+
+      <div className="grid gap-1.5">
+        <Label htmlFor="piece-price">{t("pieces.price")} *</Label>
+        <div className="relative">
+          <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-lg text-muted-foreground">₪</span>
+          <Input id="piece-price" ref={priceRef} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
+            placeholder="0" className="h-14 ps-8 text-2xl font-semibold tabular-nums" aria-invalid={tried && !priceOk} dir="ltr" />
+        </div>
+      </div>
+
+      <div className="grid gap-1.5">
+        <span className="text-sm font-medium">{t("pieces.category")}</span>
+        <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("pieces.category")}>
+          {[...choices, OTHER].map((c) => {
+            const on = category === c;
+            return (
+              <button key={c} type="button" role="radio" aria-checked={on}
+                onClick={() => setCategory(on && c !== OTHER ? "" : c)}
+                className={cn(
+                  "min-h-10 rounded-full border px-3.5 text-sm font-medium transition-[background-color,transform] active:scale-95",
+                  on ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted",
+                )}>
+                {c === OTHER ? t("pieces.otherCategory") : <bdi>{categoryLabel(c, lang)}</bdi>}
+              </button>
+            );
+          })}
+        </div>
+        {category === OTHER && (
+          <Input autoFocus value={otherCategory} maxLength={100} dir="auto" onChange={(e) => setOtherCategory(e.target.value)}
+            placeholder={t("pieces.categoryPlaceholder")} aria-label={t("pieces.categoryPlaceholder")} />
+        )}
+      </div>
+
+      <div className="grid gap-1.5">
+        <span className="text-sm font-medium">{t("tags.title")}</span>
+        <TagPicker value={tags} onChange={setTags} />
+        {added.length > 0 && tags.length > 0 && <p className="text-xs text-muted-foreground">{t("pieces.keepTags")}</p>}
+      </div>
+
+      <div className="grid gap-3 rounded-xl border p-3">
+        <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
+          className="flex items-center justify-between text-sm font-medium">
+          {t("pieces.name")} · {t("pieces.quantity")} · {t("pieces.cost")}
+          <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} />
+        </button>
+        {more && (
+          <div className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="piece-title">{t("pieces.name")}</Label>
+              <Input id="piece-title" value={title} maxLength={200} dir="auto" onChange={(e) => setTitle(e.target.value)}
+                placeholder={t("pieces.namePlaceholder", { example })} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-1.5">
+                <span className="text-sm font-medium">{t("pieces.quantity")}</span>
+                <div className="flex items-center gap-1">
+                  <Button type="button" variant="outline" size="icon" aria-label={t("common.decrease")} disabled={quantity <= 1}
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}><Minus /></Button>
+                  <span className="w-10 text-center font-semibold tabular-nums">{quantity}</span>
+                  <Button type="button" variant="outline" size="icon" aria-label={t("common.increase")}
+                    onClick={() => setQuantity((q) => Math.min(10000, q + 1))}><Plus /></Button>
+                </div>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="piece-cost">{t("pieces.cost")}</Label>
+                <Input id="piece-cost" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" dir="ltr" />
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {added.length > 0 && (
+        <div className="grid gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold">{t("pieces.sessionCount", { count: added.length })}</h2>
+            <Button asChild variant="outline" size="sm">
+              <Link href={labelsHref}><Printer /> {t("pieces.printTags", { count: added.length })}</Link>
+            </Button>
+          </div>
+          <ul className="grid divide-y rounded-xl border" data-testid="added-pieces">
+            {added.map((a) => (
+              <li key={a.id} className="flex items-center gap-3 p-2.5">
+                <ItemThumb path={a.image_path} alt={a.name} className="size-12 shrink-0" />
+                <div className="min-w-0 flex-1">
+                  <bdi className="block truncate font-medium">{a.name}</bdi>
+                  <TagChips tags={a.tags} max={4} />
+                </div>
+                <span className="font-semibold tabular-nums">{formatMoney(a.price_cents)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {/* Thumb-reachable save, above the phone tab bar. */}
+      <div className="fixed inset-x-0 z-40 border-t bg-background/95 px-4 py-3 backdrop-blur bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-0">
+        <div className="mx-auto flex max-w-xl gap-2">
+          <Button size="xl" variant="success" className="flex-1" disabled={pending || uploading} onClick={save}>
+            {pending ? t("pieces.saving") : priceOk ? `${t("pieces.save")} · ${formatMoney(cents)}` : t("pieces.save")}
+          </Button>
+          {added.length > 0 && (
+            <Button size="xl" variant="outline" asChild>
+              <Link href="/inventory">{t("pieces.done")}</Link>
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

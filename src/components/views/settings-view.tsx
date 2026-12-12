@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomTagsCard, StoreTypeCard } from "@/components/settings/store-type-card";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, Globe, Nfc, ReceiptText, Smartphone, Store, UserRound } from "lucide-react";
@@ -134,6 +135,9 @@ export function SettingsView({
           )}
         </CardContent>
       </Card>
+
+      {isOwner && <StoreTypeCard />}
+      {isOwner && <CustomTagsCard />}
 
       {isOwner && (
         <Card>

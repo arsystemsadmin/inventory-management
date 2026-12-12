@@ -2,6 +2,7 @@
 
 import { createContext, useContext } from "react";
 import { planStatus, type Plan } from "@/lib/plans";
+import { STORE_TYPES, type StoreType } from "@/lib/tags";
 
 /** The business's plan and current usage. `plan` is null until the plans migration has run. */
 export type PlanInfo = {
@@ -16,16 +17,20 @@ export type PlanInfo = {
   businessName: string;
   storesUsed: number;
   employeesUsed: number;
+  /** What the business sells ("catalog" until set, or before migration 27). */
+  storeType: StoreType;
 };
-const Ctx = createContext<PlanInfo>({ plan: null, testActive: false, testEnded: false, endsAt: null, businessName: "", storesUsed: 0, employeesUsed: 0 });
+const Ctx = createContext<PlanInfo>({ plan: null, testActive: false, testEnded: false, endsAt: null, businessName: "", storesUsed: 0, employeesUsed: 0, storeType: "catalog" });
 
-export function PlanProvider({ planId, planEndsAt, businessName, storesUsed, employeesUsed, children }: {
+export function PlanProvider({ planId, planEndsAt, businessName, storesUsed, employeesUsed, storeType, children }: {
   planId: string | null | undefined; planEndsAt?: string | null; businessName: string; storesUsed: number; employeesUsed: number;
+  storeType?: string | null;
   children: React.ReactNode;
 }) {
   const st = planStatus(planId, planEndsAt);
+  const type: StoreType = STORE_TYPES.includes(storeType as StoreType) ? (storeType as StoreType) : "catalog";
   return (
-    <Ctx.Provider value={{ plan: st.plan, testActive: st.testActive, testEnded: st.testEnded, endsAt: st.endsAt, businessName, storesUsed, employeesUsed }}>
+    <Ctx.Provider value={{ plan: st.plan, testActive: st.testActive, testEnded: st.testEnded, endsAt: st.endsAt, businessName, storesUsed, employeesUsed, storeType: type }}>
       {children}
     </Ctx.Provider>
   );
@@ -37,3 +42,6 @@ export function usePlan() {
   const canAddEmployee = !v.plan || v.plan.employees === null || v.employeesUsed < v.plan.employees;
   return { ...v, canAddStore, canAddEmployee };
 }
+
+/** What the business sells (see Settings). */
+export const useStoreType = () => useContext(Ctx).storeType;

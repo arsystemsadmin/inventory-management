@@ -199,6 +199,7 @@ type ItemFields = {
   image_path?: string | null;
   variant_image_path?: string | null;
   variation_image_path?: string | null;
+  tags?: string[];
   name: string; sku: string | null; category: string | null; size: string | null; color: string | null;
   price_cents: number; cost_cents: number; low_stock_threshold: number;
 };
@@ -272,7 +273,7 @@ function applyEdit(s: DemoState, u: DemoUser, item: DemoItem, changes: Partial<I
 /** Photos never need approval: they don't change stock or price. */
 export function setItemImage(
   s: DemoState, uid: string | null, itemId: string,
-  photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null },
+  photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; tags?: string[] },
 ) {
   const u = requireUser(s, uid);
   const item = findItem(s, u, itemId);

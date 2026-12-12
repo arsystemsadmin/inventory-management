@@ -1,5 +1,6 @@
 "use client";
 
+import { searchableCategory, searchableTags } from "@/lib/tags";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { ArrowLeft, Loader2, Minus, Plus, ScanLine, Search, ShoppingBag, ShoppingCart, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -153,8 +154,8 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     if (!data || !storeId) return [] as Product[];
     const needle = q.trim().toLowerCase();
     return groupProducts(data.items.filter((i) => i.store_id === storeId))
-      .filter((p) => !needle || p.name.toLowerCase().includes(needle) || (p.category ?? "").toLowerCase().includes(needle)
-        || p.variants.some((v) => [v.sku, searchableName(v.size), searchableName(v.color)].some((x) => x?.toLowerCase().includes(needle))))
+      .filter((p) => !needle || p.name.toLowerCase().includes(needle) || searchableCategory(p.category).includes(needle)
+        || p.variants.some((v) => [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags)].some((x) => x?.toLowerCase().includes(needle))))
       .sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0) || a.name.localeCompare(b.name));
   }, [data, storeId, q]);
 
@@ -199,7 +200,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   };
 
   // Quick setup has its own bottom save bar; selling isn't needed there.
-  const hidden = pathname.startsWith("/inventory/setup") || pathname.startsWith("/messages");
+  const hidden = pathname.startsWith("/inventory/setup") || pathname.startsWith("/inventory/add") || pathname.startsWith("/messages");
 
   return (
     <>

@@ -1,5 +1,8 @@
 "use client";
 
+import { ChevronDown } from "lucide-react";
+import { TagPicker } from "./tag-picker";
+import { tagKey } from "@/lib/tags";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
@@ -50,6 +53,7 @@ export function ItemFormDialog({
   const [reason, setReason] = useState("");
   const [sizes, setSizes] = useState<SizeRow[]>([]);
   const [imagePath, setImagePath] = useState<string | null>(null);
+  const [tags, setTags] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
   const [showErrors, setShowErrors] = useState(false);
   // A ₪0 price needs a second, deliberate tap.
@@ -67,6 +71,7 @@ export function ItemFormDialog({
     setSizes([]);
     setShowErrors(false);
     setConfirmZero(false);
+    setTags(item?.tags ?? []);
     if (item) {
       setStoreId(item.store_id);
       setImagePath(item.image_path ?? null);
@@ -138,7 +143,9 @@ export function ItemFormDialog({
           sku: item!.sku ?? "", size: item!.size ?? "", color: item!.color ?? "", price_cents: item!.price_cents,
           cost_cents: item!.cost_cents, low_stock_threshold: item!.low_stock_threshold,
         };
-        const changes = Object.fromEntries(Object.entries(fields).filter(([k, v]) => before[k] !== v));
+        const changes: Record<string, unknown> = Object.fromEntries(Object.entries(fields).filter(([k, v]) => before[k] !== v));
+        const tagsBefore = (item!.tags ?? []).map(tagKey).sort().join("|");
+        if (tags.map(tagKey).sort().join("|") !== tagsBefore) changes.tags = tags;
         const res = await actions.saveItemEdit({ itemId: item!.id, changes, reason });
         if (!res.ok) { toast.error(res.error); return; }
         toast.success(res.message);
@@ -149,7 +156,7 @@ export function ItemFormDialog({
       // New product or more variations: one variation per selected size (each
       // with its own quantity), or a single variation without a size.
       const shared = {
-        name: f.name, category: f.category, color: f.color, image_path: imagePath, store_id: storeId,
+        name: f.name, category: f.category, color: f.color, image_path: imagePath, store_id: storeId, tags,
         price_cents: price, cost_cents: cost, low_stock_threshold: Number(f.threshold || 0),
       };
       const sku = f.sku.trim();
@@ -283,6 +290,13 @@ export function ItemFormDialog({
                 placeholder={mode !== "edit" && sizes.length ? t("form.skuHint") : ""} />
             </div>
           </div>
+          <details className="group rounded-lg border px-3 py-2" open={tags.length > 0 || undefined}>
+            <summary className="flex cursor-pointer list-none items-center justify-between text-sm font-medium">
+              <span>{t("tags.title")}{tags.length > 0 && <span className="ms-1 text-muted-foreground">({tags.length})</span>}</span>
+              <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+            </summary>
+            <TagPicker value={tags} onChange={setTags} className="pt-3" />
+          </details>
           {confirmZero && (
             <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900">
               {t("form.zeroPriceWarning")}

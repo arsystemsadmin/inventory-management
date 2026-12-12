@@ -1,5 +1,6 @@
 "use client";
 
+import { searchableCategory, searchableTags } from "@/lib/tags";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowLeft, Minus, Plus, Printer } from "lucide-react";
@@ -35,8 +36,10 @@ export function BarcodeSvg({ code, height = 40, className }: { code: string; hei
 
 type Layout = "sheet" | "roll";
 
-export function LabelsView({ items, stores, initialStore, initialName, initialColor }: {
+export function LabelsView({ items, stores, initialStore, initialName, initialColor, initialIds = [] }: {
   items: Item[]; stores: { id: string; name: string }[]; initialStore: string; initialName: string; initialColor: string;
+  /** Just these items (e.g. the pieces added a moment ago). */
+  initialIds?: string[];
 }) {
   const names = useNames();
   const t = useT();
@@ -51,9 +54,10 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
     return items
       .filter((i) => i.store_id === store && i.sku)
       .filter((i) => !initialColor || (i.color ?? "").toLowerCase() === initialColor.toLowerCase())
-      .filter((i) => !needle || [i.name, searchableName(i.color), searchableName(i.size), i.sku, i.category].some((x) => x?.toLowerCase().includes(needle)))
+      .filter((i) => !initialIds.length || initialIds.includes(i.id))
+      .filter((i) => !needle || [i.name, searchableName(i.color), searchableName(i.size), i.sku, searchableCategory(i.category), searchableTags(i.tags)].some((x) => x?.toLowerCase().includes(needle)))
       .sort((a, b) => a.name.localeCompare(b.name) || (a.color ?? "").localeCompare(b.color ?? "") || (a.size ?? "").localeCompare(b.size ?? ""));
-  }, [items, store, q, initialColor]);
+  }, [items, store, q, initialColor, initialIds]);
 
   // Default: one label per piece in stock.
   const count = (i: Item) => copies[i.id] ?? Math.max(0, i.quantity);

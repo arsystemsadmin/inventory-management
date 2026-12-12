@@ -88,6 +88,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
         <PlanProvider
           planId={business?.plan === "test" ? "test" : demoPlan(snap.state, user.business_id).id}
           planEndsAt={business?.plan_ends_at}
+          storeType={business?.store_type}
           businessName={business?.name ?? ""}
           storesUsed={openStores(snap.state, user.business_id)}
           employeesUsed={activeEmployees(snap.state, user.business_id)}

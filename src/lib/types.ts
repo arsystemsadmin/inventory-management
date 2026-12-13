@@ -89,7 +89,9 @@ export type Sale = {
 export type PaymentMethod = "cash" | "credit" | "split" | "other";
 export const PAYMENT_METHODS: PaymentMethod[] = ["cash", "credit", "split", "other"];
 /** What the seller picked; cash_cents only matters for a split. */
-export type PaymentInput = { method: PaymentMethod; cash_cents?: number; /** "other": what it was (Bit, bank transfer…) */ other_name?: string };
+export type PaymentInput = { method: PaymentMethod; cash_cents?: number; /** "other": what it was (Bit, bank transfer…) */ other_name?: string;
+  /** Card payment spread over several cards, in the order they were charged (2–6 parts). */
+  card_parts?: number[] };
 
 export type SellResult = {
   sale_id: string;

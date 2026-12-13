@@ -1,5 +1,6 @@
 "use client";
 
+import { useStockT } from "@/lib/stock-words";
 import { brandList } from "@/lib/brands";
 import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
@@ -37,6 +38,7 @@ export function RacksView({ photos, items, role, userId, initialId, needsUpdate 
   needsUpdate?: boolean;
 }) {
   const t = useT();
+  const st = useStockT();
   const router = useRouter();
   const actions = useActions();
   const [refresh] = useRefresh();
@@ -62,7 +64,7 @@ export function RacksView({ photos, items, role, userId, initialId, needsUpdate 
   const canDelete = !!photo && (role === "owner" || photo.created_by === userId);
 
   const remove = () => {
-    if (!photo || !window.confirm(t("racks.deleteConfirm", { name: photo.name || t("racks.untitled") }))) return;
+    if (!photo || !window.confirm(st("racks.deleteConfirm", { name: photo.name || st("racks.untitled") }))) return;
     start(async () => {
       const r = await actions.deleteRackPhoto(photo.id);
       if (!r.ok) { toast.error(r.error); return; }
@@ -75,37 +77,37 @@ export function RacksView({ photos, items, role, userId, initialId, needsUpdate 
     <div className="grid gap-3">
       <div className="flex items-end justify-between gap-2">
         <div>
-          <h1 className="text-2xl font-semibold">{t("racks.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("racks.hint")}</p>
+          <h1 className="text-2xl font-semibold">{st("racks.title")}</h1>
+          <p className="text-sm text-muted-foreground">{st("racks.hint")}</p>
         </div>
         <Link href="/inventory/racks/new" className={buttonVariants({ size: "sm" })}>
-          <Camera className="size-4" /> {t("racks.new")}
+          <Camera className="size-4" /> {st("racks.new")}
         </Link>
       </div>
 
       {needsUpdate ? (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{t("racks.needsUpdate")}</p>
+        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{st("racks.needsUpdate")}</p>
       ) : shown.length === 0 ? (
         <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center">
           <Shirt className="size-10 text-muted-foreground" />
-          <p className="max-w-sm text-sm text-muted-foreground">{t("racks.empty")}</p>
-          <Link href="/inventory/racks/new" className={buttonVariants({ size: "lg" })}><Camera className="size-5" /> {t("racks.snapFirst")}</Link>
+          <p className="max-w-sm text-sm text-muted-foreground">{st("racks.empty")}</p>
+          <Link href="/inventory/racks/new" className={buttonVariants({ size: "lg" })}><Camera className="size-5" /> {st("racks.snapFirst")}</Link>
         </div>
       ) : (
         <>
-          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label={t("racks.title")}>
+          <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label={st("racks.title")}>
             {shown.map((p) => (
               <button key={p.id} type="button" role="tab" aria-selected={p.id === id} onClick={() => setId(p.id)}
                 className={cn("flex shrink-0 items-center gap-2 rounded-full border py-1 ps-1 pe-3 text-sm",
                   p.id === id ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted")}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- small thumbnail */}
                 <img src={itemImageUrl(p.image_path) ?? ""} alt="" className="size-7 rounded-full object-cover" />
-                <bdi>{p.name || t("racks.untitled")}</bdi> <span className="opacity-60">{onRack(p).length}</span>
+                <bdi>{p.name || st("racks.untitled")}</bdi> <span className="opacity-60">{onRack(p).length}</span>
               </button>
             ))}
           </div>
 
-          <div className="grid grid-cols-2 rounded-lg bg-muted p-1 text-sm font-medium" role="tablist" aria-label={t("racks.view")}>
+          <div className="grid grid-cols-2 rounded-lg bg-muted p-1 text-sm font-medium" role="tablist" aria-label={st("racks.view")}>
             {(["rack", "photo"] as const).map((v) => (
               <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => pickView(v)}
                 className={cn("flex items-center justify-center gap-1.5 rounded-md py-2", view === v ? "bg-background shadow-sm" : "text-muted-foreground")}>
@@ -125,15 +127,15 @@ export function RacksView({ photos, items, role, userId, initialId, needsUpdate 
           {photo && (
             <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground">
               <span>
-                {t("racks.count", { count: hung.length, value: formatMoney(hung.reduce((n, h) => n + h.item.price_cents, 0)) })}
-                {soldCount > 0 && ` · ${t("racks.soldCount", { count: soldCount })}`}
+                {st("racks.count", { count: hung.length, value: formatMoney(hung.reduce((n, h) => n + h.item.price_cents, 0)) })}
+                {soldCount > 0 && ` · ${st("racks.soldCount", { count: soldCount })}`}
               </span>
               <span className="flex gap-1">
                 <Button variant="ghost" size="sm" onClick={() => router.push(`/inventory/racks/new?add=${photo.id}`)}>
-                  <Camera className="size-4" /> {t("racks.addMore")}
+                  <Camera className="size-4" /> {st("racks.addMore")}
                 </Button>
                 {canDelete && (
-                  <Button variant="ghost" size="sm" disabled={pending} onClick={remove} aria-label={t("racks.delete")}>
+                  <Button variant="ghost" size="sm" disabled={pending} onClick={remove} aria-label={st("racks.delete")}>
                     <Trash2 className="size-4" />
                   </Button>
                 )}

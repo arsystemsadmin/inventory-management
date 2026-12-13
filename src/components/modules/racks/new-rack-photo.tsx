@@ -1,5 +1,6 @@
 "use client";
 
+import { useStockT } from "@/lib/stock-words";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -11,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { TagPicker } from "@/components/inventory/tag-picker";
 import { BrandInput } from "@/components/inventory/brand-input";
+import { UploadPhotoButton } from "@/components/inventory/upload-photo-button";
 import { useActions } from "@/lib/actions-context";
 import { storeTypeOf, useActiveStore } from "@/lib/active-store";
 import { storeModule } from "@/lib/store-modules";
@@ -62,6 +64,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
   const [storeId, setStoreId] = useState(existing?.store_id ?? stores.find((s) => s.id === activeStoreId)?.id ?? stores[0]?.id ?? "");
   const store = stores.find((s) => s.id === storeId);
   const type = storeTypeOf(typed, storeId);
+  const st = useStockT(type);
   const mod = storeModule(type);
 
   const [step, setStep] = useState<Step>("photo");
@@ -123,7 +126,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
       const d = detectInImage(im);
       setImg(im); setSrc(im.src); setDet(d); setBoxes(d.boxes);
       setStep("boxes");
-      if (!d.boxes.length) toast(t("racks.noneFound"));
+      if (!d.boxes.length) toast(st("racks.noneFound"));
     } catch {
       toast.error(t("photo.readFailed"));
     } finally {
@@ -162,7 +165,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
       blobs.current = {}; setCuts({}); setStitched({});
       if (backMatch.current) {
         const n = backMatch.current.pairs.filter(Boolean).length;
-        toast(t("racks.backMatched", { n, count: ordered.length }));
+        toast(st("racks.backMatched", { n, count: ordered.length }));
       }
       if (!photoId) {
         const up = await uploadImageBlob(await photoForUpload(img), store.business_id, store.id);
@@ -271,13 +274,13 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
   if (step === "photo") return (
     <div className="mx-auto grid w-full max-w-xl gap-4">
       <div>
-        <h1 className="text-2xl font-semibold">{t("racks.newTitle")}</h1>
-        <p className="text-sm text-muted-foreground">{t("racks.newHint")}</p>
+        <h1 className="text-2xl font-semibold">{st("racks.newTitle")}</h1>
+        <p className="text-sm text-muted-foreground">{st("racks.newHint")}</p>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="grid gap-1.5">
-          <Label htmlFor="rack-name">{t("racks.name")}</Label>
-          <Input id="rack-name" value={name} maxLength={60} dir="auto" onChange={(e) => setName(e.target.value)} placeholder={t("racks.namePlaceholder")} />
+          <Label htmlFor="rack-name">{st("racks.name")}</Label>
+          <Input id="rack-name" value={name} maxLength={60} dir="auto" onChange={(e) => setName(e.target.value)} placeholder={st("racks.namePlaceholder")} />
         </div>
         {stores.length > 1 && (
           <div className="grid gap-1.5">
@@ -292,12 +295,13 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
         {busy ? <Loader2 className="size-8 animate-spin text-muted-foreground" /> : (
           <span className="grid justify-items-center gap-2 px-6 text-center text-muted-foreground">
             <Camera className="size-10" />
-            <span className="text-base font-medium text-foreground">{t("racks.snap")}</span>
-            <span className="text-sm">{t("racks.snapTip")}</span>
+            <span className="text-base font-medium text-foreground">{st("racks.snap")}</span>
+            <span className="text-sm">{st("racks.snapTip")}</span>
           </span>
         )}
         <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPhoto} disabled={busy} data-testid="rack-photo-input" />
       </label>
+      <UploadPhotoButton onChange={onPhoto} disabled={busy} size="lg" className="w-full" testId="rack-photo-upload" />
     </div>
   );
 
@@ -305,21 +309,21 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
   if (step === "boxes") return (
     <div className="mx-auto grid w-full max-w-xl gap-3 pb-28">
       <div>
-        <h1 className="text-2xl font-semibold">{existing ? t("racks.addTo", { name: existing.name || t("racks.untitled") }) : t("racks.checkTitle")}</h1>
-        <p className="text-sm text-muted-foreground">{t("racks.checkHint")}</p>
+        <h1 className="text-2xl font-semibold">{existing ? st("racks.addTo", { name: existing.name || st("racks.untitled") }) : st("racks.checkTitle")}</h1>
+        <p className="text-sm text-muted-foreground">{st("racks.checkHint")}</p>
       </div>
       {src && (
         <BoxEditor src={src} boxes={boxes} onChange={setBoxes} locked={existing?.spots} drawing={drawing} onDrawn={() => setDrawing(false)} />
       )}
       <p className="rounded-lg bg-muted px-3 py-2 text-sm" data-testid="found-count">
-        {boxes.length ? t("racks.found", { count: boxes.length }) : t("racks.noneFound")}
+        {boxes.length ? st("racks.found", { count: boxes.length }) : st("racks.noneFound")}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button variant={drawing ? "default" : "outline"} size="sm" onClick={() => setDrawing((d) => !d)} aria-pressed={drawing}>
-          <PenSquare className="size-4" /> {drawing ? t("racks.drawing") : t("racks.draw")}
+          <PenSquare className="size-4" /> {drawing ? st("racks.drawing") : st("racks.draw")}
         </Button>
         <Button variant="outline" size="sm" onClick={() => findAgain(det?.mode === "rack" ? "tray" : "rack")}>
-          <RotateCcw className="size-4" /> {det?.mode === "rack" ? t("racks.findTray") : t("racks.findRack")}
+          <RotateCcw className="size-4" /> {det?.mode === "rack" ? st("racks.findTray") : st("racks.findRack")}
         </Button>
         {!existing && (
           <label className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "cursor-pointer")}>
@@ -327,6 +331,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
             <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPhoto} />
           </label>
         )}
+        {!existing && <UploadPhotoButton onChange={onPhoto} short size="sm" className="border-0 shadow-none" />}
       </div>
       {BACK_PHOTO && !existing && (
         <div className="flex items-center gap-3 rounded-xl border p-3" data-testid="back-photo">
@@ -337,14 +342,14 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
             <span className="grid size-14 shrink-0 place-items-center rounded-md bg-muted"><FlipHorizontal2 className="size-6 text-muted-foreground" /></span>
           )}
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">{back ? t("racks.backAdded") : t("racks.backTitle")}</p>
-            <p className="text-xs text-muted-foreground">{t("racks.backHint")}</p>
+            <p className="text-sm font-medium">{back ? st("racks.backAdded") : st("racks.backTitle")}</p>
+            <p className="text-xs text-muted-foreground">{st("racks.backHint")}</p>
           </div>
           {back ? (
-            <Button variant="ghost" size="sm" onClick={() => setBack(null)}>{t("racks.backRemove")}</Button>
+            <Button variant="ghost" size="sm" onClick={() => setBack(null)}>{st("racks.backRemove")}</Button>
           ) : (
             <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer")}>
-              <Camera className="size-4" /> {t("racks.backSnap")}
+              <Camera className="size-4" /> {st("racks.backSnap")}
               <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onBack} data-testid="rack-back-input" />
             </label>
           )}
@@ -353,7 +358,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
       <div className="fixed inset-x-0 z-40 border-t bg-background/95 px-4 py-3 backdrop-blur bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-0">
         <div className="mx-auto max-w-xl">
           <Button size="xl" className="w-full" disabled={busy || !boxes.length} onClick={() => void startPricing()}>
-            {busy ? <Loader2 className="size-5 animate-spin" /> : t("racks.next", { count: boxes.length })}
+            {busy ? <Loader2 className="size-5 animate-spin" /> : st("racks.next", { count: boxes.length })}
           </Button>
         </div>
       </div>
@@ -365,7 +370,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
   return (
     <div className="mx-auto grid w-full max-w-xl gap-3 pb-28">
       <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
-        <span data-testid="price-step">{t("racks.itemOf", { n: idx + 1, count: ordered.length })}</span>
+        <span data-testid="price-step">{st("racks.itemOf", { n: idx + 1, count: ordered.length })}</span>
         <span className="flex gap-0.5" aria-hidden>
           {ordered.map((_, i) => <i key={i} className={cn("h-1 w-3 rounded-full", i < idx ? "bg-emerald-600" : i === idx ? "bg-foreground" : "bg-muted")} />)}
         </span>
@@ -377,13 +382,16 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
         ) : <Loader2 className="size-6 animate-spin text-muted-foreground" />}
         {!closeUp && stitched[idx] && (
           <span className="absolute start-2 top-2 flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium shadow-sm" data-testid="stitched-badge">
-            <FlipHorizontal2 className="size-3.5" /> {t("racks.stitched")}
+            <FlipHorizontal2 className="size-3.5" /> {st("racks.stitched")}
           </span>
         )}
-        <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "absolute bottom-2 end-2 cursor-pointer bg-background/90")}>
-          <Camera className="size-4" /> {closeUp ? t("pieces.retake") : t("racks.closeUp")}
-          <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onCloseUp} />
-        </label>
+        <div className="absolute bottom-2 end-2 flex gap-1.5">
+          <UploadPhotoButton onChange={onCloseUp} short size="sm" className="bg-background/90" />
+          <label className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer bg-background/90")}>
+            <Camera className="size-4" /> {closeUp ? t("pieces.retake") : st("racks.closeUp")}
+            <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onCloseUp} />
+          </label>
+        </div>
       </div>
 
       <div className="relative">
@@ -453,12 +461,12 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
 
       <div className="flex items-center justify-between text-sm">
         <span className="text-muted-foreground">{added > 0 && t("pieces.sessionCount", { count: added })}</span>
-        <Link href={photoId ? `/inventory/racks?id=${photoId}` : "/inventory/racks"} className="underline">{t("racks.finishNow")}</Link>
+        <Link href={photoId ? `/inventory/racks?id=${photoId}` : "/inventory/racks"} className="underline">{st("racks.finishNow")}</Link>
       </div>
 
       <div className="fixed inset-x-0 z-40 border-t bg-background/95 px-4 py-3 backdrop-blur bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-0">
         <div className="mx-auto flex max-w-xl gap-2">
-          <Button size="xl" variant="outline" disabled={busy} onClick={next}>{t("racks.skip")}</Button>
+          <Button size="xl" variant="outline" disabled={busy} onClick={next}>{st("racks.skip")}</Button>
           <Button size="xl" variant="success" className="flex-1" disabled={busy} onClick={() => void saveItem()}>
             {busy ? <Loader2 className="size-5 animate-spin" /> : priceOk ? `${t("pieces.save")} · ${formatMoney(cents)}` : t("pieces.save")}
           </Button>

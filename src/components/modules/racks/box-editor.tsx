@@ -1,9 +1,9 @@
 "use client";
 
+import { useStockT } from "@/lib/stock-words";
 import { useRef, useState } from "react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useT } from "@/i18n/client";
 import type { Box } from "@/lib/rack-detect";
 
 type Drag =
@@ -29,7 +29,7 @@ export function BoxEditor({ src, boxes, onChange, locked = [], drawing, onDrawn 
   drawing: boolean;
   onDrawn: () => void;
 }) {
-  const t = useT();
+  const st = useStockT();
   const ref = useRef<HTMLDivElement>(null);
   const [sel, setSel] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -95,7 +95,7 @@ export function BoxEditor({ src, boxes, onChange, locked = [], drawing, onDrawn 
         const on = sel === i;
         return (
           <div key={i} data-testid="detected-box"
-            role="button" tabIndex={0} aria-pressed={on} aria-label={t("racks.boxN", { n: i + 1 })}
+            role="button" tabIndex={0} aria-pressed={on} aria-label={st("racks.boxN", { n: i + 1 })}
             onPointerDown={(e) => { if (drawing) return; setSel(i); const p = at(e); down(e, { mode: "move", idx: i, px: p.x, py: p.y, orig: b, moved: false }); }}
             onKeyDown={(e) => { if (e.key === "Delete" || e.key === "Backspace") { onChange(boxes.filter((_, j) => j !== i)); setSel(null); } }}
             className={cn("absolute rounded-md border-[2.5px] outline-none", on
@@ -105,7 +105,7 @@ export function BoxEditor({ src, boxes, onChange, locked = [], drawing, onDrawn 
             <span className={cn("absolute -top-px -start-px rounded-br-md rounded-tl px-1 text-[10px] font-bold text-white", on ? "bg-blue-600" : "bg-black")}>{i + 1}</span>
             {on && (
               <>
-                <button type="button" aria-label={t("racks.removeBox", { n: i + 1 })} data-testid="remove-box"
+                <button type="button" aria-label={st("racks.removeBox", { n: i + 1 })} data-testid="remove-box"
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => { e.stopPropagation(); onChange(boxes.filter((_, j) => j !== i)); setSel(null); }}
                   className="absolute start-1/2 top-1.5 z-10 grid size-7 -translate-x-1/2 place-items-center rounded-full bg-red-600 text-white shadow rtl:translate-x-1/2">

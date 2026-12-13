@@ -11,6 +11,8 @@ const BUCKET = "item-images";
 export function itemImageUrl(path: string | null | undefined): string | null {
   if (!path) return null;
   if (path.startsWith("data:")) return path;
+  // Sample photos shipped with the app (public/demo/…), used by mock data.
+  if (path.startsWith("/demo/")) return path;
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
 }
 
@@ -141,6 +143,8 @@ export async function uploadSaleProof(
 export async function saleProofUrl(path: string | null | undefined): Promise<string | null> {
   if (!path) return null;
   if (path.startsWith("data:")) return path;
+  // Sample photos shipped with the app (public/demo/…), used by mock data.
+  if (path.startsWith("/demo/")) return path;
   const { data } = await createClient().storage.from(PROOF_BUCKET).createSignedUrl(path, 3600);
   return data?.signedUrl ?? null;
 }

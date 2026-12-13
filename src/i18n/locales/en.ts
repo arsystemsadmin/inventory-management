@@ -162,6 +162,7 @@ const en = {
     priceRequired: "Enter a price", noStore: "Add a store first.", done: "Done",
     location: "Rack / spot", locationPlaceholder: "e.g. Rack 2, Bin B", locationSaved: "Spot saved",
     locationTooLong: "Keep the spot under 40 characters", locationKept: "Stays for the next piece.",
+    location_jewelry: "Stand / box", locationPlaceholder_jewelry: "e.g. Ring stand, Box 2",
     brand: "Brand (optional)", brandShort: "Brand", brandPlaceholder: "e.g. Levi's, Zara", brandTooLong: "Keep the brand under 60 characters",
     titleApproval: "After setup, title changes go to the owner for approval. The brand saves right away.",
     titleShort: "Title", more: "Quantity · cost", details: "Title & brand", noBrand: "No brand",
@@ -169,6 +170,8 @@ const en = {
   rack: {
     summary_one: "{{count}} piece out · {{value}}", summary_other: "{{count}} pieces out · {{value}}",
     printTags: "Print tags", onRack: "On the rack ({{count}})", sold: "Sold ({{count}})",
+    onRack_jewelry: "On display ({{count}})", search_jewelry: "Search title, tag, code, stand…", oldest_jewelry: "Longest on display",
+    timeOnRack_jewelry: "Time on display", emptyRack_jewelry: "Nothing on display yet.",
     oldBanner_one: "{{count}} piece has been out over 6 weeks: time for a markdown?",
     oldBanner_other: "{{count}} pieces have been out over 6 weeks: time for a markdown?",
     search: "Search title, tag, code, rack…", filters: "Filters", sort: "Sort",
@@ -204,6 +207,18 @@ const en = {
     empty: "Photograph a rack or a tray and every item on it becomes something you can tap to sell.",
     prev: "Previous item", next1: "Next item", position: "{{n}} of {{count}}",
     backTitle: "Back of the rack (optional)", backAdded: "Back of the rack added", backHint: "A photo from behind fills in the sides of items hidden by their neighbours.", backSnap: "Photo", backRemove: "Remove", backMatched: "Matched {{n}} of {{count}} items with the back photo", stitched: "Front + back",
+    // Jewelry stores: a stand or a box, never a rack (picked by useStockT).
+    title_jewelry: "Stand photos", hint_jewelry: "Your real stands and boxes, drawn: tap any piece to sell it.",
+    newTitle_jewelry: "New stand photo", newHint_jewelry: "Snap a whole stand or box. The app finds each piece; you check the outlines and add a price.",
+    namePlaceholder_jewelry: "e.g. Ring stand, Earring box, Window", untitled_jewelry: "Stand",
+    snap_jewelry: "Photograph the stand or box", snapTip_jewelry: "Shoot from above so every piece is in the photo, on a plain cloth if you can.",
+    checkTitle_jewelry: "Check the outlines", checkHint_jewelry: "Tap an outline to move, resize or remove it. Use Draw to add a piece that was missed.",
+    noneFound_jewelry: "Nothing found: draw an outline around each piece.", draw_jewelry: "Draw an outline", removeBox_jewelry: "Remove outline {{n}}",
+    findTray_jewelry: "Find laid flat", findRack_jewelry: "Find hanging", viewRack_jewelry: "Stand",
+    count_jewelry_one: "{{count}} on the stand · {{value}}", count_jewelry_other: "{{count}} on the stand · {{value}}",
+    delete_jewelry: "Delete stand photo", deleted_jewelry: "Stand photo deleted", emptyRack_jewelry: "Everything on this stand has sold.",
+    empty_jewelry: "Photograph a stand or a box and every piece on it becomes something you can tap to sell.",
+    snapFirst_jewelry: "Photograph a stand", needsUpdate_jewelry: "Stand photos need a database update (migration 29).",
     snapFirst: "Photograph a rack", needsUpdate: "Rack photos need a database update (migration 29).",
   },
   reports: {
@@ -213,6 +228,7 @@ const en = {
     avgDaysHint: "Average time from adding a piece to selling it", sellThrough: "Sell-through",
     sellThroughHint: "Share of the pieces you had that sold in this period", added: "Pieces added",
     onRack: "On the rack now", rackValue: "Worth {{value}}", aging: "How long pieces have been out",
+    onRack_jewelry: "On display now",
     fresh: "Under 2 weeks", settling: "2–6 weeks", slow: "6 weeks – 3 months", stale: "Over 3 months",
     pieces_one: "{{count}} piece", pieces_other: "{{count}} pieces",
     whatSells: "What sells", whatSellsHint: "Sold in this period, with how fast it went.",
@@ -223,9 +239,7 @@ const en = {
   },
   cardCharge: {
     typeOnTerminal: "Type on the card terminal", plusCash: "Plus cash to collect",
-    step1: "Type this amount on the card terminal.", step2: "The customer taps or inserts their card.",
-    step3: "When the terminal says approved, tap the green button to save the sale.",
-    approved: "Card approved, save sale", back: "Back (card declined or change payment)",
+    approved: "Approved", back: "Back", cardOf: "Card {{n}} of {{count}}",
   },
   payments: {
     cardTerminal: "Card terminal", terminal: "Terminal",
@@ -560,7 +574,7 @@ const en = {
     otherName: "Payment method", otherPlaceholder: "e.g. Bit, PayBox, bank transfer",
     otherNameRequired: "Enter the payment method's name", bankTransfer: "Bank transfer", check: "Check",
     cashAmount: "Cash amount (₪)", creditAmount: "Credit amount (₪)",
-    splitMustMatch: "Cash + credit must add up to {{total}}", splitRemaining: "Still to assign: {{amount}}",
+    splitMustMatch: "Cash + cards must add up to {{total}}", cardN: "Card {{n}} (₪)", addCard: "Card", removeCard: "Remove card {{n}}", splitRemaining: "Still to assign: {{amount}}",
     splitOver: "Over by {{amount}}",
   },
   actions: {
@@ -597,6 +611,7 @@ const en = {
     summary_one: "{{count}} size · {{total}} total", summary_other: "{{count}} sizes · {{total}} total",
   },
   photo: {
+    upload: "Upload photo", uploadShort: "Upload",
     pickStore: "Pick a store first", productPhoto: "Product photo", change: "Change photo", add: "Add photo",
     remove: "Remove photo", changeFor: "Change photo for {{label}}", addFor: "Add photo for {{label}}",
     removeFor: "Remove photo for {{label}}", photoOf: "{{label}} photo",

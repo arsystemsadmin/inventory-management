@@ -133,6 +133,8 @@ export function sellItem(
     if (!payment.cash_cents || payment.cash_cents <= 0 || payment.cash_cents >= total) fail("INVALID_PAYMENT");
     cash = payment.cash_cents!; credit = total - cash;
   } else if (payment.method !== "cash") fail("INVALID_PAYMENT");
+  const cardParts = payment.card_parts?.length ? payment.card_parts : null;
+  if (cardParts && cardParts.reduce((a, b) => a + b, 0) !== credit) fail("INVALID_PAYMENT");
   const before = stockStatus(item.quantity, item.low_stock_threshold);
   const sale = {
     id: newId(), business_id: item.business_id, store_id: item.store_id, item_id: item.id, sold_by: u.id,
@@ -140,6 +142,7 @@ export function sellItem(
     total_cents: total, created_at: at ?? nowIso(), voided_at: null, voided_by: null,
     payment_method: payment.method, cash_cents: cash, credit_cents: credit, other_cents: other,
     payment_other: payment.method === "other" ? otherName : null, proof_path: proofPath,
+    ...(cardParts ? { card_parts: cardParts } : {}),
   };
   s.sales.push(sale);
   moveStock(s, item, -qty, "sale", u.id, sale.id);
@@ -180,6 +183,11 @@ export function sellCart(
     const sale = s.sales.find((x) => x.id === r.sale_id);
     if (sale) (sale as typeof sale & { cart_id?: string }).cart_id = cartId;
     results.push(r);
+  }
+  if (payment.card_parts?.length) {
+    const cash = payment.method === "split" ? payment.cash_cents! : 0;
+    if (payment.card_parts.reduce((a, b) => a + b, 0) !== total - cash) fail("INVALID_PAYMENT");
+    for (const x of s.sales) if ((x as typeof x & { cart_id?: string }).cart_id === cartId) Object.assign(x, { card_parts: payment.card_parts });
   }
   return { cart_id: cartId, total_cents: total, lines: results };
 }

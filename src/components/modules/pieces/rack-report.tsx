@@ -1,5 +1,6 @@
 "use client";
 
+import { useStockT } from "@/lib/stock-words";
 import { useMemo } from "react";
 import Link from "next/link";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -31,6 +32,7 @@ export function RackReport({ items, sales, period, asOf }: {
   asOf: string;
 }) {
   const t = useT();
+  const st = useStockT();
   const lang = useLang();
   const type = useStoreType();
   const mod = storeModule(type);
@@ -128,7 +130,7 @@ export function RackReport({ items, sales, period, asOf }: {
 
       <Card>
         <CardHeader>
-          <CardTitle>{t("reports.onRack")}: {t("reports.pieces", { count: stats.rackUnits })}</CardTitle>
+          <CardTitle>{st("reports.onRack")}: {t("reports.pieces", { count: stats.rackUnits })}</CardTitle>
           <CardDescription>{t("reports.rackValue", { value: formatMoney(stats.rackCents) })} · {t("reports.added")}: {stats.added}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-2">
@@ -200,7 +202,7 @@ export function RackReport({ items, sales, period, asOf }: {
                       <ItemThumb path={i.image_path} alt={i.name} className="aspect-square w-full rounded-none border-0" />
                       {d !== null && (
                         <span className={cn("absolute top-1 start-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", AGE_STYLE[ageBand(d)])}>
-                          {t("rack.days", { count: d })}
+                          {st("rack.days", { count: d })}
                         </span>
                       )}
                     </div>

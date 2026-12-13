@@ -12,9 +12,11 @@ export const paymentSchema = z.object({
   method: z.enum(["cash", "credit", "split", "other"]),
   cash_cents: z.coerce.number().int().min(0).max(100_000_000).optional(),
   other_name: z.string().trim().max(60).optional(),
+  card_parts: z.array(z.coerce.number().int().positive().max(100_000_000)).min(2).max(6).optional(),
 })
   .refine((p) => p.method !== "split" || (p.cash_cents ?? 0) > 0, { message: "errors.INVALID_PAYMENT" })
-  .refine((p) => p.method !== "other" || !!p.other_name, { message: "payment.otherNameRequired" });
+  .refine((p) => p.method !== "other" || !!p.other_name, { message: "payment.otherNameRequired" })
+  .refine((p) => !p.card_parts || p.method === "credit" || p.method === "split", { message: "errors.INVALID_PAYMENT" });
 
 /** Proof-of-payment photo: a storage path (or a demo data URL). Optional everywhere. */
 export const proofPath = z.string().max(400_000).nullable().optional();

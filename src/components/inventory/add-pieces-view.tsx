@@ -1,5 +1,6 @@
 "use client";
 
+import { useStockT } from "@/lib/stock-words";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Camera, ChevronDown, Loader2, MapPin, Minus, Plus, Printer, RotateCcw } from "lucide-react";
@@ -9,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { BrandInput } from "@/components/inventory/brand-input";
+import { UploadPhotoButton } from "@/components/inventory/upload-photo-button";
 import { TagPicker, TagChips } from "@/components/inventory/tag-picker";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useActions } from "@/lib/actions-context";
@@ -43,6 +45,7 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
   const store = stores.find((s) => s.id === storeId);
   // The store being filled decides the categories, tags and extra fields.
   const storeType = storeTypeOf(typedStores, storeId);
+  const st = useStockT(storeType);
   const mod = storeModule(storeType);
 
   const [photo, setPhoto] = useState<string | null>(null);
@@ -152,6 +155,7 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
         )}
         <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPhoto} disabled={uploading} data-testid="piece-photo" />
       </label>
+      <UploadPhotoButton onChange={onPhoto} disabled={uploading} className="w-full" testId="piece-photo-upload" />
 
       <div className="grid gap-1.5">
         <Label htmlFor="piece-price">{t("pieces.price")} *</Label>
@@ -204,10 +208,10 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
 
       {mod.tracksLocation && (
         <div className="grid gap-1.5">
-          <Label htmlFor="piece-location" className="flex items-center gap-1.5"><MapPin className="size-4" /> {t("pieces.location")}</Label>
+          <Label htmlFor="piece-location" className="flex items-center gap-1.5"><MapPin className="size-4" /> {st("pieces.location")}</Label>
           <Input id="piece-location" value={location} maxLength={40} dir="auto" onChange={(e) => setLocation(e.target.value)}
-            placeholder={t("pieces.locationPlaceholder")} />
-          {added.length > 0 && location.trim() && <p className="text-xs text-muted-foreground">{t("pieces.locationKept")}</p>}
+            placeholder={st("pieces.locationPlaceholder")} />
+          {added.length > 0 && location.trim() && <p className="text-xs text-muted-foreground">{st("pieces.locationKept")}</p>}
         </div>
       )}
 

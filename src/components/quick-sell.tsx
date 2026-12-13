@@ -245,14 +245,14 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                 <DialogTitle>{t("cart.title")}</DialogTitle>
                 <DialogDescription>{t("cart.items", { count: units })} · {formatMoney(total)}</DialogDescription>
               </DialogHeader>
-              <CardCharge cardCents={pay.cardCents} cashCents={pay.splitCashCents} pending={pending}
+              <CardCharge parts={pay.cardParts} cashCents={pay.splitCashCents} pending={pending}
                 onApproved={() => checkout(true)} onBack={() => setCharging(false)} />
             </>
           ) : view === "cart" ? (
             <>
               <DialogHeader>
                 <DialogTitle>{t("cart.title")}</DialogTitle>
-                <DialogDescription>{t("cart.note")}</DialogDescription>
+                <DialogDescription className="sr-only">{t("cart.note")}</DialogDescription>
               </DialogHeader>
               {cart.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">{t("cart.empty")}</p>
@@ -320,7 +320,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
             <>
               <DialogHeader>
                 <DialogTitle>{t("quickSell.title")}</DialogTitle>
-                <DialogDescription>{t("cart.browseNote")}</DialogDescription>
+                <DialogDescription className="sr-only">{t("cart.browseNote")}</DialogDescription>
               </DialogHeader>
               {loading || !data ? (
                 <div className="grid place-items-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>

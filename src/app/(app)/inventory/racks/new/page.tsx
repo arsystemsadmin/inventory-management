@@ -7,10 +7,13 @@ import { DemoNewRackPage } from "@/components/demo/demo-pages";
 import type { RackPhoto } from "@/lib/rack-photos";
 import { brandList } from "@/lib/brands";
 import { getT } from "@/i18n/server";
+import { activeStoreContext } from "@/lib/store-type-server";
 
 export async function generateMetadata() {
   const t = await getT();
-  return { title: `${t("racks.newTitle")} · Binventory` };
+  // Jewelry stores call it a stand, not a rack.
+  const type = isDemoMode ? null : (await activeStoreContext(await requireProfile())).type;
+  return { title: `${t("racks.newTitle", type === "jewelry" ? { context: "jewelry" } : {})} · Binventory` };
 }
 
 export default async function NewRackPage({ searchParams }: { searchParams: Promise<{ add?: string }> }) {

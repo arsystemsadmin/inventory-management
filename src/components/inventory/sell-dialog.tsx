@@ -162,7 +162,7 @@ export function SellDialog({
                 {`${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}`} · {formatMoney(qty * selected.price_cents)}
               </DialogDescription>
             </DialogHeader>
-            <CardCharge cardCents={pay.cardCents} cashCents={pay.splitCashCents} pending={pending}
+            <CardCharge parts={pay.cardParts} cashCents={pay.splitCashCents} pending={pending}
               onApproved={() => confirm(true)} onBack={() => setCharging(false)} />
           </>
         ) : (<>

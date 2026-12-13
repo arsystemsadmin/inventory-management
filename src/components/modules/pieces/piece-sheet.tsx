@@ -1,5 +1,6 @@
 "use client";
 
+import { useStockT } from "@/lib/stock-words";
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
@@ -43,6 +44,7 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
   brands?: string[];
 }) {
   const t = useT();
+  const st = useStockT();
   const lang = useLang();
   const actions = useActions();
   const mod = storeModule(useStoreType());
@@ -64,9 +66,9 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
   const setPrice = (cents: number) => {
     if (!item || cents === item.price_cents) return;
     start(async () => {
-      const r = await actions.saveItemEdit({ itemId: item.id, changes: { price_cents: cents }, reason: t("rack.markdownReason") });
+      const r = await actions.saveItemEdit({ itemId: item.id, changes: { price_cents: cents }, reason: st("rack.markdownReason") });
       if (!r.ok) { toast.error(r.error); return; }
-      toast.success(r.data === "requested" ? r.message : t("rack.priceNow", { price: formatMoney(cents) }));
+      toast.success(r.data === "requested" ? r.message : st("rack.priceNow", { price: formatMoney(cents) }));
       setCustomPrice("");
       refresh();
     });
@@ -97,7 +99,7 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
   const bag = () => {
     if (!item) return;
     addToCart(item, 1);
-    toast.success(t("rack.inBag", { name: isolate(item.name) }), { action: { label: t("cart.view"), onClick: () => openCart() } });
+    toast.success(st("rack.inBag", { name: isolate(item.name) }), { action: { label: t("cart.view"), onClick: () => openCart() } });
     onClose();
   };
 
@@ -110,7 +112,7 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
               <ItemThumb path={item.image_path} alt={item.name} className="aspect-square w-full rounded-none border-0" />
               {mod.tracksAge && days !== null && inStock && (
                 <span className={cn("absolute bottom-2 start-2 rounded-full px-2.5 py-1 text-xs font-semibold", AGE_STYLE[ageBand(days)])}>
-                  {t("rack.onRackFor", { count: days })}
+                  {st("rack.onRackFor", { count: days })}
                 </span>
               )}
             </div>
@@ -154,21 +156,21 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
               {inStock ? (
                 <div className="grid grid-cols-[1fr_auto] gap-2">
                   <Button size="xl" onClick={() => setSelling(item)} data-testid="piece-sell">
-                    {t("rack.sellFor", { price: formatMoney(item.price_cents) })}
+                    {st("rack.sellFor", { price: formatMoney(item.price_cents) })}
                   </Button>
-                  <Button size="xl" variant="outline" onClick={bag} aria-label={t("rack.addToBag")} title={t("rack.addToBag")}>
+                  <Button size="xl" variant="outline" onClick={bag} aria-label={st("rack.addToBag")} title={st("rack.addToBag")}>
                     <ShoppingBag className="size-5" />
                   </Button>
                 </div>
               ) : (
                 <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-                  {sold ? t("rack.soldOn", { date: formatDate(sold.at, lang === "he" ? "he-IL" : "en-US"), price: formatMoney(sold.cents) }) : t("rack.soldShort")}
+                  {sold ? st("rack.soldOn", { date: formatDate(sold.at, lang === "he" ? "he-IL" : "en-US"), price: formatMoney(sold.cents) }) : st("rack.soldShort")}
                 </p>
               )}
 
               {inStock && (
-                <section className="grid gap-1.5" aria-label={t("rack.markdown")}>
-                  <span className="flex items-center gap-1.5 text-sm font-medium"><Tag className="size-4" /> {t("rack.markdown")}</span>
+                <section className="grid gap-1.5" aria-label={st("rack.markdown")}>
+                  <span className="flex items-center gap-1.5 text-sm font-medium"><Tag className="size-4" /> {st("rack.markdown")}</span>
                   <div className="flex flex-wrap gap-1.5">
                     {MARKDOWNS.map((pct) => (
                       <button key={pct} type="button" disabled={pending} onClick={() => setPrice(markedDown(item.price_cents, pct))}
@@ -178,30 +180,30 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
                     ))}
                   </div>
                   <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const c = parseMoneyToCents(customPrice); if (c > 0) setPrice(c); }}>
-                    <Input inputMode="decimal" value={customPrice} onChange={(e) => setCustomPrice(e.target.value)} placeholder={t("rack.newPrice")} aria-label={t("rack.newPrice")} />
+                    <Input inputMode="decimal" value={customPrice} onChange={(e) => setCustomPrice(e.target.value)} placeholder={st("rack.newPrice")} aria-label={st("rack.newPrice")} />
                     <Button type="submit" variant="outline" disabled={pending || !(parseMoneyToCents(customPrice) > 0)}>{t("common.save")}</Button>
                   </form>
-                  {role !== "owner" && <p className="text-xs text-muted-foreground">{t("rack.markdownApproval")}</p>}
+                  {role !== "owner" && <p className="text-xs text-muted-foreground">{st("rack.markdownApproval")}</p>}
                 </section>
               )}
 
               {mod.tracksLocation && (
                 <form className="grid gap-1.5" onSubmit={(e) => { e.preventDefault(); saveLocation(); }}>
-                  <label htmlFor="piece-location" className="flex items-center gap-1.5 text-sm font-medium"><MapPin className="size-4" /> {t("pieces.location")}</label>
+                  <label htmlFor="piece-location" className="flex items-center gap-1.5 text-sm font-medium"><MapPin className="size-4" /> {st("pieces.location")}</label>
                   <div className="flex gap-2">
                     <Input id="piece-location" value={location} maxLength={40} onChange={(e) => setLocation(e.target.value)} onBlur={saveLocation}
-                      placeholder={t("pieces.locationPlaceholder")} />
+                      placeholder={st("pieces.locationPlaceholder")} />
                   </div>
                 </form>
               )}
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-3 text-sm">
-                {item.created_at && <span className="text-muted-foreground">{t("rack.added", { date: formatDate(item.created_at, lang === "he" ? "he-IL" : "en-US") })}</span>}
+                {item.created_at && <span className="text-muted-foreground">{st("rack.added", { date: formatDate(item.created_at, lang === "he" ? "he-IL" : "en-US") })}</span>}
                 <Link href={`/inventory/labels?store=${item.store_id}&ids=${item.id}`} className="flex items-center gap-1 underline-offset-2 hover:underline">
-                  <Printer className="size-4" /> {t("rack.printTag")}
+                  <Printer className="size-4" /> {st("rack.printTag")}
                 </Link>
                 <Link href={productHref(item.id)} className={cn(buttonVariants({ variant: "link", size: "sm" }), "h-auto px-0")}>
-                  <ExternalLink className="size-4" /> {t("rack.details")}
+                  <ExternalLink className="size-4" /> {st("rack.details")}
                 </Link>
               </div>
             </div>

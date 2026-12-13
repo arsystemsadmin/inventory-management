@@ -169,6 +169,7 @@ const he = {
     priceRequired: "הזינו מחיר", noStore: "קודם מוסיפים חנות.", done: "סיום",
     location: "מתלה / מקום", locationPlaceholder: "למשל: מתלה 2, ארגז ב׳", locationSaved: "המקום נשמר",
     locationTooLong: "עד 40 תווים למקום", locationKept: "נשאר גם לפריט הבא.",
+    location_jewelry: "מעמד / קופסה", locationPlaceholder_jewelry: "למשל: מעמד טבעות, קופסה 2",
     brand: "מותג (לא חובה)", brandShort: "מותג", brandPlaceholder: "למשל: Levi's, זארה", brandTooLong: "עד 60 תווים למותג",
     titleApproval: "אחרי ההקמה, שינוי שם עובר לאישור הבעלים. המותג נשמר מיד.",
     titleShort: "שם", more: "כמות · עלות", details: "שם ומותג", noBrand: "ללא מותג",
@@ -176,6 +177,8 @@ const he = {
   rack: {
     ...pl("summary", "פריט אחד בחוץ · {{value}}", "{{count}} פריטים בחוץ · {{value}}", "{{count}} פריטים בחוץ · {{value}}"),
     printTags: "הדפסת תגים", onRack: "על המתלה ({{count}})", sold: "נמכרו ({{count}})",
+    onRack_jewelry: "בתצוגה ({{count}})", search_jewelry: "חיפוש שם, תגית, קוד, מעמד…", oldest_jewelry: "הכי הרבה זמן בתצוגה",
+    timeOnRack_jewelry: "זמן בתצוגה", emptyRack_jewelry: "עוד אין כלום בתצוגה.",
     ...pl("oldBanner", "פריט אחד בחוץ יותר מ-6 שבועות: אולי להוריד מחיר?", "{{count}} פריטים בחוץ יותר מ-6 שבועות: אולי להוריד מחיר?", "{{count}} פריטים בחוץ יותר מ-6 שבועות: אולי להוריד מחיר?"),
     search: "חיפוש שם, תגית, קוד, מתלה…", filters: "סינון", sort: "מיון",
     newest: "החדשים קודם", oldest: "הכי הרבה זמן על המתלה", recentlySold: "נמכרו לאחרונה", firstSold: "נמכרו ראשונים",
@@ -210,6 +213,16 @@ const he = {
     empty: "מצלמים מתלה או מגש, וכל פריט עליו הופך למשהו שנוגעים בו כדי למכור.",
     prev: "הפריט הקודם", next1: "הפריט הבא", position: "{{n}} מתוך {{count}}",
     backTitle: "גב המתלה (לא חובה)", backAdded: "צילום גב המתלה נוסף", backHint: "צילום מאחור משלים את צדי הפריטים שמוסתרים על ידי השכנים.", backSnap: "צילום", backRemove: "הסרה", backMatched: "{{n}} מתוך {{count}} פריטים הותאמו לצילום הגב", stitched: "חזית + גב",
+    // תכשיטים: מעמד או קופסה, לא מתלה (נבחר ב-useStockT).
+    title_jewelry: "צילומי מעמדים", hint_jewelry: "המעמדים והקופסאות האמיתיים שלכם, מצוירים: נוגעים בפריט כדי למכור.",
+    newTitle_jewelry: "צילום מעמד חדש", newHint_jewelry: "מצלמים מעמד או קופסה שלמים. האפליקציה מוצאת כל פריט, אתם בודקים את המסגרות ומוסיפים מחיר.",
+    namePlaceholder_jewelry: "למשל: מעמד טבעות, קופסת עגילים, חלון", untitled_jewelry: "מעמד",
+    snap_jewelry: "צילום המעמד או הקופסה", snapTip_jewelry: "מצלמים מלמעלה כך שכל הפריטים בתמונה, על בד חלק אם אפשר.",
+    findTray_jewelry: "חיפוש כפריטים מונחים", findRack_jewelry: "חיפוש כפריטים תלויים", viewRack_jewelry: "מעמד",
+    ...pl("count_jewelry", "פריט אחד על המעמד · {{value}}", "{{count}} על המעמד · {{value}}", "{{count}} על המעמד · {{value}}"),
+    delete_jewelry: "מחיקת צילום המעמד", deleted_jewelry: "צילום המעמד נמחק", emptyRack_jewelry: "כל מה שהיה על המעמד נמכר.",
+    empty_jewelry: "מצלמים מעמד או קופסה, וכל פריט עליהם הופך למשהו שאפשר לגעת בו כדי למכור.",
+    snapFirst_jewelry: "צילום מעמד", needsUpdate_jewelry: "צילומי מעמדים דורשים עדכון מסד נתונים (מיגרציה 29).",
     snapFirst: "צילום מתלה", needsUpdate: "צילומי מתלים דורשים עדכון מסד נתונים (מיגרציה 29).",
   },
   reports: {
@@ -219,6 +232,7 @@ const he = {
     avgDaysHint: "הזמן הממוצע מהוספת פריט ועד שנמכר", sellThrough: "אחוז מכירה",
     sellThroughHint: "כמה מהפריטים שהיו לכם נמכרו בתקופה הזו", added: "פריטים שנוספו",
     onRack: "על המתלה עכשיו", rackValue: "בשווי {{value}}", aging: "כמה זמן הפריטים בחוץ",
+    onRack_jewelry: "בתצוגה עכשיו",
     fresh: "פחות משבועיים", settling: "2–6 שבועות", slow: "6 שבועות – 3 חודשים", stale: "יותר מ-3 חודשים",
     ...pl("pieces", "פריט אחד", "{{count}} פריטים", "{{count}} פריטים"),
     whatSells: "מה נמכר", whatSellsHint: "מה נמכר בתקופה, וכמה מהר.",
@@ -229,9 +243,7 @@ const he = {
   },
   cardCharge: {
     typeOnTerminal: "להקליד במסוף האשראי", plusCash: "ועוד מזומן לגבות",
-    step1: "מקלידים את הסכום הזה במסוף האשראי.", step2: "הלקוח מצמיד או מכניס את הכרטיס.",
-    step3: "כשהמסוף מאשר, לוחצים על הכפתור הירוק כדי לשמור את המכירה.",
-    approved: "האשראי אושר, שמירת המכירה", back: "חזרה (הכרטיס נדחה או שינוי אמצעי תשלום)",
+    approved: "אושר", back: "חזרה", cardOf: "כרטיס {{n}} מתוך {{count}}",
   },
   payments: {
     cardTerminal: "מסוף אשראי", terminal: "מסוף",
@@ -569,7 +581,7 @@ const he = {
     otherName: "אמצעי התשלום", otherPlaceholder: "לדוגמה: ביט, פייבוקס, העברה בנקאית",
     otherNameRequired: "הזינו את שם אמצעי התשלום", bankTransfer: "העברה בנקאית", check: "צ׳ק",
     cashAmount: "סכום במזומן (₪)", creditAmount: "סכום באשראי (₪)",
-    splitMustMatch: "מזומן + אשראי צריכים להסתכם ב-{{total}}", splitRemaining: "נותר לשייך: {{amount}}",
+    splitMustMatch: "מזומן + כרטיסים צריכים להסתכם ב-{{total}}", cardN: "כרטיס {{n}} (₪)", addCard: "כרטיס", removeCard: "הסרת כרטיס {{n}}", splitRemaining: "נותר לשייך: {{amount}}",
     splitOver: "חריגה של {{amount}}",
   },
   actions: {
@@ -606,6 +618,7 @@ const he = {
     ...pl("summary", "מידה אחת · {{total}} בסה״כ", "{{count}} מידות · {{total}} בסה״כ", "{{count}} מידות · {{total}} בסה״כ"),
   },
   photo: {
+    upload: "העלאת תמונה", uploadShort: "העלאה",
     pickStore: "בחרו חנות קודם", productPhoto: "תמונת מוצר", change: "החלפת תמונה", add: "הוספת תמונה",
     remove: "הסרת תמונה", changeFor: "החלפת תמונה ל-{{label}}", addFor: "הוספת תמונה ל-{{label}}",
     removeFor: "הסרת תמונה מ-{{label}}", photoOf: "תמונה של {{label}}",

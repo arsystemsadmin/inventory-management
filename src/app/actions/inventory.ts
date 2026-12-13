@@ -46,6 +46,13 @@ async function canEditDirectly(storeId: string) {
   return !!data && data.inventory_locked_at === null;
 }
 
+/** Several cards for one payment: remembered so the card report can match each charge (migration 31). */
+async function saveCardParts(supabase: Awaited<ReturnType<typeof createClient>>, ref: string, parts?: number[]) {
+  if (!parts || parts.length < 2) return;
+  const { error } = await supabase.rpc("set_card_parts", { p_ref: ref, p_parts: parts });
+  if (error && error.code !== "PGRST202") console.error("set_card_parts failed", error.code);
+}
+
 async function sellItemImpl(input: {
   itemId: string; quantity: number; payment?: PaymentInput; proofPath?: string | null;
 }): Promise<ActionResult<SellResult>> {
@@ -74,6 +81,7 @@ async function sellItemImpl(input: {
   revalidateInventory();
   revalidatePath("/sales");
   const result = data as SellResult;
+  await saveCardParts(supabase, result.sale_id, payment.card_parts);
   result.receipt = await receiptFor(result.sale_id);
   return { ok: true, data: result };
 }
@@ -104,6 +112,7 @@ async function sellCartImpl(input: { lines: CartLineInput[]; payment: PaymentInp
   revalidateInventory();
   revalidatePath("/sales");
   const result = data as CartResult;
+  await saveCardParts(supabase, result.cart_id, payment.card_parts);
   result.receipt = await receiptFor(result.cart_id);
   return { ok: true, data: result };
 }

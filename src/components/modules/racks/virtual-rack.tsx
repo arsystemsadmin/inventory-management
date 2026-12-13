@@ -1,10 +1,11 @@
 "use client";
 
+import { useStockT } from "@/lib/stock-words";
 import { brandTitle } from "@/lib/brands";
 import { itemImageUrl } from "@/lib/item-images";
 import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { useLang, useT } from "@/i18n/client";
+import { useLang } from "@/i18n/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ function RackCarousel({ hung, onPick, onSell, rackId }: {
   onSell?: (item: Item) => void;
   rackId?: string;
 }) {
-  const t = useT();
+  const st = useStockT();
   const lang = useLang();
   const scroller = useRef<HTMLDivElement>(null);
   const [active, setActive] = useState(0);
@@ -146,20 +147,20 @@ function RackCarousel({ hung, onPick, onSell, rackId }: {
           </ul>
         </div>
         {hung.length === 0 && (
-          <p className="absolute inset-x-10 top-1/3 text-center text-sm text-muted-foreground">{t("racks.emptyRack")}</p>
+          <p className="absolute inset-x-10 top-1/3 text-center text-sm text-muted-foreground">{st("racks.emptyRack")}</p>
         )}
       </div>
 
       {cur && (
         <div className="flex items-center gap-2 rounded-xl border p-2" data-testid="rack-active">
-          <Button variant="ghost" size="icon" onClick={() => step(-1)} disabled={active === 0} aria-label={t("racks.prev")}>
+          <Button variant="ghost" size="icon" onClick={() => step(-1)} disabled={active === 0} aria-label={st("racks.prev")}>
             <ChevronLeft className="rtl:rotate-180" />
           </Button>
           <button type="button" onClick={() => onPick(cur)} className="min-w-0 flex-1 text-start">
             {cur.brand && <span className="block truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground"><bdi>{cur.brand}</bdi></span>}
             <span className="block truncate font-medium"><bdi>{cur.name}</bdi></span>
             <span className="block text-xs text-muted-foreground">
-              {[...sizes, t("racks.position", { n: active + 1, count: hung.length })].join(" · ")}
+              {[...sizes, st("racks.position", { n: active + 1, count: hung.length })].join(" · ")}
             </span>
           </button>
           {onSell && (
@@ -167,7 +168,7 @@ function RackCarousel({ hung, onPick, onSell, rackId }: {
               {formatMoney(cur.price_cents).replace(/\.00$/, "")}
             </Button>
           )}
-          <Button variant="ghost" size="icon" onClick={() => step(1)} disabled={active >= hung.length - 1} aria-label={t("racks.next1")}>
+          <Button variant="ghost" size="icon" onClick={() => step(1)} disabled={active >= hung.length - 1} aria-label={st("racks.next1")}>
             <ChevronRight className="rtl:rotate-180" />
           </Button>
         </div>
@@ -210,7 +211,7 @@ export function PhotoHotspots({ src, spots, items, onPick }: {
   items: Map<string, Item>;
   onPick: (item: Item) => void;
 }) {
-  const t = useT();
+  const st = useStockT();
   return (
     <div className="relative overflow-hidden rounded-xl border" data-testid="rack-photo">
       {/* eslint-disable-next-line @next/next/no-img-element -- user photo */}
@@ -222,7 +223,7 @@ export function PhotoHotspots({ src, spots, items, onPick }: {
         const sold = item.quantity <= 0 || item.archived;
         return (
           <button key={s.item_id} type="button" onClick={() => onPick(item)} data-testid="photo-spot"
-            aria-label={`${brandTitle(item)} · ${sold ? t("rack.soldShort") : formatMoney(item.price_cents)}`}
+            aria-label={`${brandTitle(item)} · ${sold ? st("rack.soldShort") : formatMoney(item.price_cents)}`}
             className={cn(
               "absolute rounded-lg ring-2 transition-colors focus-visible:ring-4",
               sold ? "bg-black/45 ring-white/40" : "ring-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.35)] hover:bg-white/15 active:bg-white/25",
@@ -234,7 +235,7 @@ export function PhotoHotspots({ src, spots, items, onPick }: {
               s.w < 0.12 && i % 2 ? "bottom-8" : "bottom-1",
               sold ? "bg-foreground text-background" : "bg-background/95 text-foreground",
             )}>
-              {sold ? t("rack.soldShort") : formatMoney(item.price_cents).replace(/\.00$/, "")}
+              {sold ? st("rack.soldShort") : formatMoney(item.price_cents).replace(/\.00$/, "")}
             </span>
           </button>
         );

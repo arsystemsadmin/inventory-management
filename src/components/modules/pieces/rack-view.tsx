@@ -1,5 +1,6 @@
 "use client";
 
+import { useStockT } from "@/lib/stock-words";
 import { brandList } from "@/lib/brands";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -38,6 +39,7 @@ export function RackView({ items, stores, role, sold }: {
   sold: SoldInfo;
 }) {
   const t = useT();
+  const st = useStockT();
   const lang = useLang();
   const type = useStoreType();
   const mod = storeModule(type);
@@ -144,15 +146,15 @@ export function RackView({ items, stores, role, sold }: {
         <div>
           <h1 className="text-2xl font-semibold">{t(mod.stockLabel as never)}</h1>
           <p className="text-sm text-muted-foreground">
-            {t("rack.summary", { count: onRack.length, value: formatMoney(rackValue) })}
+            {st("rack.summary", { count: onRack.length, value: formatMoney(rackValue) })}
           </p>
         </div>
         <div className="flex gap-2">
           <Link href="/inventory/racks" className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="open-racks">
-            <Shirt className="size-4" /> {t("racks.title")}
+            <Shirt className="size-4" /> {st("racks.title")}
           </Link>
           <Link href={labelsHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Printer className="size-4" /> {t("rack.printTags")}
+            <Printer className="size-4" /> {st("rack.printTags")}
           </Link>
           <Link href="/inventory/add" className={buttonVariants({ size: "sm" })}>
             <Camera className="size-4" /> {t("nav.add")}
@@ -165,7 +167,7 @@ export function RackView({ items, stores, role, sold }: {
         {(["rack", "sold"] as const).map((s) => (
           <button key={s} type="button" role="tab" aria-selected={shelf === s} onClick={() => { setShelf(s); setTagFilter([]); setCategory(""); }}
             className={cn("rounded-md py-2 transition-colors", shelf === s ? "bg-background shadow-sm" : "text-muted-foreground")}>
-            {s === "rack" ? t("rack.onRack", { count: onRack.length }) : t("rack.sold", { count: gone.length })}
+            {s === "rack" ? st("rack.onRack", { count: onRack.length }) : st("rack.sold", { count: gone.length })}
           </button>
         ))}
       </div>
@@ -174,7 +176,7 @@ export function RackView({ items, stores, role, sold }: {
         <button type="button" onClick={() => { setAge("old"); setSort("oldest"); }}
           className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-start text-sm text-amber-900">
           <Clock className="size-4 shrink-0 text-amber-600" />
-          <span className="flex-1">{t("rack.oldBanner", { count: oldCount })}</span>
+          <span className="flex-1">{st("rack.oldBanner", { count: oldCount })}</span>
           <span className="shrink-0 underline">{t("inventory.show")}</span>
         </button>
       )}
@@ -182,25 +184,25 @@ export function RackView({ items, stores, role, sold }: {
       <div className="flex gap-2">
         <div className="relative flex-1">
           <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("rack.search")} className="ps-9" aria-label={t("rack.search")} />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={st("rack.search")} className="ps-9" aria-label={st("rack.search")} />
         </div>
-        <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label={t("rack.filters")}
+        <button type="button" onClick={() => setShowFilters((v) => !v)} aria-expanded={showFilters} aria-label={st("rack.filters")}
           className={cn(buttonVariants({ variant: filtersOn ? "default" : "outline" }), "shrink-0")}>
           <SlidersHorizontal className="size-4" />
-          <span className="hidden sm:inline">{t("rack.filters")}</span>
+          <span className="hidden sm:inline">{st("rack.filters")}</span>
         </button>
-        <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={t("rack.sort")} className="w-auto shrink-0">
-          <option value="newest">{shelf === "sold" ? t("rack.recentlySold") : t("rack.newest")}</option>
-          <option value="oldest">{shelf === "sold" ? t("rack.firstSold") : t("rack.oldest")}</option>
-          <option value="priceHigh">{t("rack.priceHigh")}</option>
-          <option value="priceLow">{t("rack.priceLow")}</option>
+        <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={st("rack.sort")} className="w-auto shrink-0">
+          <option value="newest">{shelf === "sold" ? st("rack.recentlySold") : st("rack.newest")}</option>
+          <option value="oldest">{shelf === "sold" ? st("rack.firstSold") : st("rack.oldest")}</option>
+          <option value="priceHigh">{st("rack.priceHigh")}</option>
+          <option value="priceLow">{st("rack.priceLow")}</option>
         </NativeSelect>
       </div>
 
       {/* Categories: always one tap away. */}
       {categories.length > 1 && (
         <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="group" aria-label={t("fields.category")}>
-          <Chip on={!category} onClick={() => setCategory("")}>{t("rack.all")}</Chip>
+          <Chip on={!category} onClick={() => setCategory("")}>{st("rack.all")}</Chip>
           {categories.map((c) => (
             <Chip key={c.key} on={category === c.key} onClick={() => setCategory(category === c.key ? "" : c.key)}>
               <bdi>{c.label}</bdi> <span className="opacity-60">{c.n}</span>
@@ -210,10 +212,10 @@ export function RackView({ items, stores, role, sold }: {
       )}
 
       {showFilters && (
-        <div className="grid gap-2 rounded-lg border p-3" role="group" aria-label={t("rack.filters")}>
+        <div className="grid gap-2 rounded-lg border p-3" role="group" aria-label={st("rack.filters")}>
           {shelf === "rack" && (
-            <FilterRow title={t("rack.timeOnRack")}>
-              <Chip on={age === "old"} onClick={() => setAge(age === "old" ? "" : "old")}>{t("rack.over6Weeks")}</Chip>
+            <FilterRow title={st("rack.timeOnRack")}>
+              <Chip on={age === "old"} onClick={() => setAge(age === "old" ? "" : "old")}>{st("rack.over6Weeks")}</Chip>
             </FilterRow>
           )}
           {filterRows.map((row) => (
@@ -225,24 +227,24 @@ export function RackView({ items, stores, role, sold }: {
               ))}
             </FilterRow>
           ))}
-          {filterRows.length === 0 && shelf === "sold" && <p className="text-sm text-muted-foreground">{t("rack.noFilters")}</p>}
+          {filterRows.length === 0 && shelf === "sold" && <p className="text-sm text-muted-foreground">{st("rack.noFilters")}</p>}
         </div>
       )}
 
       {filtersOn && (
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
-          {age === "old" && <Removable onClick={() => setAge("")}>{t("rack.over6Weeks")}</Removable>}
+          {age === "old" && <Removable onClick={() => setAge("")}>{st("rack.over6Weeks")}</Removable>}
           {tagFilter.map((tg) => <Removable key={tagKey(tg)} onClick={() => setTagFilter((f) => toggleTag(f, tg))}>{shortTagLabel(tg, lang)}</Removable>)}
           {category && <Removable onClick={() => setCategory("")}>{categories.find((c) => c.key === category)?.label ?? category}</Removable>}
-          <button type="button" onClick={clearFilters} className="px-1 text-muted-foreground underline">{t("rack.clear")}</button>
+          <button type="button" onClick={clearFilters} className="px-1 text-muted-foreground underline">{st("rack.clear")}</button>
         </div>
       )}
 
       {shown.length === 0 ? (
         <div className="grid place-items-center gap-3 rounded-xl border border-dashed py-14 text-center text-muted-foreground">
-          <p>{pool.length === 0 ? (shelf === "rack" ? t("rack.emptyRack") : t("rack.emptySold")) : t("rack.noMatch")}</p>
+          <p>{pool.length === 0 ? (shelf === "rack" ? st("rack.emptyRack") : st("rack.emptySold")) : st("rack.noMatch")}</p>
           {pool.length === 0 && shelf === "rack" && (
-            <Link href="/inventory/add" className={buttonVariants({ size: "lg" })}><Camera className="size-5" /> {t("rack.addFirst")}</Link>
+            <Link href="/inventory/add" className={buttonVariants({ size: "lg" })}><Camera className="size-5" /> {st("rack.addFirst")}</Link>
           )}
         </div>
       ) : (
@@ -259,12 +261,12 @@ export function RackView({ items, stores, role, sold }: {
                   <ItemThumb path={i.image_path} alt={i.name} className={cn("aspect-[4/5] w-full rounded-none border-0", shelf === "sold" && "opacity-60 grayscale")} />
                   {shelf === "rack" && mod.tracksAge && days !== null && band && (
                     <span className={cn("absolute top-1.5 start-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold", AGE_STYLE[band])}>
-                      {t("rack.days", { count: days })}
+                      {st("rack.days", { count: days })}
                     </span>
                   )}
                   {shelf === "sold" && (
                     <span className="absolute top-1.5 start-1.5 rounded-full bg-foreground px-2 py-0.5 text-[11px] font-semibold text-background">
-                      {soldDays !== null ? t("rack.soldIn", { count: soldDays }) : t("rack.soldShort")}
+                      {soldDays !== null ? st("rack.soldIn", { count: soldDays }) : st("rack.soldShort")}
                     </span>
                   )}
                   {headline(i).length > 0 && (

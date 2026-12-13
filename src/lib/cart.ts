@@ -56,6 +56,20 @@ export function clearCart() { save([]); }
 export const cartTotal = (ls: CartLine[]) => ls.reduce((n, l) => n + l.quantity * l.item.price_cents, 0);
 export const cartUnits = (ls: CartLine[]) => ls.reduce((n, l) => n + l.quantity, 0);
 
+/** How many of this item are already in the cart. */
+export const inCart = (ls: CartLine[], itemId: string) => ls.find((l) => l.item.id === itemId)?.quantity ?? 0;
+
+/**
+ * Stock as the cashier should see it while the cart is open: what's in the
+ * cart is set aside, so it can't be picked (or sold) a second time.
+ */
+export function holdOne<T extends Item | null>(item: T, ls: CartLine[]): T {
+  if (!item) return item;
+  const held = inCart(ls, item.id);
+  return held ? { ...item, quantity: Math.max(0, item.quantity - held) } : item;
+}
+export const holdCart = <T extends Item>(items: T[], ls: CartLine[]): T[] => (ls.length ? items.map((i) => holdOne(i, ls)) : items);
+
 /** Ask the floating Sell button to open on the cart (e.g. "View cart" in a toast). */
 export function openCart() { window.dispatchEvent(new Event(OPEN_EVENT)); }
 export function onOpenCart(fn: () => void) {

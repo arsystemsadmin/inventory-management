@@ -7,7 +7,7 @@ import { formatMoney } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { useLang } from "@/i18n/client";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, ShoppingBag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { shortTagLabel, tagGroupOf } from "@/lib/tags";
 import type { Item } from "@/lib/types";
@@ -205,10 +205,12 @@ function VirtualTray({ hung, onPick }: { hung: Hung[]; onPick: (item: Item) => v
 }
 
 /** The real photo with a tappable box on each item (sold ones dimmed). */
-export function PhotoHotspots({ src, spots, items, onPick }: {
+export function PhotoHotspots({ src, spots, items, bagged, onPick }: {
   src: string;
   spots: RackSpot[];
   items: Map<string, Item>;
+  /** Pieces in the cart right now. */
+  bagged?: Set<string>;
   onPick: (item: Item) => void;
 }) {
   const st = useStockT();
@@ -221,12 +223,13 @@ export function PhotoHotspots({ src, spots, items, onPick }: {
         const item = items.get(s.item_id);
         if (!item) return null;
         const sold = item.quantity <= 0 || item.archived;
+        const inBag = !sold && !!bagged?.has(item.id);
         return (
           <button key={s.item_id} type="button" onClick={() => onPick(item)} data-testid="photo-spot"
             aria-label={`${brandTitle(item)} · ${sold ? st("rack.soldShort") : formatMoney(item.price_cents)}`}
             className={cn(
               "absolute rounded-lg ring-2 transition-colors focus-visible:ring-4",
-              sold ? "bg-black/45 ring-white/40" : "ring-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.35)] hover:bg-white/15 active:bg-white/25",
+              sold || inBag ? "bg-black/45 ring-white/40" : "ring-white/90 shadow-[0_0_0_1px_rgba(0,0,0,0.35)] hover:bg-white/15 active:bg-white/25",
             )}
             style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%`, height: `${s.h * 100}%` }}>
             <span className={cn(
@@ -235,7 +238,7 @@ export function PhotoHotspots({ src, spots, items, onPick }: {
               s.w < 0.12 && i % 2 ? "bottom-8" : "bottom-1",
               sold ? "bg-foreground text-background" : "bg-background/95 text-foreground",
             )}>
-              {sold ? st("rack.soldShort") : formatMoney(item.price_cents).replace(/\.00$/, "")}
+              {sold ? st("rack.soldShort") : inBag ? <ShoppingBag className="size-3.5" aria-label={st("cart.allInCart")} /> : formatMoney(item.price_cents).replace(/\.00$/, "")}
             </span>
           </button>
         );

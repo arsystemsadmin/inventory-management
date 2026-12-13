@@ -549,7 +549,7 @@ const en = {
     title: "Cart", note: "Check the items, choose how they're paying, then check out once.",
     browseNote: "Tap a product, pick color, size and quantity, and add it to the cart. Add as many as you like.",
     empty: "The cart is empty. Add items to sell them together.",
-    addToCart: "Add {{label}} to cart", addMore: "Add to cart (sell with more items)",
+    addToCart: "Add {{label}} to cart", allInCart: "Already in the cart", addMore: "Add to cart (sell with more items)",
     added: "Added {{label}} to the cart", view: "View cart",
     inCartNow_one: "{{count}} of this in the cart", inCartNow_other: "{{count}} of this in the cart",
     items_one: "{{count}} item", items_other: "{{count}} items",

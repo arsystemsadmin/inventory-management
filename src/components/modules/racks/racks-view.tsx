@@ -20,6 +20,7 @@ import type { Item, Role } from "@/lib/types";
 import type { RackPhoto } from "@/lib/rack-photos";
 import { PhotoHotspots, VirtualRack } from "./virtual-rack";
 import { SellDialog } from "@/components/inventory/sell-dialog";
+import { useCart } from "@/lib/cart";
 
 const VIEW_KEY = "binventory-rack-view";
 
@@ -57,9 +58,12 @@ export function RacksView({ photos, items, role, userId, initialId, needsUpdate 
   const brands = useMemo(() => brandList(items), [items]);
   const [selling, setSelling] = useState<Item | null>(null);
   const photo = shown.find((p) => p.id === id);
-  const onRack = (p: RackPhoto) => p.spots.filter((s) => { const i = byId.get(s.item_id); return i && !i.archived && i.quantity > 0; });
+  // Pieces in the bag (cart) are off the rack until the sale is done or they're put back.
+  const cart = useCart();
+  const bagged = useMemo(() => new Set(cart.filter((l) => l.quantity >= (byId.get(l.item.id)?.quantity ?? l.item.quantity)).map((l) => l.item.id)), [cart, byId]);
+  const onRack = (p: RackPhoto) => p.spots.filter((s) => { const i = byId.get(s.item_id); return i && !i.archived && i.quantity > 0 && !bagged.has(i.id); });
   const hung = photo ? onRack(photo).map((spot) => ({ spot, item: byId.get(spot.item_id)! })) : [];
-  const soldCount = photo ? photo.spots.length - hung.length : 0;
+  const soldCount = photo ? photo.spots.filter((s) => { const i = byId.get(s.item_id); return !i || i.archived || i.quantity <= 0; }).length : 0;
   const open = openId ? byId.get(openId) ?? null : null;
   const canDelete = !!photo && (role === "owner" || photo.created_by === userId);
 
@@ -121,7 +125,7 @@ export function RacksView({ photos, items, role, userId, initialId, needsUpdate 
             <VirtualRack key={photo.id} rackId={photo.id} hung={hung} onPick={(i) => setOpenId(i.id)} onSell={setSelling}
               style={type === "jewelry" ? "tray" : "rack"} />
           ) : (
-            <PhotoHotspots src={itemImageUrl(photo.image_path) ?? ""} spots={photo.spots} items={byId} onPick={(i) => setOpenId(i.id)} />
+            <PhotoHotspots src={itemImageUrl(photo.image_path) ?? ""} spots={photo.spots} items={byId} bagged={bagged} onPick={(i) => setOpenId(i.id)} />
           ))}
 
           {photo && (

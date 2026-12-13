@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { useT } from "@/i18n/client";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, isolate } from "@/lib/format";
-import { addToCart, cartTotal, cartUnits, clearCart, onOpenCart, openCart, refreshCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
+import { addToCart, cartTotal, cartUnits, clearCart, inCart, onOpenCart, openCart, refreshCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
 import { PaymentPicker, usePayment } from "@/components/sales/payment-picker";
@@ -151,17 +151,24 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   };
 
   const products = useMemo(() => {
-    if (!data || !storeId) return [] as Product[];
+    if (!data || !storeId) return [] as (Product & { held: number; left: number })[];
     const needle = q.trim().toLowerCase();
     return groupProducts(data.items.filter((i) => i.store_id === storeId))
       .filter((p) => !needle || p.name.toLowerCase().includes(needle) || searchableCategory(p.category).includes(needle)
         || p.variants.some((v) => [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags), v.brand].some((x) => x?.toLowerCase().includes(needle))))
-      .sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0) || a.name.localeCompare(b.name));
-  }, [data, storeId, q]);
+      .map((p) => {
+        // What's in the cart is set aside: show what's left, and drop products that are all in the cart.
+        const held = p.variants.reduce((n, v) => n + Math.min(v.quantity, inCart(cart, v.id)), 0);
+        return { ...p, held, left: p.quantity - held };
+      })
+      .filter((p) => !(p.held > 0 && p.left === 0))
+      .sort((a, b) => Number(b.left > 0) - Number(a.left > 0) || a.name.localeCompare(b.name));
+  }, [data, storeId, q, cart]);
 
   // Picking a product: the dialog steps aside for the variation sheet, then comes back.
   const pick = (p: Product) => {
-    const first = [...p.variants].sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0))[0];
+    const left = (v: Item) => v.quantity - inCart(cart, v.id);
+    const first = [...p.variants].sort((a, b) => Number(left(b) > 0) - Number(left(a) > 0))[0];
     setOpen(false);
     setPicking({ item: first, variants: p.variants });
   };
@@ -354,22 +361,21 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                   ) : (
                     <ul className="max-h-[45dvh] divide-y overflow-y-auto rounded-lg border">
                       {products.map((p) => {
-                        const inCart = cart.filter((l) => p.variants.some((v) => v.id === l.item.id)).reduce((n, l) => n + l.quantity, 0);
                         return (
                           <li key={p.key}>
-                            <button type="button" disabled={p.quantity === 0} onClick={() => pick(p)}
+                            <button type="button" disabled={p.left === 0} onClick={() => pick(p)}
                               className="flex w-full items-center gap-3 px-3 py-2.5 text-start hover:bg-muted disabled:opacity-50">
                               <ItemThumb path={p.image_path} alt={p.name} className="size-11" />
                               <span className="min-w-0 flex-1">
                                 <bdi className="block truncate font-medium">{p.name}</bdi>
                                 <span className="block text-xs text-muted-foreground">
                                   {p.minPrice === p.maxPrice ? formatMoney(p.minPrice) : `${formatMoney(p.minPrice)}–${formatMoney(p.maxPrice)}`}
-                                  {" · "}{t("sell.inStock", { count: p.quantity })}
+                                  {" · "}{t("sell.inStock", { count: p.left })}
                                 </span>
                               </span>
-                              {inCart > 0 && (
+                              {p.held > 0 && (
                                 <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                                  <ShoppingCart className="size-3" /> {inCart}
+                                  <ShoppingCart className="size-3" /> {p.held}
                                 </span>
                               )}
                               {p.status !== "OK" && <StockBadge status={p.status} />}

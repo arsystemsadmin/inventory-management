@@ -19,6 +19,7 @@ import { useLang, useT } from "@/i18n/client";
 import type { Item, Role } from "@/lib/types";
 import type { InventoryStore } from "@/components/inventory/inventory-view";
 import { PieceSheet } from "./piece-sheet";
+import { inCart, useCart } from "@/lib/cart";
 
 /** When a piece sold (from its sales), for the Sold tab. */
 export type SoldInfo = Record<string, { at: string; cents: number }>;
@@ -58,7 +59,9 @@ export function RackView({ items, stores, role, sold }: {
   useEffect(() => { const id = setInterval(() => setNow(Date.now()), 3_600_000); return () => clearInterval(id); }, []);
 
   const inStore = useMemo(() => items.filter((i) => !i.archived && (!storeId || i.store_id === storeId)), [items, storeId]);
-  const onRack = useMemo(() => inStore.filter((i) => i.quantity > 0), [inStore]);
+  // Pieces in the bag (cart) are off the rack until the sale is done or they're put back.
+  const cart = useCart();
+  const onRack = useMemo(() => inStore.filter((i) => i.quantity - inCart(cart, i.id) > 0), [inStore, cart]);
   const gone = useMemo(() => inStore.filter((i) => i.quantity <= 0), [inStore]);
   const brands = useMemo(() => brandList(inStore), [inStore]);
   const pool = shelf === "rack" ? onRack : gone;

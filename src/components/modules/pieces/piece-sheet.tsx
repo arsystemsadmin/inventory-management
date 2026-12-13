@@ -14,7 +14,7 @@ import { ItemThumb } from "@/components/inventory/item-thumb";
 import { TagChips } from "@/components/inventory/tag-picker";
 import { SellDialog } from "@/components/inventory/sell-dialog";
 import { useActions } from "@/lib/actions-context";
-import { addToCart, openCart } from "@/lib/cart";
+import { addToCart, inCart, openCart, removeFromCart, useCart } from "@/lib/cart";
 import { useRefresh } from "@/lib/nav-progress";
 import { cn } from "@/lib/utils";
 import { formatDate, formatMoney, isolate, parseMoneyToCents } from "@/lib/format";
@@ -59,9 +59,11 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
   useEffect(() => { setLocation(item?.location ?? ""); setCustomPrice(""); }, [item?.id, item?.location]);
   useEffect(() => { setTitle(item?.name ?? ""); setBrand(item?.brand ?? ""); setEditing(false); }, [item?.id, item?.name, item?.brand]);
 
+  const cart = useCart();
   if (!item && !selling) return null;
   const days = item ? daysOut(item.created_at) : null;
   const inStock = !!item && item.quantity > 0;
+  const bagged = !!item && inCart(cart, item.id) >= item.quantity;
 
   const setPrice = (cents: number) => {
     if (!item || cents === item.price_cents) return;
@@ -97,7 +99,7 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
     });
   };
   const bag = () => {
-    if (!item) return;
+    if (!item || bagged) return;
     addToCart(item, 1);
     toast.success(st("rack.inBag", { name: isolate(item.name) }), { action: { label: t("cart.view"), onClick: () => openCart() } });
     onClose();
@@ -153,7 +155,13 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
                 </form>
               )}
 
-              {inStock ? (
+              {inStock && bagged ? (
+                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" data-testid="piece-in-bag">
+                  <ShoppingBag className="size-4 shrink-0" /> <span className="flex-1">{t("cart.allInCart")}</span>
+                  <Button size="sm" variant="ghost" onClick={() => { removeFromCart(item.id); }}>{t("cart.removeShort")}</Button>
+                  <Button size="sm" variant="outline" onClick={() => { onClose(); openCart(); }}>{t("cart.view")}</Button>
+                </div>
+              ) : inStock ? (
                 <div className="grid grid-cols-[1fr_auto] gap-2">
                   <Button size="xl" onClick={() => setSelling(item)} data-testid="piece-sell">
                     {st("rack.sellFor", { price: formatMoney(item.price_cents) })}

@@ -13,7 +13,7 @@ import { TerminalWait } from "@/components/sales/terminal-wait";
 import { CardCharge } from "@/components/sales/card-charge";
 import { useTerminals } from "@/lib/payments/use-terminals";
 import { useRouter } from "next/navigation";
-import { addToCart, openCart } from "@/lib/cart";
+import { addToCart, holdCart, holdOne, inCart, openCart, useCart } from "@/lib/cart";
 import { ItemThumb } from "./item-thumb";
 import { cn } from "@/lib/utils";
 import { formatMoney, isolate, STOCK_ORDER, variantLabel } from "@/lib/format";
@@ -53,7 +53,7 @@ export function announceSale(r: SellResult, method: PaymentMethod, t: ReturnType
 }
 
 export function SellDialog({
-  item, variants, onClose, mode = "sell",
+  item: itemIn, variants: variantsIn, onClose, mode = "sell",
 }: {
   item: Item | null;
   variants: Item[];
@@ -62,6 +62,10 @@ export function SellDialog({
   mode?: "sell" | "cart";
 }) {
   const names = useNames();
+  // What's already in the cart is set aside: it can't be added or sold again.
+  const cart = useCart();
+  const variants = useMemo(() => holdCart(variantsIn, cart), [variantsIn, cart]);
+  const item = useMemo(() => holdOne(itemIn, cart), [itemIn, cart]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [pending, startTransition] = useTransition();
@@ -89,6 +93,8 @@ export function SellDialog({
   if (!item || !selected) return null;
 
   const max = selected.quantity;
+  const allInCart = max === 0 && inCart(cart, selected.id) > 0;
+  const noneLabel = allInCart ? t("cart.allInCart") : t("sell.outOfStock");
   const sizes = Array.from(new Set(variants.map((v) => v.size ?? "")));
   const colors = Array.from(new Set(variants.map((v) => v.color ?? "")));
   const pick = (size: string, color: string) => {
@@ -248,7 +254,7 @@ export function SellDialog({
         {mode === "sell" ? (
           <div className="grid gap-2">
             <Button size="xl" variant="success" disabled={pending || max === 0 || qty > max || !pay.valid} onClick={() => confirm()}>
-              {max === 0 ? t("sell.outOfStock") : pending ? t("sell.selling")
+              {max === 0 ? noneLabel : pending ? t("sell.selling")
                 : pay.method === "terminal" ? t("payments.chargeOnTerminal", { amount: formatMoney(qty * selected.price_cents) }) : t("sell.confirm", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })}
             </Button>
             <Button size="lg" variant="outline" disabled={pending || max === 0 || qty > max} onClick={addLine}>
@@ -257,7 +263,7 @@ export function SellDialog({
           </div>
         ) : (
           <Button size="xl" variant="success" disabled={max === 0 || qty > max} onClick={addLine}>
-            <ShoppingCart /> {max === 0 ? t("sell.outOfStock") : t("cart.addToCart", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })}
+            <ShoppingCart /> {max === 0 ? noneLabel : t("cart.addToCart", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })}
           </Button>
         )}
         </>)}

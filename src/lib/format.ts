@@ -29,7 +29,7 @@ export function formatMinutes(min: number) {
 
 export function formatDateTime(iso: string | null | undefined, locale = "en-US") {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  return new Date(iso).toLocaleString(locale, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hourCycle: "h23" });
 }
 
 export function formatDate(iso: string | null | undefined, locale = "en-US") {

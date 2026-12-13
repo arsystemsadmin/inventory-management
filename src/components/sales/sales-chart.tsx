@@ -47,7 +47,7 @@ export function SalesChart({ sales, range, asOf }: { sales: Sale[]; range: Sales
   const peak = bars.reduce<Bar | null>((p, b) => (value(b) > 0 && (!p || value(b) > value(p)) ? b : p), null);
 
   const label = (d: Date, long = false) => {
-    if (bucket === "hour") return d.toLocaleTimeString(locale, { hour: "numeric", ...(long ? { minute: "2-digit" } : {}) });
+    if (bucket === "hour") return d.toLocaleTimeString(locale, { hour: "2-digit", hourCycle: "h23", ...(long ? { minute: "2-digit" } : {}) });
     if (bucket === "month") return d.toLocaleDateString(locale, { month: long ? "long" : "short", ...(long ? { year: "numeric" } : {}) });
     if (bucket === "week") return long
       ? `${t("salesChart.weekOf")} ${d.toLocaleDateString(locale, { month: "short", day: "numeric" })}`

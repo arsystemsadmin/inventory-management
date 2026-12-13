@@ -151,7 +151,7 @@ function paint(ctx: CanvasRenderingContext2D, d: ShiftReceiptData, o: Opts, font
 
   const tz = d.timeZone;
   const dateFmt = new Intl.DateTimeFormat(locale, { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: tz });
-  const timeFmt = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", timeZone: tz });
+  const timeFmt = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: tz });
   const dayFmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone: tz });
   const issuedFmt = new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: tz });
 

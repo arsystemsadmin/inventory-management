@@ -130,7 +130,7 @@ export function PayrollEntries({
   const [adding, setAdding] = useState(false);
   const personName = new Map(people.map((p) => [p.id, p.full_name]));
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
-  const fmt = (iso: string) => new Date(iso).toLocaleString(locale, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  const fmt = (iso: string) => new Date(iso).toLocaleString(locale, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hourCycle: "h23" });
   const money = formatMoney;
   const mins = (m: number) => `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, "0")}m`;
 

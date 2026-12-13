@@ -74,7 +74,7 @@ export function RestockExport({ items, storeNames, scope }: {
         { text: String(i.low_stock_threshold), csv: i.low_stock_threshold },
         { text: "", csv: "" },
       ]),
-      footer: t("export.created", { date: new Date().toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) }),
+      footer: t("export.created", { date: new Date().toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }) }),
       dir: lang === "he" ? "rtl" : "ltr",
       fileName: fileName("restock-list", scope),
       pageLabel: (n, count) => t("export.page", { n, count }),

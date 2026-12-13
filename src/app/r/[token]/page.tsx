@@ -37,7 +37,7 @@ export default async function ReceiptSlipPage({ params }: { params: Promise<{ to
     sum("credit_cents") ? `${t("payment.credit")} ${formatMoney(sum("credit_cents"))}` : null,
     sum("other_cents") ? `${rows.find((l) => l.payment_other)?.payment_other ?? t("payment.other")} ${formatMoney(sum("other_cents"))}` : null,
   ].filter(Boolean).join(" · ");
-  const date = new Date(rows[0]?.created_at ?? receipt.created_at).toLocaleString(localeOf(lang), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Jerusalem" });
+  const date = new Date(rows[0]?.created_at ?? receipt.created_at).toLocaleString(localeOf(lang), { dateStyle: "medium", timeStyle: "short", hourCycle: "h23", timeZone: "Asia/Jerusalem" });
   if (!rows.length) notFound();
 
   return (

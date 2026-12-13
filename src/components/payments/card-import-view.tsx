@@ -149,7 +149,7 @@ export function CardImportView({ stores, timeZone }: { stores: { id: string; nam
                 <tbody>
                   {parsed.rows.slice(0, 200).map((r, i) => (
                     <tr key={i} className="border-t">
-                      <td className="p-2 tabular-nums">{new Date(r.occurred_at).toLocaleString(undefined, { timeZone, dateStyle: "short", timeStyle: "short" })}</td>
+                      <td className="p-2 tabular-nums">{new Date(r.occurred_at).toLocaleString(undefined, { timeZone, dateStyle: "short", timeStyle: "short", hourCycle: "h23" })}</td>
                       <td className="p-2 tabular-nums">{formatMoney(r.amount_cents)}</td>
                       <td className="p-2">{r.card_last4 ?? ""}</td>
                       <td className="p-2 text-xs">{r.external_id ?? ""}</td>

@@ -13,7 +13,7 @@ export function ChatInbox({ threads, meId }: { threads: ChatThreadRow[]; meId: s
   const when = (iso: string) => {
     const d = new Date(iso);
     return d.toDateString() === new Date().toDateString()
-      ? d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })
+      ? d.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
       : d.toLocaleDateString(locale, { day: "numeric", month: "short" });
   };
 

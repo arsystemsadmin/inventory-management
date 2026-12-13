@@ -88,7 +88,7 @@ export function ChatThread({
     if (d.toDateString() === yesterday.toDateString()) return t("chat.yesterday");
     return d.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
   };
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
   const lastMine = [...all].reverse().find((m) => m.sender_id === meId);
 
   return (

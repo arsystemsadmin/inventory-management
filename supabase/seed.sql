@@ -33,7 +33,7 @@ select pg_temp.seed_user('00000000-0000-4000-a000-000000000001', 'owner@popup.te
 create temp table seed_ids as
 select business_id as biz from public.profiles where id = '00000000-0000-4000-a000-000000000001';
 
-update public.businesses set timezone = 'America/New_York' where id = (select biz from seed_ids);
+update public.businesses set timezone = 'Asia/Jerusalem' where id = (select biz from seed_ids);
 
 -- Employees: server-side path (app_metadata.business_id).
 select pg_temp.seed_user('00000000-0000-4000-a000-000000000002', 'maya@popup.test',

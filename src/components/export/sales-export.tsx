@@ -93,7 +93,7 @@ export function SalesExport({ rows, storeNames, peopleNames, scope, filters }: {
       rows: picked.map((s) => {
         const d = new Date(s.created_at);
         return [
-          { text: d.toLocaleString(locale, { day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit" }), csv: `${d.toLocaleDateString("en-CA")} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" })}` },
+          { text: d.toLocaleString(locale, { day: "numeric", month: "numeric", year: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }), csv: `${d.toLocaleDateString("en-CA")} ${d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}` },
           s.voided_at ? `${s.item_name} (${t("sales.voided")})` : s.item_name,
           names.variant(s.size, s.color) || "",
           { text: String(s.quantity), csv: s.quantity },
@@ -103,7 +103,7 @@ export function SalesExport({ rows, storeNames, peopleNames, scope, filters }: {
           money(s.total_cents),
         ];
       }),
-      footer: t("export.created", { date: new Date().toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" }) }),
+      footer: t("export.created", { date: new Date().toLocaleString(locale, { dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }) }),
       dir: lang === "he" ? "rtl" : "ltr",
       fileName: fileName("sales-report", scope),
       pageLabel: (n, count) => t("export.page", { n, count }),

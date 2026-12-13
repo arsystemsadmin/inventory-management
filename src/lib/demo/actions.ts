@@ -226,10 +226,12 @@ const rawDemoActions: AppActions = {
     const u = me();
     if (!L.isOwner(u) || !STORE_TYPES.includes(type)) return { ok: false, error: tr("errors.OWNER_ONLY") };
     const r = run(() => commit((s) => {
-      const b = s.businesses.find((x) => x.id === u!.business_id);
-      if (b) b.store_type = type;
       const st = s.stores.find((x) => x.id === storeId && x.business_id === u!.business_id);
       if (st) st.store_type = type;
+      // The default for new stores follows the first store only.
+      const first = s.stores.filter((x) => x.business_id === u!.business_id).sort((a, c) => a.created_at.localeCompare(c.created_at))[0];
+      const b = s.businesses.find((x) => x.id === u!.business_id);
+      if (b && (!st || st.id === first?.id)) b.store_type = type;
     }), tr("storeType.saved"));
     return r.ok ? { ok: true, message: r.message } : r;
   },

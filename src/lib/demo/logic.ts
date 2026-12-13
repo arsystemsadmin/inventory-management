@@ -408,8 +408,9 @@ export function saveStore(s: DemoState, uid: string | null, row: Pick<DemoStore,
   if (row.status !== "closed") checkStoreLimit(s, u.business_id);
   const store: DemoStore = {
     id: newId(), business_id: u.business_id, ...row, inventory_locked_at: null, inventory_locked_by: null, created_at: nowIso(),
-    // New stores take the business's current type.
-    store_type: s.businesses.find((b) => b.id === u.business_id)?.store_type ?? "catalog",
+    // New stores are the same kind as the business's first store.
+    store_type: s.stores.filter((x) => x.business_id === u.business_id).sort((a, b) => a.created_at.localeCompare(b.created_at))[0]?.store_type
+      ?? s.businesses.find((b) => b.id === u.business_id)?.store_type ?? "catalog",
   };
   s.stores.push(store);
   return store.id;

@@ -17,9 +17,11 @@ async function createStoreImpl(input: unknown): Promise<ActionResult<string>> {
   const parsed = storeSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
   const supabase = await createClient();
-  // New stores take the business's current type (Settings → What do you sell?).
-  const { data: biz } = await supabase.from("businesses").select("*").single();
-  const storeType = (biz as { store_type?: string } | null)?.store_type;
+  // New stores are the same kind as the business's first store; the business
+  // setting is only the fallback (no stores yet, or before migration 28).
+  const { data: first } = await supabase.from("stores").select("*").order("created_at").limit(1).maybeSingle();
+  const { data: biz } = first ? { data: null } : await supabase.from("businesses").select("*").single();
+  const storeType = (first as { store_type?: string } | null)?.store_type ?? (biz as { store_type?: string } | null)?.store_type;
   const row: Record<string, unknown> = { ...toRow(parsed.data), business_id: owner.business_id };
   let res = await supabase.from("stores").insert(storeType ? { ...row, store_type: storeType } : row).select("id").single();
   // Before migration 28 stores have no type column.

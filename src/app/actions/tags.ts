@@ -59,9 +59,9 @@ async function removeTagOptionImpl(id: string): Promise<ActionResult> {
 }
 
 /**
- * What a store sells (owner only): decides that store's screens. The choice
- * also becomes the business default, used for stores added later. Without a
- * store (or before migration 28) only the business default changes.
+ * What a store sells (owner only): decides that store's screens. New stores
+ * copy the first store's type, so the business default only follows that
+ * store. Without a store (or before migration 28) only the default changes.
  */
 async function setStoreTypeImpl(type: StoreType, storeId?: string): Promise<ActionResult> {
   const tr = await getTr();
@@ -74,6 +74,8 @@ async function setStoreTypeImpl(type: StoreType, storeId?: string): Promise<Acti
     const { data, error } = await supabase.from("stores").update({ store_type: type }).eq("id", storeId).select("id");
     if (error) return { ok: false, error: missing(error.code) ? tr("tags.needsUpdate") : friendlyError(error, tr) };
     if (!data?.length) return { ok: false, error: tr("errors.invalidStore") };
+    const { data: first } = await supabase.from("stores").select("id").order("created_at").limit(1).maybeSingle();
+    if (first && first.id !== storeId) { revalidatePath("/", "layout"); return { ok: true, message: tr("storeType.saved") }; }
   }
   const { error } = await supabase.from("businesses").update({ store_type: type }).eq("id", profile.business_id);
   if (error) return { ok: false, error: missing(error.code) ? tr("tags.needsUpdate") : friendlyError(error, tr) };

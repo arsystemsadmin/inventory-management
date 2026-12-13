@@ -215,10 +215,20 @@ export function SalesView({
                 const v = names.variant(s.size, s.color);
                 const label = `${s.quantity} × ${s.item_name}${v ? ` (${v})` : ""}`;
                 return (
-                  <li key={s.id} className="flex items-center gap-3 px-4 py-2.5">
-                    <div className="min-w-0 flex-1">
-                      <div className={`line-clamp-2 font-medium ${s.voided_at ? "line-through text-muted-foreground" : ""}`}>{label}</div>
-                      <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
+                  <li key={s.id} className="grid gap-1.5 px-4 py-3" data-testid="sale-row">
+                    {/* Full name, size and color: never cut off. */}
+                    <div className="flex items-start gap-3">
+                      <div className={`min-w-0 flex-1 break-words ${s.voided_at ? "line-through text-muted-foreground" : ""}`}>
+                        <div className="font-medium"><span className="tabular-nums">{s.quantity} ×</span> <bdi>{s.item_name}</bdi></div>
+                        {v && <div className="text-sm text-muted-foreground" data-testid="sale-variant"><bdi>{v}</bdi></div>}
+                      </div>
+                      <div className="shrink-0 text-end">
+                        <div className="font-semibold tabular-nums">{formatMoney(s.total_cents)}</div>
+                        {s.quantity > 1 && <div className="text-xs text-muted-foreground">{t("sales.each", { price: formatMoney(s.unit_price_cents) })}</div>}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
                         <LocalTime iso={s.created_at} /> · {storeName.get(s.store_id)} · {peopleNames[s.sold_by] ?? "—"}
                         {s.voided_at && (editedRefs.has(s.cart_id ?? s.id) && !s.edited_at
                           ? <span className="font-medium text-muted-foreground">· {t("saleChange.replaced")}</span>
@@ -227,19 +237,17 @@ export function SalesView({
                         {!s.voided_at && (s.refunded_qty ?? 0) > 0 && <span className="font-medium text-amber-700">· {t("saleChange.refundedQty", { count: s.refunded_qty ?? 0 })}</span>}
                         <PaymentBadge method={s.payment_method} cashCents={s.cash_cents} creditCents={s.credit_cents} otherCents={s.other_cents} otherName={s.payment_other} showAmounts className="ms-1" />
                       </div>
+                      <div className="ms-auto flex shrink-0 items-center gap-2">
+                        {receiptsOn && !s.voided_at && (
+                          <ReceiptButton saleRef={s.cart_id ?? s.id} receipt={receipts[s.cart_id ?? s.id]} totalLabel={formatMoney(s.total_cents)} />
+                        )}
+                        <SaleProofButton sale={s} label={label} />
+                        {!s.voided_at && <SaleChangeButton saleRef={s.cart_id ?? s.id} isOwner={isOwner} />}
+                        {!s.voided_at && (
+                          <SaleRowActions saleId={s.id} label={label} isOwner={isOwner} pendingRequest={pendingSet.has(s.id)} />
+                        )}
+                      </div>
                     </div>
-                    <div className="text-end">
-                      <div className="font-semibold tabular-nums">{formatMoney(s.total_cents)}</div>
-                      {s.quantity > 1 && <div className="text-xs text-muted-foreground">{t("sales.each", { price: formatMoney(s.unit_price_cents) })}</div>}
-                    </div>
-                    {receiptsOn && !s.voided_at && (
-                      <ReceiptButton saleRef={s.cart_id ?? s.id} receipt={receipts[s.cart_id ?? s.id]} totalLabel={formatMoney(s.total_cents)} />
-                    )}
-                    <SaleProofButton sale={s} label={label} />
-                    {!s.voided_at && <SaleChangeButton saleRef={s.cart_id ?? s.id} isOwner={isOwner} />}
-                    {!s.voided_at && (
-                      <SaleRowActions saleId={s.id} label={label} isOwner={isOwner} pendingRequest={pendingSet.has(s.id)} />
-                    )}
                   </li>
                 );
               })}
@@ -266,7 +274,8 @@ export function SalesView({
               return (
                 <li key={r.id} className="flex items-center gap-3 px-4 py-2.5">
                   <div className="min-w-0 flex-1">
-                    <div className="line-clamp-2 font-medium">{r.quantity} × {r.item_name}{v ? ` (${v})` : ""}</div>
+                    <div className="break-words font-medium"><span className="tabular-nums">{r.quantity} ×</span> <bdi>{r.item_name}</bdi></div>
+                    {v && <div className="break-words text-sm text-muted-foreground"><bdi>{v}</bdi></div>}
                     <div className="flex flex-wrap items-center gap-x-1 text-xs text-muted-foreground">
                       <LocalTime iso={r.created_at} /> · {storeName.get(r.store_id)} · {peopleNames[r.refunded_by ?? ""] ?? "—"}
                       · {r.method === "other" ? r.payment_other : t(`payment.${r.method}`)}

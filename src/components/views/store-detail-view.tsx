@@ -70,7 +70,7 @@ export function StoreDetailView({
           <ul className="divide-y rounded-lg border text-sm">
             {recent.map((r) => (
               <li key={r.id} className={`flex items-center justify-between gap-2 px-3 py-2 ${r.voided_at ? "text-muted-foreground line-through" : ""}`}>
-                <span className="flex min-w-0 items-center gap-1.5"><span className="truncate">{r.quantity} × {r.item_name}{names.variant(r.size, r.color) && ` (${names.variant(r.size, r.color)})`}</span><PaymentBadge method={r.payment_method} cashCents={r.cash_cents} creditCents={r.credit_cents} /></span>
+                <span className="flex min-w-0 flex-wrap items-center gap-1.5"><span className="break-words">{r.quantity} × <bdi>{r.item_name}</bdi>{names.variant(r.size, r.color) && <span className="text-muted-foreground"> · <bdi>{names.variant(r.size, r.color)}</bdi></span>}</span><PaymentBadge method={r.payment_method} cashCents={r.cash_cents} creditCents={r.credit_cents} /></span>
                 <span className="shrink-0">{formatMoney(r.total_cents)} · <LocalTime iso={r.created_at} /></span>
               </li>
             ))}

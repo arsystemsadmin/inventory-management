@@ -84,6 +84,31 @@ export async function uploadItemImage(
   }
 }
 
+/**
+ * Uploads an image the app made itself (a cut-out from a rack photo) as an
+ * item photo. PNG/WebP keep transparency. Demo mode keeps a data URL.
+ */
+export async function uploadImageBlob(
+  blob: Blob, businessId: string, storeId: string,
+): Promise<{ ok: true; path: string } | { ok: false; error: string }> {
+  try {
+    if (isDemoMode) return { ok: true, path: await blobToDataUrl(blob) };
+    const ext = blob.type === "image/webp" ? "webp" : blob.type === "image/png" ? "png" : "jpg";
+    const path = `${businessId}/${storeId}/${crypto.randomUUID()}.${ext}`;
+    const { error } = await createClient().storage.from(BUCKET).upload(path, blob, {
+      contentType: blob.type || "image/jpeg", cacheControl: "31536000", upsert: false,
+    });
+    if (error) {
+      void reportClientError({ action: "photo-upload", message: error.message, path: window.location.pathname,
+        details: { size: blob.size, storeId } }).catch(() => undefined);
+      return { ok: false, error: tr("photo.uploadFailed") };
+    }
+    return { ok: true, path };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : tr("photo.useFailed") };
+  }
+}
+
 // ---------------------------------------------------------------- proofs ---
 // Proof-of-payment photos (receipts, Bit / bank-transfer screenshots) are
 // private: stored in the "sale-proofs" bucket and only shown through

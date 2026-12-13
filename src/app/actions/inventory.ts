@@ -121,7 +121,7 @@ async function createItemImpl(input: unknown): Promise<ActionResult> {
   // Optional columns only when set, so inserts work before their migrations.
   const insertRow: Record<string, unknown> = {
     ...row, ...(variation_image_path ? { variation_image_path } : {}), ...(tags?.length ? { tags } : {}),
-    ...(location ? { location } : {}),
+    ...(location ? { location } : {}), ...(row.brand ? {} : { brand: undefined }),
   };
   const { error } = await supabase.from("items").insert(insertRow);
   if (error) return { ok: false, error: friendlyError(error, tr) };
@@ -159,7 +159,7 @@ async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariatio
   // variation_image_path column exists (migration 20261120000010).
   const rows: Record<string, unknown>[] = fresh.map(({ variation_image_path, tags, location, ...r }) => ({
     ...r, ...(variation_image_path ? { variation_image_path } : {}), ...(tags?.length ? { tags } : {}),
-    ...(location ? { location } : {}),
+    ...(location ? { location } : {}), ...(r.brand ? {} : { brand: undefined }),
   }));
   const { error } = await supabase.from("items").insert(rows);
   if (error) return { ok: false, error: friendlyError(error, tr) };
@@ -178,7 +178,7 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
   const id = uuid.safeParse(input.itemId);
   const changes = itemFields.partial().safeParse(input.changes);
   if (!id.success || !changes.success) return { ok: false, error: changes.error?.issues[0].message ?? tr("errors.invalidItem") };
-  const { image_path, variant_image_path, variation_image_path, tags, location, ...rest } = changes.data;
+  const { image_path, variant_image_path, variation_image_path, tags, location, brand, ...rest } = changes.data;
   const diff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
   const raw = input.changes as object;
   const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null } = {};
@@ -189,6 +189,8 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
   if (tags !== undefined) (photo as Record<string, unknown>).tags = tags;
   // So is moving a piece to another rack.
   if (location !== undefined) (photo as Record<string, unknown>).location = location;
+  // And its brand.
+  if (brand !== undefined) (photo as Record<string, unknown>).brand = brand;
   const imageChanged = Object.keys(photo).length > 0;
   if (Object.keys(diff).length === 0 && !imageChanged) return { ok: false, error: tr("errors.NO_CHANGES") };
   if (badImage(photo.image_path) || badImage(photo.variant_image_path) || badImage(photo.variation_image_path)) {
@@ -207,6 +209,9 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
       revalidateInventory();
       if (tags !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied", message: tr("tags.saved") };
       if (location !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied", message: tr("pieces.locationSaved") };
+      if (!["image_path", "variant_image_path", "variation_image_path"].some((k) => k in photo)) {
+        return { ok: true, data: "applied", message: tr("toasts.itemUpdated") };
+      }
       const added = [photo.image_path, photo.variant_image_path, photo.variation_image_path].some(Boolean);
       return { ok: true, data: "applied", message: added ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved") };
     }
@@ -350,15 +355,24 @@ async function createPieceImpl(input: unknown): Promise<ActionResult<{ id: strin
     quantity: v.quantity, low_stock_threshold: 0, image_path: v.image_path,
     ...(v.tags?.length ? { tags: v.tags } : {}),
     ...(v.location ? { location: v.location } : {}),
+    ...(v.brand ? { brand: v.brand } : {}),
   };
   // Two people adding at once can pick the same number: take the next one.
-  for (let attempt = 0; attempt < 6; attempt++) {
+  for (let attempt = 0; attempt < 8; attempt++) {
     const { data, error } = await supabase.from("items").insert(row).select("id, name, sku").single();
     if (!error) {
       revalidateInventory();
       return { ok: true, data: data!, message: tr("pieces.added", { name: data!.name }) };
     }
-    if (error.code !== "23505" || !prefix) return { ok: false, error: friendlyError(error, tr) };
+    if (error.code !== "23505") return { ok: false, error: friendlyError(error, tr) };
+    // A title already used in this store ("Wool coat"): one-of-a-kind pieces
+    // can share one, so this one becomes "Wool coat #2".
+    if (!prefix) {
+      prefix = `${name} #`;
+      const { data: same } = await supabase.from("items").select("name").eq("store_id", v.store_id)
+        .ilike("name", `${prefix.replace(/[%_\\]/g, "\\$&")}%`).limit(5000);
+      number = Math.max(1, ...(same ?? []).map((r) => Number(r.name.slice(prefix.length)) || 0));
+    }
     number += 1;
     row.name = `${prefix}${number}`;
   }

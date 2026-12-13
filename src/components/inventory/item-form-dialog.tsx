@@ -23,7 +23,7 @@ import { COLOR_LIST_ID, ColorSuggestions } from "@/components/inventory/color-su
 
 type StoreOpt = { id: string; name: string; business_id: string };
 
-const empty = { name: "", sku: "", category: "", size: "", color: "", price: "", cost: "", quantity: "1", threshold: "1" };
+const empty = { name: "", sku: "", category: "", brand: "", size: "", color: "", price: "", cost: "", quantity: "1", threshold: "1" };
 
 /**
  * Three modes:
@@ -32,7 +32,7 @@ const empty = { name: "", sku: "", category: "", size: "", color: "", price: "",
  *  - edit variation:  `item` given; size, color, price, cost, alert, SKU
  */
 export function ItemFormDialog({
-  open, onClose, item, product, siblings, presetColor, stores, defaultStoreId, needsApproval, categories,
+  open, onClose, item, product, siblings, presetColor, stores, defaultStoreId, needsApproval, categories, brands = [],
 }: {
   open: boolean;
   onClose: () => void;
@@ -46,6 +46,8 @@ export function ItemFormDialog({
   defaultStoreId?: string;
   needsApproval: (storeId: string) => boolean;
   categories: string[];
+  /** Brands already used, offered while typing. */
+  brands?: string[];
 }) {
   const names = useNames();
   const [f, setF] = useState(empty);
@@ -76,7 +78,7 @@ export function ItemFormDialog({
       setStoreId(item.store_id);
       setImagePath(item.image_path ?? null);
       setF({
-        name: item.name, sku: item.sku ?? "", category: item.category ?? "", size: item.size ?? "", color: item.color ?? "",
+        name: item.name, sku: item.sku ?? "", category: item.category ?? "", brand: item.brand ?? "", size: item.size ?? "", color: item.color ?? "",
         price: centsToInput(item.price_cents), cost: centsToInput(item.cost_cents), quantity: String(item.quantity),
         threshold: String(item.low_stock_threshold),
       });
@@ -89,7 +91,7 @@ export function ItemFormDialog({
       setStoreId(product.store_id);
       setImagePath(product.image_path);
       setF({
-        ...empty, name: product.name, category: product.category ?? "", color: presetColor ?? "",
+        ...empty, name: product.name, category: product.category ?? "", brand: base.brand ?? "", color: presetColor ?? "",
         price: price ? centsToInput(price) : "", cost: cost ? centsToInput(cost) : "", threshold: String(base.low_stock_threshold),
       });
     } else {
@@ -137,10 +139,10 @@ export function ItemFormDialog({
     startTransition(async () => {
       if (mode === "edit") {
         const fields = {
-          sku: f.sku, size: f.size, color: f.color, price_cents: price, cost_cents: cost, low_stock_threshold: Number(f.threshold || 0),
+          sku: f.sku, brand: f.brand.trim(), size: f.size, color: f.color, price_cents: price, cost_cents: cost, low_stock_threshold: Number(f.threshold || 0),
         };
         const before: Record<string, unknown> = {
-          sku: item!.sku ?? "", size: item!.size ?? "", color: item!.color ?? "", price_cents: item!.price_cents,
+          sku: item!.sku ?? "", brand: item!.brand ?? "", size: item!.size ?? "", color: item!.color ?? "", price_cents: item!.price_cents,
           cost_cents: item!.cost_cents, low_stock_threshold: item!.low_stock_threshold,
         };
         const changes: Record<string, unknown> = Object.fromEntries(Object.entries(fields).filter(([k, v]) => before[k] !== v));
@@ -157,6 +159,7 @@ export function ItemFormDialog({
       // with its own quantity), or a single variation without a size.
       const shared = {
         name: f.name, category: f.category, color: f.color, image_path: imagePath, store_id: storeId, tags,
+        ...(f.brand.trim() ? { brand: f.brand.trim() } : {}),
         price_cents: price, cost_cents: cost, low_stock_threshold: Number(f.threshold || 0),
       };
       const sku = f.sku.trim();
@@ -284,6 +287,12 @@ export function ItemFormDialog({
                 <datalist id="category-options">{categories.map((c) => <option key={c} value={c} />)}</datalist>
               </div>
             )}
+            <div className="grid gap-1.5">
+              <Label htmlFor="brand">{t("pieces.brandShort")}</Label>
+              <Input id="brand" list="brand-options" value={f.brand} onChange={set("brand")} maxLength={60} dir="auto"
+                placeholder={t("pieces.brandPlaceholder")} />
+              <datalist id="brand-options">{brands.map((b) => <option key={b} value={b} />)}</datalist>
+            </div>
             <div className="grid gap-1.5">
               <Label htmlFor="sku">{t("fields.sku")}</Label>
               <Input id="sku" value={f.sku} onChange={set("sku")} maxLength={58}

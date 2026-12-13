@@ -1,0 +1,32 @@
+import { requireProfile } from "@/lib/auth";
+import { createClient } from "@/lib/supabase/server";
+import { isDemoMode } from "@/lib/mode";
+import { loadInventory } from "@/lib/queries";
+import { RacksView } from "@/components/modules/racks/racks-view";
+import { DemoRacksPage } from "@/components/demo/demo-pages";
+import { LiveRefresh } from "@/components/live-refresh";
+import type { RackPhoto } from "@/lib/rack-photos";
+import { getT } from "@/i18n/server";
+
+export async function generateMetadata() {
+  const t = await getT();
+  return { title: `${t("racks.title")} · Binventory` };
+}
+
+export default async function RacksPage({ searchParams }: { searchParams: Promise<{ id?: string }> }) {
+  const { id } = await searchParams;
+  if (isDemoMode) return <DemoRacksPage initialId={id} />;
+  const profile = await requireProfile();
+  const supabase = await createClient();
+  const [{ items }, photosRes] = await Promise.all([
+    loadInventory(),
+    supabase.from("rack_photos").select("*").order("created_at", { ascending: false }),
+  ]);
+  return (
+    <>
+      <RacksView photos={(photosRes.data ?? []) as RackPhoto[]} items={items} role={profile.role} userId={profile.id}
+        initialId={id} needsUpdate={!!photosRes.error} />
+      <LiveRefresh tables={["items"]} />
+    </>
+  );
+}

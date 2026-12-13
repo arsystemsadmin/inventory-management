@@ -34,6 +34,10 @@ export const tagsSchema = z.array(z.string().trim().min(1).max(40)).max(40, "tag
 export const locationSchema = z.string().trim().max(40, "pieces.locationTooLong").nullable().optional()
   .transform((v) => (v === undefined ? undefined : v || null));
 
+/** Brand ("Levi's"). Missing = unchanged; empty = cleared. */
+export const brandSchema = z.string().trim().max(60, "pieces.brandTooLong").nullable().optional()
+  .transform((v) => (v === undefined ? undefined : v ? v.replace(/\s+/g, " ") : null));
+
 export const itemFields = z.object({
   name: z.string().trim().min(1, "validation.nameRequired").max(200),
   sku: optText(64),
@@ -49,6 +53,7 @@ export const itemFields = z.object({
   variation_image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
   tags: tagsSchema,
   location: locationSchema,
+  brand: brandSchema,
 });
 
 /** Storage paths look like <business uuid>/<store uuid>/<file uuid>.jpg */
@@ -154,5 +159,6 @@ export const newPieceSchema = z.object({
   quantity: z.coerce.number().int().min(1, "validation.qtyMin").max(10000).default(1),
   tags: tagsSchema,
   location: locationSchema,
+  brand: brandSchema,
   image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
 });

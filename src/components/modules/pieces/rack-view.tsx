@@ -1,8 +1,9 @@
 "use client";
 
+import { brandList } from "@/lib/brands";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Camera, Clock, MapPin, Printer, Search, SlidersHorizontal, X } from "lucide-react";
+import { Camera, Clock, Shirt, MapPin, Printer, Search, SlidersHorizontal, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { buttonVariants } from "@/components/ui/button";
@@ -57,6 +58,7 @@ export function RackView({ items, stores, role, sold }: {
   const inStore = useMemo(() => items.filter((i) => !i.archived && (!storeId || i.store_id === storeId)), [items, storeId]);
   const onRack = useMemo(() => inStore.filter((i) => i.quantity > 0), [inStore]);
   const gone = useMemo(() => inStore.filter((i) => i.quantity <= 0), [inStore]);
+  const brands = useMemo(() => brandList(inStore), [inStore]);
   const pool = shelf === "rack" ? onRack : gone;
 
   const categories = useMemo(() => {
@@ -101,7 +103,7 @@ export function RackView({ items, stores, role, sold }: {
         if (d === null || ageBand(d) === "fresh" || ageBand(d) === "settling") return false;
       }
       if (!needle) return true;
-      return [i.name.toLowerCase(), i.sku?.toLowerCase(), searchableCategory(i.category), searchableTags(i.tags), i.location?.toLowerCase()]
+      return [i.name.toLowerCase(), i.sku?.toLowerCase(), searchableCategory(i.category), searchableTags(i.tags), i.location?.toLowerCase(), i.brand?.toLowerCase()]
         .some((v) => v?.includes(needle));
     });
     const added = (i: Item) => Date.parse(i.created_at ?? i.updated_at) || 0;
@@ -146,6 +148,9 @@ export function RackView({ items, stores, role, sold }: {
           </p>
         </div>
         <div className="flex gap-2">
+          <Link href="/inventory/racks" className={buttonVariants({ variant: "outline", size: "sm" })} data-testid="open-racks">
+            <Shirt className="size-4" /> {t("racks.title")}
+          </Link>
           <Link href={labelsHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
             <Printer className="size-4" /> {t("rack.printTags")}
           </Link>
@@ -274,6 +279,7 @@ export function RackView({ items, stores, role, sold }: {
                       <span className="text-base font-bold tabular-nums">{formatMoney(soldInfo && shelf === "sold" ? soldInfo.cents : i.price_cents)}</span>
                       {i.quantity > 1 && <span className="text-xs text-muted-foreground">×{i.quantity}</span>}
                     </span>
+                    {i.brand && <span className="truncate text-xs font-semibold" data-testid="card-brand"><bdi>{i.brand}</bdi></span>}
                     <span className="truncate text-xs text-muted-foreground"><bdi>{i.name}</bdi></span>
                     {mod.tracksLocation && i.location && (
                       <span className="flex items-center gap-0.5 truncate text-[11px] text-muted-foreground">
@@ -288,7 +294,7 @@ export function RackView({ items, stores, role, sold }: {
         </ul>
       )}
 
-      <PieceSheet item={open} role={role} sold={open ? sold[open.id] : undefined} onClose={() => setOpenId(null)} />
+      <PieceSheet item={open} role={role} sold={open ? sold[open.id] : undefined} onClose={() => setOpenId(null)} brands={brands} />
     </div>
   );
 }

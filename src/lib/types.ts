@@ -49,6 +49,7 @@ export type Item = {
   tags?: string[];
   /** Rack / bin where the piece is (migration 28). */
   location?: string | null;
+  brand?: string | null;
   created_at?: string;
   updated_at: string;
   stock_status: StockStatus;

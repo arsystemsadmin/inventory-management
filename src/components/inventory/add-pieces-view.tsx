@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
+import { BrandInput } from "@/components/inventory/brand-input";
 import { TagPicker, TagChips } from "@/components/inventory/tag-picker";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useActions } from "@/lib/actions-context";
@@ -27,10 +28,12 @@ const OTHER = "__other";
  * Save & next. Category and tags stay selected for the next piece, since a
  * batch usually has most of them in common.
  */
-export function AddPiecesView({ stores, categories }: {
+export function AddPiecesView({ stores, categories, brands = [] }: {
   stores: { id: string; name: string; business_id: string }[];
   /** Categories already used in the business. */
   categories: string[];
+  /** Brands already used, most used first. */
+  brands?: string[];
 }) {
   const t = useT();
   const lang = useLang();
@@ -49,6 +52,7 @@ export function AddPiecesView({ stores, categories }: {
   const [otherCategory, setOtherCategory] = useState("");
   const [tags, setTags] = useState<string[]>([]);
   const [title, setTitle] = useState("");
+  const [brand, setBrand] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [cost, setCost] = useState("");
   // Rack / spot: usually the same for a whole batch, so it stays.
@@ -93,12 +97,13 @@ export function AddPiecesView({ stores, categories }: {
         store_id: store.id, title: title.trim(), category: chosenCategory ? storedCategory(chosenCategory) : null,
         price_cents: cents, cost_cents: Number.isFinite(costCents) ? costCents : 0, quantity, tags, image_path: photo,
         ...(mod.tracksLocation && location.trim() ? { location: location.trim() } : {}),
+        ...(brand.trim() ? { brand: brand.trim() } : {}),
       });
       if (!res.ok) { toast.error(res.error); return; }
       toast.success(res.message ?? t("pieces.added", { name: res.data!.name }));
       setAdded((a) => [{ id: res.data!.id, name: res.data!.name, price_cents: cents, image_path: photo, tags }, ...a]);
       // Next piece: same category and tags, everything else fresh.
-      setPhoto(null); setPrice(""); setTitle(""); setQuantity(1); setCost(""); setTried(false);
+      setPhoto(null); setPrice(""); setTitle(""); setBrand(""); setQuantity(1); setCost(""); setTried(false);
       topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
@@ -158,6 +163,17 @@ export function AddPiecesView({ stores, categories }: {
       </div>
 
       <div className="grid gap-1.5">
+        <Label htmlFor="piece-title">{t("pieces.name")}</Label>
+        <Input id="piece-title" value={title} maxLength={200} dir="auto" onChange={(e) => setTitle(e.target.value)}
+          placeholder={t("pieces.namePlaceholder", { example })} />
+      </div>
+
+      <div className="grid gap-1.5">
+        <Label htmlFor="piece-brand">{t("pieces.brand")}</Label>
+        <BrandInput id="piece-brand" value={brand} onChange={setBrand} brands={brands} placeholder={t("pieces.brandPlaceholder")} />
+      </div>
+
+      <div className="grid gap-1.5">
         <span className="text-sm font-medium">{t("pieces.category")}</span>
         <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={t("pieces.category")}>
           {[...choices, OTHER].map((c) => {
@@ -198,16 +214,11 @@ export function AddPiecesView({ stores, categories }: {
       <div className="grid gap-3 rounded-xl border p-3">
         <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
           className="flex items-center justify-between text-sm font-medium">
-          {t("pieces.name")} · {t("pieces.quantity")} · {t("pieces.cost")}
+          {t("pieces.more")}
           <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} />
         </button>
         {more && (
           <div className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="piece-title">{t("pieces.name")}</Label>
-              <Input id="piece-title" value={title} maxLength={200} dir="auto" onChange={(e) => setTitle(e.target.value)}
-                placeholder={t("pieces.namePlaceholder", { example })} />
-            </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <span className="text-sm font-medium">{t("pieces.quantity")}</span>

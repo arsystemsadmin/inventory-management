@@ -1,8 +1,9 @@
 "use client";
 
+import { brandList } from "@/lib/brands";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Camera, ChevronDown, ChevronRight, PackagePlus, Plus, Rows3, Search, Barcode } from "lucide-react";
+import { AlertTriangle, Camera, ChevronDown, ChevronRight, PackagePlus, Plus, Rows3, Search, Barcode, Shirt } from "lucide-react";
 import { categoryKey, categoryLabel, hasTag, isPiecesStore, searchableCategory, searchableTags, tagKey, tagLabel, toggleTag } from "@/lib/tags";
 import { TagChips } from "@/components/inventory/tag-picker";
 import { useStoreType } from "@/lib/plan-context";
@@ -104,7 +105,7 @@ export function InventoryView({
         // Product name/category match shows all variations; otherwise only matching ones.
         const productMatch = !needle || [p.name.toLowerCase(), searchableCategory(p.category)].some((v) => v.includes(needle));
         const variants = p.variants.filter((v) => statusOk(v) && tagOk(v) &&
-          (productMatch || [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags)].some((x) => x?.toLowerCase().includes(needle))));
+          (productMatch || [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags), v.brand].some((x) => x?.toLowerCase().includes(needle))));
         return { product: p, variants };
       })
       .filter((x) => x.variants.length > 0);
@@ -124,7 +125,7 @@ export function InventoryView({
         const productMatch = !needle || [p.name.toLowerCase(), searchableCategory(p.category)].some((v) => v.includes(needle));
         const variants = p.variants
           .filter((v) => v.stock_status !== "OK" && tagOk(v) &&
-            (productMatch || [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags)].some((x) => x?.toLowerCase().includes(needle))))
+            (productMatch || [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags), v.brand].some((x) => x?.toLowerCase().includes(needle))))
           .sort((a, b) => STOCK_ORDER[a.stock_status] - STOCK_ORDER[b.stock_status] || a.quantity - b.quantity);
         return { product: p, variants };
       })
@@ -211,6 +212,9 @@ export function InventoryView({
                 <Button size="lg" variant="outline" asChild><Link href="/inventory/add"><Camera /> {t("pieces.button")}</Link></Button>
               </>
             )}
+            <Button size="lg" variant="outline" asChild>
+              <Link href="/inventory/racks"><Shirt /> {t("racks.title")}</Link>
+            </Button>
             <Button size="lg" variant="outline" asChild>
               <Link href="/inventory/setup"><Rows3 /> {t("bulk.open")}</Link>
             </Button>
@@ -450,6 +454,7 @@ export function InventoryView({
         defaultStoreId={fixedStoreId || storeId || undefined}
         needsApproval={needsApproval}
         categories={categoryNames}
+        brands={brandList(items)}
       />
       <QuantityDialog
         item={settingQty}

@@ -3,6 +3,7 @@ import { isDemoMode } from "@/lib/mode";
 import { loadInventory } from "@/lib/queries";
 import { AddPiecesView } from "@/components/inventory/add-pieces-view";
 import { DemoAddPiecesPage } from "@/components/demo/demo-pages";
+import { brandList } from "@/lib/brands";
 import { getT } from "@/i18n/server";
 
 export async function generateMetadata() {
@@ -19,6 +20,7 @@ export default async function AddPiecesPage() {
     <AddPiecesView
       stores={stores.filter((s) => s.status !== "closed").map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))}
       categories={categories}
+      brands={brandList(items)}
     />
   );
 }

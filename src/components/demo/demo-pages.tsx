@@ -1,5 +1,6 @@
 "use client";
 
+import { brandList } from "@/lib/brands";
 import { AddPiecesView } from "@/components/inventory/add-pieces-view";
 import { useEffect } from "react";
 import Link from "next/link";
@@ -33,6 +34,9 @@ import { RackView, type SoldInfo } from "@/components/modules/pieces/rack-view";
 import { storeModule } from "@/lib/store-modules";
 import { useActiveStore, useStoreType } from "@/lib/active-store";
 import { RackReport, type ReportPeriod } from "@/components/modules/pieces/rack-report";
+import { RacksView } from "@/components/modules/racks/racks-view";
+import { NewRackPhoto } from "@/components/modules/racks/new-rack-photo";
+import type { RackPhoto } from "@/lib/rack-photos";
 
 // ------------------------------------------------------------- helpers ---
 
@@ -322,7 +326,7 @@ export function DemoAddPiecesPage() {
   const items = visibleItems(state, user);
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
   const stores = inventoryStores(state, user).filter((s) => s.status !== "closed");
-  return <AddPiecesView stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} />;
+  return <AddPiecesView stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} brands={brandList(items)} />;
 }
 
 export function DemoQuickSetupPage() {
@@ -344,4 +348,24 @@ function ReportsInner({ period }: { period: ReportPeriod }) {
     .filter((s) => !s.voided_at && s.created_at >= since && (!activeStoreId || s.store_id === activeStoreId))
     .map(({ item_id, created_at, total_cents, quantity }) => ({ item_id, created_at, total_cents, quantity }));
   return <RackReport items={items} sales={sales} period={period} asOf={new Date(now).toISOString()} />;
+}
+
+function demoRackPhotos(state: DemoState, user: DemoUser): RackPhoto[] {
+  const storeIds = new Set(inventoryStores(state, user).map((s) => s.id));
+  return (state.rackPhotos ?? []).filter((p) => storeIds.has(p.store_id))
+    .sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+
+export function DemoRacksPage({ initialId }: { initialId?: string }) {
+  const { state, user } = useDemoSession();
+  return <RacksView photos={demoRackPhotos(state, user)} items={visibleItems(state, user)} role={user.role} userId={user.id} initialId={initialId} />;
+}
+
+export function DemoNewRackPage({ add }: { add?: string }) {
+  const { state, user } = useDemoSession();
+  const items = visibleItems(state, user);
+  const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
+  const stores = inventoryStores(state, user).filter((s) => s.status !== "closed");
+  const existing = add ? demoRackPhotos(state, user).find((p) => p.id === add) ?? null : null;
+  return <NewRackPhoto key={existing?.id ?? "new"} stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} brands={brandList(items)} existing={existing} />;
 }

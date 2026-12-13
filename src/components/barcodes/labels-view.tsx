@@ -55,7 +55,7 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
       .filter((i) => i.store_id === store && i.sku)
       .filter((i) => !initialColor || (i.color ?? "").toLowerCase() === initialColor.toLowerCase())
       .filter((i) => !initialIds.length || initialIds.includes(i.id))
-      .filter((i) => !needle || [i.name, searchableName(i.color), searchableName(i.size), i.sku, searchableCategory(i.category), searchableTags(i.tags)].some((x) => x?.toLowerCase().includes(needle)))
+      .filter((i) => !needle || [i.name, searchableName(i.color), searchableName(i.size), i.sku, searchableCategory(i.category), searchableTags(i.tags), i.brand].some((x) => x?.toLowerCase().includes(needle)))
       .sort((a, b) => a.name.localeCompare(b.name) || (a.color ?? "").localeCompare(b.color ?? "") || (a.size ?? "").localeCompare(b.size ?? ""));
   }, [items, store, q, initialColor, initialIds]);
 

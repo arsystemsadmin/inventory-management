@@ -16,6 +16,7 @@ import { createInvite, revokeInvite } from "@/app/actions/invites";
 import { closeDay, getDaySummary } from "@/app/actions/closing";
 import { importCardReport } from "@/app/actions/card-import";
 import { addTagOption, getTagOptions, removeTagOption, setStoreType } from "@/app/actions/tags";
+import { createRackPhoto, deleteRackPhoto, saveRackSpots } from "@/app/actions/racks";
 import { safeActions } from "@/lib/safe-call";
 
 /**
@@ -37,6 +38,7 @@ const rawServerActions = {
   getDaySummary, closeDay,
   importCardReport,
   getTagOptions, addTagOption, removeTagOption, setStoreType,
+  createRackPhoto, saveRackSpots, deleteRackPhoto,
 };
 
 export type AppActions = typeof rawServerActions;

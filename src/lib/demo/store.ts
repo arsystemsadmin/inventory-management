@@ -39,6 +39,7 @@ export type DemoState = {
   v: 1;
   /** Added later: missing in older saved demos. */
   tagOptions?: DemoTagOption[];
+  rackPhotos?: (import("@/lib/rack-photos").RackPhoto & { business_id: string })[];
   businesses: DemoBusiness[];
   users: DemoUser[];
   pay: DemoPay[];

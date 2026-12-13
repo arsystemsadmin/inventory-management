@@ -155,7 +155,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     const needle = q.trim().toLowerCase();
     return groupProducts(data.items.filter((i) => i.store_id === storeId))
       .filter((p) => !needle || p.name.toLowerCase().includes(needle) || searchableCategory(p.category).includes(needle)
-        || p.variants.some((v) => [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags)].some((x) => x?.toLowerCase().includes(needle))))
+        || p.variants.some((v) => [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags), v.brand].some((x) => x?.toLowerCase().includes(needle))))
       .sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0) || a.name.localeCompare(b.name));
   }, [data, storeId, q]);
 
@@ -200,7 +200,9 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   };
 
   // Quick setup has its own bottom save bar; selling isn't needed there.
-  const hidden = pathname.startsWith("/inventory/setup") || pathname.startsWith("/inventory/add") || pathname.startsWith("/messages");
+  // On rack photos every item sells by tapping it, and the button would cover the rack.
+  const hidden = pathname.startsWith("/inventory/setup") || pathname.startsWith("/inventory/add") || pathname.startsWith("/messages")
+    || pathname.includes("/inventory/racks");
 
   return (
     <>

@@ -3,10 +3,12 @@
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import { ExternalLink, MapPin, Printer, ShoppingBag, Tag } from "lucide-react";
+import { ExternalLink, MapPin, Pencil, Printer, ShoppingBag, Tag } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { BrandInput } from "@/components/inventory/brand-input";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { TagChips } from "@/components/inventory/tag-picker";
 import { SellDialog } from "@/components/inventory/sell-dialog";
@@ -32,11 +34,13 @@ export const markedDown = (cents: number, pct: number) => Math.max(100, Math.rou
  * One piece, big: everything needed at the rail or the counter. Sell it now,
  * put it in the bag with others, take money off, or note which rack it's on.
  */
-export function PieceSheet({ item, role, sold, onClose }: {
+export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
   item: Item | null;
   role: Role;
   sold?: { at: string; cents: number };
   onClose: () => void;
+  /** Brands already used, offered when editing. */
+  brands?: string[];
 }) {
   const t = useT();
   const lang = useLang();
@@ -47,7 +51,11 @@ export function PieceSheet({ item, role, sold, onClose }: {
   const [pending, start] = useTransition();
   const [location, setLocation] = useState("");
   const [customPrice, setCustomPrice] = useState("");
+  const [editing, setEditing] = useState(false);
+  const [title, setTitle] = useState("");
+  const [brand, setBrand] = useState("");
   useEffect(() => { setLocation(item?.location ?? ""); setCustomPrice(""); }, [item?.id, item?.location]);
+  useEffect(() => { setTitle(item?.name ?? ""); setBrand(item?.brand ?? ""); setEditing(false); }, [item?.id, item?.name, item?.brand]);
 
   if (!item && !selling) return null;
   const days = item ? daysOut(item.created_at) : null;
@@ -69,6 +77,20 @@ export function PieceSheet({ item, role, sold, onClose }: {
       const r = await actions.saveItemEdit({ itemId: item.id, changes: { location: location.trim() } });
       if (!r.ok) { toast.error(r.error); return; }
       toast.success(r.message);
+      refresh();
+    });
+  };
+  const saveDetails = () => {
+    if (!item) return;
+    const changes: { name?: string; brand?: string } = {};
+    if (title.trim() && title.trim() !== item.name) changes.name = title.trim();
+    if (brand.trim() !== (item.brand ?? "")) changes.brand = brand.trim();
+    if (!Object.keys(changes).length) { setEditing(false); return; }
+    start(async () => {
+      const r = await actions.saveItemEdit({ itemId: item.id, changes });
+      if (!r.ok) { toast.error(r.error); return; }
+      toast.success(r.message);
+      setEditing(false);
       refresh();
     });
   };
@@ -95,7 +117,14 @@ export function PieceSheet({ item, role, sold, onClose }: {
             <div className="grid gap-3 px-4 pb-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <DialogTitle className="truncate text-lg"><bdi>{item.name}</bdi></DialogTitle>
+                  {item.brand && <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground" data-testid="piece-brand"><bdi>{item.brand}</bdi></p>}
+                  <DialogTitle className="flex items-center gap-1 text-lg">
+                    <bdi className="truncate">{item.name}</bdi>
+                    <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing} aria-label={t("pieces.details")}
+                      className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="edit-details">
+                      <Pencil className="size-4" />
+                    </button>
+                  </DialogTitle>
                   <DialogDescription className="text-sm">
                     {[categoryLabel(item.category, lang), item.sku].filter(Boolean).join(" · ")}
                   </DialogDescription>
@@ -103,6 +132,24 @@ export function PieceSheet({ item, role, sold, onClose }: {
                 <span className="text-2xl font-bold tabular-nums">{formatMoney(item.price_cents)}</span>
               </div>
               <TagChips tags={item.tags} max={20} />
+
+              {editing && (
+                <form className="grid gap-2 rounded-xl border p-3" onSubmit={(e) => { e.preventDefault(); saveDetails(); }}>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="sheet-title">{t("pieces.titleShort")}</Label>
+                    <Input id="sheet-title" value={title} maxLength={200} dir="auto" onChange={(e) => setTitle(e.target.value)} />
+                  </div>
+                  <div className="grid gap-1.5">
+                    <Label htmlFor="sheet-brand">{t("pieces.brandShort")}</Label>
+                    <BrandInput id="sheet-brand" value={brand} onChange={setBrand} brands={brands} placeholder={t("pieces.brandPlaceholder")} />
+                  </div>
+                  <div className="flex justify-end gap-2">
+                    <Button type="button" variant="ghost" onClick={() => setEditing(false)}>{t("common.cancel")}</Button>
+                    <Button type="submit" disabled={pending || !title.trim()}>{t("common.save")}</Button>
+                  </div>
+                  {role !== "owner" && <p className="text-xs text-muted-foreground">{t("pieces.titleApproval")}</p>}
+                </form>
+              )}
 
               {inStock ? (
                 <div className="grid grid-cols-[1fr_auto] gap-2">

@@ -6,6 +6,7 @@ import { safeActions } from "@/lib/safe-call";
 import { variantLabel } from "@/lib/format";
 import { clientLang, tClient as tr } from "@/i18n/client";
 import { pieceWord, STORE_TYPES, storedCategory } from "@/lib/tags";
+import { newRackPhotoSchema, rackSpotsSchema } from "@/lib/rack-photos";
 import type { AppActions } from "@/lib/actions-context";
 import type { ActionResult } from "@/lib/types";
 import {
@@ -66,13 +67,14 @@ const rawDemoActions: AppActions = {
   async saveItemEdit({ itemId, changes, reason }) {
     const p = itemFields.partial().safeParse(changes);
     if (!p.success) return invalid(p.error);
-    const { image_path, variant_image_path, variation_image_path, tags, location, ...rest } = p.data;
+    const { image_path, variant_image_path, variation_image_path, tags, location, brand, ...rest } = p.data;
     const diff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Record<string, string | number | null>;
     const raw = changes as object;
-    const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; tags?: string[]; location?: string | null } = {};
+    const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; tags?: string[]; location?: string | null; brand?: string | null } = {};
     // Tags and rack location are applied directly, like photos.
     if (tags !== undefined) photo.tags = tags;
     if (location !== undefined) photo.location = location;
+    if (brand !== undefined) photo.brand = brand;
     if ("image_path" in raw) photo.image_path = image_path ?? null;
     if ("variant_image_path" in raw) photo.variant_image_path = variant_image_path ?? null;
     if ("variation_image_path" in raw) photo.variation_image_path = variation_image_path ?? null;
@@ -87,6 +89,7 @@ const rawDemoActions: AppActions = {
       if (!Object.keys(diff).length) {
         if (tags !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied" as const, message: tr("tags.saved") };
         if (location !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied" as const, message: tr("pieces.locationSaved") };
+        if (!["image_path", "variant_image_path", "variation_image_path"].some((k) => k in photo)) return { ok: true, data: "applied" as const, message: tr("toasts.itemUpdated") };
         return { ok: true, data: "applied" as const, message: [photo.image_path, photo.variant_image_path, photo.variation_image_path].some(Boolean) ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved") };
       }
     }
@@ -179,15 +182,21 @@ const rawDemoActions: AppActions = {
     const category = v.category ? storedCategory(v.category) : null;
     return run(() => commit((s) => {
       let name = v.title;
+      const taken = (n: string) => s.items.some((i) => i.store_id === v.store_id && !i.archived && i.name.trim().toLowerCase() === n.toLowerCase() && !i.size && !i.color);
       if (!name) {
         const prefix = `${pieceWord(category, clientLang())} #`;
         const nums = s.items.filter((i) => i.name.startsWith(prefix)).map((i) => Number(i.name.slice(prefix.length)) || 0);
         name = `${prefix}${Math.max(0, ...nums) + 1}`;
+      } else if (taken(name)) {
+        // Same title already in the store: "Wool coat #2".
+        let k = 2;
+        while (taken(`${v.title} #${k}`)) k++;
+        name = `${v.title} #${k}`;
       }
       const item = L.createItem(s, getUserId(), {
         store_id: v.store_id, name, category, sku: null, size: null, color: null, price_cents: v.price_cents,
         cost_cents: v.cost_cents, quantity: v.quantity, low_stock_threshold: 0, image_path: v.image_path,
-        variant_image_path: null, variation_image_path: null, tags: v.tags ?? [], location: v.location ?? null,
+        variant_image_path: null, variation_image_path: null, tags: v.tags ?? [], location: v.location ?? null, brand: v.brand ?? null,
       });
       return { id: item.id, name: item.name, sku: item.sku };
     }));
@@ -222,6 +231,34 @@ const rawDemoActions: AppActions = {
       const st = s.stores.find((x) => x.id === storeId && x.business_id === u!.business_id);
       if (st) st.store_type = type;
     }), tr("storeType.saved"));
+    return r.ok ? { ok: true, message: r.message } : r;
+  },
+  async createRackPhoto(input) {
+    const p = newRackPhotoSchema.safeParse(input);
+    const u = me();
+    if (!p.success || !u) return { ok: false, error: tr("errors.invalidInput") };
+    const st = getState().stores.find((s) => s.id === p.data.store_id && s.business_id === u.business_id);
+    if (!st) return { ok: false, error: tr("errors.invalidStore") };
+    const row = { id: crypto.randomUUID(), business_id: u.business_id, ...p.data, spots: [], created_by: u.id, created_at: new Date().toISOString() };
+    return run(() => commit((s) => { s.rackPhotos = [...(s.rackPhotos ?? []), row]; return { id: row.id }; }));
+  },
+  async saveRackSpots({ id, spots }) {
+    const p = rackSpotsSchema.safeParse(spots);
+    const u = me();
+    if (!p.success || !u) return { ok: false, error: tr("errors.invalidInput") };
+    const st = getState();
+    const photo = (st.rackPhotos ?? []).find((x) => x.id === id && x.business_id === u.business_id);
+    if (!photo) return { ok: false, error: tr("errors.invalidRequest") };
+    if (p.data.some((sp) => !st.items.some((i) => i.id === sp.item_id && i.store_id === photo.store_id))) return { ok: false, error: tr("errors.ITEM_NOT_FOUND") };
+    const r = run(() => commit((s) => { const ph = (s.rackPhotos ?? []).find((x) => x.id === id); if (ph) ph.spots = p.data; }));
+    return r.ok ? { ok: true } : r;
+  },
+  async deleteRackPhoto(id) {
+    const u = me();
+    if (!u) return { ok: false, error: tr("errors.NOT_AUTHENTICATED") };
+    const photo = (getState().rackPhotos ?? []).find((x) => x.id === id && x.business_id === u.business_id);
+    if (!photo || (!L.isOwner(u) && photo.created_by !== u.id)) return { ok: false, error: tr("errors.OWNER_ONLY") };
+    const r = run(() => commit((s) => { s.rackPhotos = (s.rackPhotos ?? []).filter((x) => x.id !== id); }), tr("racks.deleted"));
     return r.ok ? { ok: true, message: r.message } : r;
   },
   async createInvite() { return { ok: false, error: tr("invites.notInDemo") }; },

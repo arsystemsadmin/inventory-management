@@ -15,6 +15,7 @@ import { CollapsibleSection } from "@/components/ui/collapsible-section";
 import { UnmatchedPayments } from "@/components/sales/unmatched-payments";
 import { ReceiptButton } from "@/components/sales/receipt-dialog";
 import { SaleChangeButton } from "@/components/sales/sale-change-dialog";
+import { SalesExport } from "@/components/export/sales-export";
 import type { SaleRefund } from "@/lib/sale-change";
 import type { ReceiptInfo } from "@/lib/receipts/types";
 import type { PaymentEvent } from "@/lib/payments/types";
@@ -185,11 +186,21 @@ export function SalesView({
           <option value="lowest">{t("sales.sort_lowest")}</option>
         </NativeSelect>
       </div>
-      {filtersOn && (
-        <button type="button" onClick={clear} className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground underline">
-          <X className="size-3.5" /> {t("sales.clearFilters")}
-        </button>
-      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <SalesExport rows={list} storeNames={storeName} peopleNames={peopleNames}
+          scope={`${shownStore ? storeName.get(shownStore) ?? "" : t("common.allStores")} · ${t(`sales.range_${shownRange}`)}`}
+          filters={[
+            ...(q.trim() ? [`“${q.trim()}”`] : []),
+            ...(seller ? [`${t("sales.seller")}: ${peopleNames[seller] ?? "—"}`] : []),
+            ...(payment ? [t(`payment.${payment}`)] : []),
+            ...(status !== "active" ? [t(`sales.status_${status}`)] : []),
+          ]} />
+        {filtersOn && (
+          <button type="button" onClick={clear} className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground underline">
+            <X className="size-3.5" /> {t("sales.clearFilters")}
+          </button>
+        )}
+      </div>
 
       <UnmatchedPayments events={unmatched} terminalNames={terminalNames} />
       {isOwner && (

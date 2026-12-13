@@ -3,7 +3,7 @@
 import { brandList } from "@/lib/brands";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { AlertTriangle, Camera, ChevronDown, ChevronRight, PackagePlus, Plus, Rows3, Search, Barcode, Shirt } from "lucide-react";
+import { AlertTriangle, Camera, Plus, Rows3, Search, Barcode, Shirt } from "lucide-react";
 import { categoryKey, categoryLabel, hasTag, isPiecesStore, searchableCategory, searchableTags, tagKey, tagLabel, toggleTag } from "@/lib/tags";
 import { TagChips } from "@/components/inventory/tag-picker";
 import { useStoreType } from "@/lib/plan-context";
@@ -19,6 +19,7 @@ import { SellDialog } from "./sell-dialog";
 import { ItemFormDialog } from "./item-form-dialog";
 import { ItemThumb } from "./item-thumb";
 import { QuantityDialog } from "./quantity-dialog";
+import { RestockExport } from "@/components/export/restock-export";
 import { colorHref, colorKey, productHref } from "@/lib/product-links";
 import { useActiveStore } from "@/lib/active-store";
 import { useLang, useT } from "@/i18n/client";
@@ -32,6 +33,18 @@ export type InventoryStore = { id: string; business_id: string; name: string; in
  * variations (size/color) underneath. Selling starts from the product and
  * asks only which variation and how many.
  */
+const LEVEL_TILE: Record<"OUT" | "CRITICAL" | "LOW", string> = {
+  OUT: "border-red-600 bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-100",
+  CRITICAL: "border-orange-400 bg-orange-50 text-orange-900 dark:bg-orange-950 dark:text-orange-100",
+  LOW: "border-amber-300 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100",
+};
+const LEVEL_CHIP: Record<StockStatus, string> = {
+  OUT: "border-red-600 bg-red-600 text-white",
+  CRITICAL: "border-orange-400 bg-orange-100 text-orange-900",
+  LOW: "border-amber-300 bg-amber-50 text-amber-900",
+  OK: "border-border bg-background",
+};
+
 export function InventoryView({
   items, stores, role, fixedStoreId, initialStatus,
 }: {
@@ -116,7 +129,7 @@ export function InventoryView({
 
   // Restock list: every variation that's out, critical or low (never removed
   // items), grouped by product, worst first. Store, category and search apply.
-  const restock = useMemo(() => {
+  const restockAll = useMemo(() => {
     const needle = q.trim().toLowerCase();
     const active = items.filter((i) => (storeId ? i.store_id === storeId : true) && !i.archived);
     return groupProducts(active)
@@ -135,12 +148,12 @@ export function InventoryView({
         || a.product.name.localeCompare(b.product.name));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [items, storeId, category, q, tagFilter]);
-  const restockCount = restock.reduce((n, r) => n + r.variants.length, 0);
-  // Restock products start collapsed; open one to see its colors and sizes.
-  const [restockOpen, setRestockOpen] = useState<Set<string>>(new Set());
-  const toggleRestock = (key: string) =>
-    setRestockOpen((prev) => { const n = new Set(prev); if (n.has(key)) n.delete(key); else n.add(key); return n; });
-  const allRestockOpen = restock.length > 0 && restock.every((r) => restockOpen.has(r.product.key));
+  const restockCount = restockAll.reduce((n, r) => n + r.variants.length, 0);
+  // Tap a level tile (out / critical / low) to see only those.
+  const [restockLevel, setRestockLevel] = useState<StockStatus | "">("");
+  const restock = useMemo(() => !restockLevel ? restockAll
+    : restockAll.map((r) => ({ ...r, variants: r.variants.filter((v) => v.stock_status === restockLevel) })).filter((r) => r.variants.length > 0),
+  [restockAll, restockLevel]);
 
   // Per color: name, whether every size is out, whether some are, whether any are low.
   const colorSummary = (variants: Item[]) => {
@@ -265,83 +278,91 @@ export function InventoryView({
       </div>
 
       {view === "restock" ? (
-        restock.length === 0 ? (
+        restockAll.length === 0 ? (
           <div className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">
             {q.trim() || category ? t("inventory.noMatch") : t("inventory.restockEmpty")}
           </div>
         ) : (
-          <div className="grid gap-3">
-            <div className="flex items-start justify-between gap-3">
-              <p className="text-sm text-muted-foreground">{t("inventory.restockNote")}</p>
-              <button type="button" className="shrink-0 text-sm font-medium underline"
-                onClick={() => setRestockOpen(allRestockOpen ? new Set() : new Set(restock.map((r) => r.product.key)))}>
-                {allRestockOpen ? t("inventory.collapseAll") : t("inventory.expandAll")}
-              </button>
+          <div className="grid gap-3" data-testid="restock">
+            {/* At a glance: how bad it is. Tap a level to see only that. */}
+            <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("inventory.restockTab")}>
+              {(["OUT", "CRITICAL", "LOW"] as const).map((lv) => {
+                const n = restockAll.reduce((k, r) => k + r.variants.filter((v) => v.stock_status === lv).length, 0);
+                return (
+                  <button key={lv} type="button" aria-pressed={restockLevel === lv} disabled={n === 0}
+                    onClick={() => setRestockLevel(restockLevel === lv ? "" : lv)} data-testid={`restock-level-${lv}`}
+                    className={cn("grid justify-items-start rounded-xl border-2 px-3 py-2 text-start transition-colors disabled:opacity-40",
+                      LEVEL_TILE[lv], restockLevel === lv ? "ring-2 ring-foreground ring-offset-2 ring-offset-background" : "")}>
+                    <span className="text-2xl font-bold tabular-nums leading-tight">{n}</span>
+                    <span className="text-xs font-semibold">{t(`stock.${lv}`)}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <p className="flex-1 text-sm text-muted-foreground">{t("inventory.restockTap")}</p>
+              <RestockExport items={restock.flatMap((r) => r.variants)}
+                storeNames={new Map(stores.map((x) => [x.id, x.name]))}
+                scope={storeId ? storeById.get(storeId)?.name ?? "" : t("common.allStores")} />
             </div>
             <ul className="grid gap-2">
               {restock.map(({ product: p, variants }) => {
                 const store = storeById.get(p.store_id);
                 const closed = store?.status === "closed";
-                const isOpen = q.trim() !== "" || restockOpen.has(p.key);
                 const outN = variants.filter((v) => v.quantity <= 0).length;
                 const lowN = variants.length - outN;
-                // Group by color (worst colors first, sizes in size order inside).
+                // One line per color (worst first), sizes in size order.
                 const colorMap = new Map<string, Item[]>();
                 for (const v of variants) {
                   const k = colorKey(v.color);
                   const list = colorMap.get(k);
                   if (list) list.push(v); else colorMap.set(k, [v]);
                 }
-                const colors = [...colorMap.values()].map((vs) => [...vs].sort(sortVariants));
+                const colors = [...colorMap.values()].map((vs) => [...vs].sort(sortVariants))
+                  .sort((x, y) => Math.min(...x.map((v) => STOCK_ORDER[v.stock_status])) - Math.min(...y.map((v) => STOCK_ORDER[v.stock_status])));
                 return (
-                  <li key={p.key} className="overflow-hidden rounded-xl border bg-card">
-                    <button type="button" aria-expanded={isOpen} onClick={() => toggleRestock(p.key)}
-                      className="flex w-full items-center gap-3 p-3 text-start">
+                  <li key={p.key} className="rounded-xl border bg-card" data-testid="restock-product">
+                    <div className="flex items-start gap-3 p-3 pb-2">
                       <ItemThumb path={p.image_path} alt={p.name} className="size-12 shrink-0" />
-                      <div className="grid min-w-0 flex-1 gap-0.5">
-                        <bdi className="truncate font-semibold">{p.name}</bdi>
+                      <div className="grid min-w-0 flex-1 gap-1">
+                        <Link href={productHref(p.variants[0].id)} className="break-words font-semibold hover:underline"><bdi>{p.name}</bdi></Link>
                         <div className="flex flex-wrap items-center gap-1.5 text-xs">
                           {outN > 0 && <span className="rounded bg-red-600 px-1.5 py-0.5 font-semibold text-white">{t("inventory.outCount", { count: outN })}</span>}
                           {lowN > 0 && <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-900">{t("inventory.lowCount", { count: lowN })}</span>}
-                          <span className="truncate text-muted-foreground">
-                            {[t("inventory.colors", { count: colors.length }), !fixedStoreId && stores.length > 1 ? store?.name : null].filter(Boolean).join(" · ")}
-                          </span>
+                          {!fixedStoreId && !storeId && stores.length > 1 && store && <span className="text-muted-foreground">{store.name}</span>}
                         </div>
                       </div>
-                      <ChevronDown className={cn("size-5 shrink-0 text-muted-foreground transition-transform", isOpen && "rotate-180")} aria-hidden />
-                    </button>
-                    {isOpen && (
-                      <ul className="divide-y border-t">
-                        {colors.map((vs) => {
-                          const c = vs[0];
-                          return (
-                            <li key={colorKey(c.color)} className="bg-muted/20">
-                              <Link href={colorHref(c.id)} className="flex items-center gap-2.5 px-3 pt-2 pb-1 hover:underline">
-                                <ItemThumb path={c.variant_image_path ?? c.variation_image_path ?? p.image_path} alt={p.name} className="size-8" />
-                                <bdi className="min-w-0 truncate text-sm font-semibold">{names.color(c.color) || t("common.noColor")}</bdi>
-                                <ChevronRight className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" aria-hidden />
+                    </div>
+                    <ul className="grid gap-2 px-3 pb-3">
+                      {colors.map((vs) => {
+                        const c = vs[0];
+                        const hasColor = !!c.color;
+                        return (
+                          <li key={colorKey(c.color)} className="grid gap-1.5 sm:grid-cols-[9rem_1fr] sm:items-center">
+                            {hasColor ? (
+                              <Link href={colorHref(c.id)} className="flex min-w-0 items-center gap-1.5 text-sm font-medium hover:underline">
+                                <ItemThumb path={c.variant_image_path ?? c.variation_image_path ?? p.image_path} alt="" className="size-6" />
+                                <bdi className="break-words">{names.colorAmong(c.color, p.variants.map((v) => v.color))}</bdi>
                               </Link>
-                              <ul className="pb-1.5">
-                                {vs.map((v) => (
-                                  <li key={v.id} className="flex items-center gap-2 py-1 ps-3 pe-3 sm:ps-14">
-                                    <span className="min-w-10 rounded border bg-background px-1.5 py-0.5 text-center text-sm font-bold">{v.size ?? t("inventory.oneSize")}</span>
-                                    <span className="min-w-0 flex-1 truncate text-xs text-muted-foreground">
-                                      {t("inventory.leftOf", { count: v.quantity, threshold: v.low_stock_threshold })}
-                                    </span>
-                                    <StockBadge status={v.stock_status} />
-                                    {!closed && (
-                                      <Button size="sm" variant="outline" onClick={() => setSettingQty(v)} aria-label={`${t("inventory.addStock")} ${names.variant(v.size, v.color)}`}>
-                                        <PackagePlus /> <span className="hidden min-[400px]:inline">{t("inventory.addStock")}</span>
-                                      </Button>
-                                    )}
-                                  </li>
-                                ))}
-                              </ul>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
+                            ) : <span className="hidden sm:block" />}
+                            <div className="flex flex-wrap gap-1.5">
+                              {vs.map((v) => {
+                                const label = `${names.variant(v.size, v.color) || t("common.standard")} · ${t("common.left", { count: v.quantity })}`;
+                                return (
+                                  <button key={v.id} type="button" disabled={closed} onClick={() => setSettingQty(v)}
+                                    aria-label={`${t("inventory.addStock")}: ${p.name} ${label}`} title={t("inventory.leftOf", { count: v.quantity, threshold: v.low_stock_threshold })}
+                                    data-testid="restock-chip"
+                                    className={cn("grid min-w-14 justify-items-center rounded-lg border-2 px-2 py-1 leading-tight transition-transform active:scale-95 disabled:cursor-default", LEVEL_CHIP[v.stock_status])}>
+                                    <span className="text-sm font-bold">{v.size || t("inventory.oneSize")}</span>
+                                    <span className="text-[11px] font-semibold tabular-nums">{t("common.left", { count: v.quantity })}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </li>
                 );
               })}

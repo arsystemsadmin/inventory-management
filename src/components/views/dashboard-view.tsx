@@ -129,7 +129,7 @@ export function DashboardView({
                 {sortedAlerts.map((i) => (
                   <li key={i.id} className="flex items-center justify-between gap-2 py-2">
                     <Link href={`/stores/${i.store_id}`} className="min-w-0">
-                      <div className="truncate font-medium">{i.name}{names.variant(i.size, i.color) && <span className="text-muted-foreground"> · {names.variant(i.size, i.color)}</span>}</div>
+                      <div className="break-words font-medium"><bdi>{i.name}</bdi>{names.variant(i.size, i.color) && <span className="text-muted-foreground"> · <bdi>{names.variant(i.size, i.color)}</bdi></span>}</div>
                       <div className="text-xs text-muted-foreground">{storeName.get(i.store_id)} · {t("dashboard.alertAt", { count: i.low_stock_threshold })}</div>
                     </Link>
                     <div className="flex shrink-0 items-center gap-2"><span className="font-semibold">{i.quantity}</span><StockBadge status={i.stock_status} /></div>
@@ -148,7 +148,7 @@ export function DashboardView({
                 {recent.map((s) => (
                   <li key={s.id} className="flex items-center justify-between gap-2 py-2">
                     <div className="min-w-0">
-                      <div className="truncate font-medium">{s.quantity} × {s.item_name}{names.variant(s.size, s.color) && ` (${names.variant(s.size, s.color)})`}</div>
+                      <div className="break-words font-medium">{s.quantity} × <bdi>{s.item_name}</bdi>{names.variant(s.size, s.color) && <span className="text-muted-foreground"> · <bdi>{names.variant(s.size, s.color)}</bdi></span>}</div>
                       <div className="text-xs text-muted-foreground">{storeName.get(s.store_id)} · {peopleNames[s.sold_by]} · <LocalTime iso={s.created_at} mode="time" /></div>
                     </div>
                     <div className="flex shrink-0 flex-col items-end gap-0.5">

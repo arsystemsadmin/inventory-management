@@ -30,6 +30,7 @@ import {
 import type { DemoState, DemoUser } from "@/lib/demo/store";
 import type { ShiftWithPay } from "@/lib/time";
 import { STOCK_STATUSES, type StockStatus } from "@/lib/types";
+import { isPiecesStore, type StoreType } from "@/lib/tags";
 import { DemoLoading, demoSignOut, useDemoSession } from "./demo-shell";
 import { useT } from "@/i18n/client";
 import { RackView, type SoldInfo } from "@/components/modules/pieces/rack-view";
@@ -89,7 +90,8 @@ export function DemoHome() {
 export function DemoStoresPage() {
   const { state, user, now } = useDemoSession();
   const alerts: Record<string, number> = {};
-  visibleItems(state, user).filter((i) => !i.archived && i.stock_status !== "OK")
+  const pieces = piecesStoreIds(state, user);
+  visibleItems(state, user).filter((i) => !i.archived && i.stock_status !== "OK" && !pieces.has(i.store_id))
     .forEach((i) => { alerts[i.store_id] = (alerts[i.store_id] ?? 0) + 1; });
   return <StoresView stores={visibleStores(state, user)} summary={salesSummary(state, user, now)} alertCounts={alerts} isOwner={isOwner(user)} />;
 }
@@ -215,6 +217,13 @@ function EmployeesInner() {
 export function DemoDashboardPage() {
   return <OwnerOnly><DashboardInner /></OwnerOnly>;
 }
+/** Stores of one-of-a-kind pieces: a sold piece there isn't a stock alert. */
+function piecesStoreIds(state: DemoState, user: DemoUser) {
+  const biz = state.businesses.find((b) => b.id === user.business_id)?.store_type ?? "catalog";
+  return new Set(state.stores.filter((st) => st.business_id === user.business_id
+    && isPiecesStore((st.store_type ?? biz) as StoreType)).map((st) => st.id));
+}
+
 function DashboardInner() {
   const { state, user, now } = useDemoSession();
   const week = periodStart("week", new Date(now)).toISOString();
@@ -222,7 +231,7 @@ function DashboardInner() {
   return (
     <DashboardView
       summary={salesSummary(state, user, now)}
-      alerts={visibleItems(state, user).filter((i) => !i.archived && i.stock_status !== "OK")}
+      alerts={visibleItems(state, user).filter((i) => !i.archived && i.stock_status !== "OK" && !piecesStoreIds(state, user).has(i.store_id))}
       openShifts={shifts.filter((t) => t.is_open)}
       weekPayrollCents={shifts.filter((t) => t.clock_in >= week).reduce((n, t) => n + t.amount_cents, 0)}
       pendingApprovals={visibleApprovals(state, user).filter((r) => r.status === "pending").length}

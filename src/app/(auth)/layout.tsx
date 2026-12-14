@@ -1,9 +1,12 @@
+import { redirect } from "next/navigation";
+import { isPitchDemo } from "@/lib/demo/pitch-flag";
 import { ArSystemsSignature, BrandMark } from "@/components/brand";
 import { supabaseConfigured } from "@/lib/supabase/config";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { getT } from "@/i18n/server";
 
 export default async function AuthLayout({ children }: { children: React.ReactNode }) {
+  if (isPitchDemo) redirect("/try");
   const t = await getT();
   return (
     <main className="relative min-h-dvh flex flex-col items-center justify-center px-4 py-10 bg-muted/40">

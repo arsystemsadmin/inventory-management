@@ -7,6 +7,7 @@ import { DashboardView, type DashboardSummary } from "@/components/views/dashboa
 import { PAY_REFRESH_MS, type ShiftWithPay } from "@/lib/time";
 import type { Item, Sale } from "@/lib/types";
 import { getT } from "@/i18n/server";
+import { isPiecesStore, type StoreType } from "@/lib/tags";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -20,7 +21,7 @@ export default async function DashboardPage() {
   const { data: weekStart } = await supabase.rpc("business_period_start", { p_period: "week" });
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
 
-  const [summaryRes, alertsRes, openRes, payrollRes, pendingRes, recentRes, peopleRes] = await Promise.all([
+  const [summaryRes, alertsRes, openRes, payrollRes, pendingRes, recentRes, peopleRes, storesRes, bizRes] = await Promise.all([
     supabase.rpc("sales_summary"),
     supabase.from("items_with_status").select("*").eq("archived", false).neq("stock_status", "OK").limit(200),
     supabase.from("time_entries_with_pay").select("*").eq("is_open", true),
@@ -28,13 +29,19 @@ export default async function DashboardPage() {
     supabase.from("approval_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
     supabase.from("sales").select("*").is("voided_at", null).order("created_at", { ascending: false }).limit(10),
     supabase.from("profiles").select("id, full_name"),
+    supabase.from("stores").select("id, store_type"),
+    supabase.from("businesses").select("store_type").eq("id", profile.business_id).maybeSingle(),
   ]);
+  // A sold one-of-a-kind piece (vintage, jewelry…) isn't something to restock.
+  const piecesStores = new Set(((storesRes.data ?? []) as { id: string; store_type?: string | null }[])
+    .filter((st) => isPiecesStore((st.store_type ?? bizRes.data?.store_type ?? "catalog") as StoreType)).map((st) => st.id));
+  const alerts = ((alertsRes.data ?? []) as Item[]).filter((i) => !piecesStores.has(i.store_id));
 
   return (
     <>
       <DashboardView
         summary={(summaryRes.data ?? []) as DashboardSummary[]}
-        alerts={(alertsRes.data ?? []) as Item[]}
+        alerts={alerts}
         openShifts={(openRes.data ?? []) as ShiftWithPay[]}
         weekPayrollCents={((payrollRes.data ?? []) as { amount_cents: number }[]).reduce((n, p) => n + Number(p.amount_cents), 0)}
         pendingApprovals={pendingRes.count ?? 0}

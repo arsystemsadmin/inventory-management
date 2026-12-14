@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { isPitchDemo } from "@/lib/demo/pitch-flag";
 import {
   ArrowRight, Bell, Check, Boxes, Clock, Layers, Lock, Package, Plus, ScanBarcode, ShieldCheck, Shirt, Smartphone,
   Store, TrendingUp, Truck, UserCog, Users, Wallet, WifiOff, CreditCard, FileDown, Coffee, Eye,
@@ -61,6 +63,7 @@ const NEXT = [[ScanBarcode, "barcode"], [WifiOff, "offline"], [CreditCard, "card
 const FAQ = ["training", "phones", "lastOne", "prices", "pay", "separate", "internet", "start"] as const;
 
 export default async function LandingPage() {
+  if (isPitchDemo) redirect("/try");
   const t = await getT();
   return (
     <div className="landing min-h-dvh">

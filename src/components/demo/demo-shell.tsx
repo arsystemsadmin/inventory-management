@@ -14,6 +14,8 @@ import { setSessionUser, tick, useDemo, type DemoState, type DemoUser } from "@/
 import { formatMoney, isolate, variantLabel } from "@/lib/format";
 import { PAY_REFRESH_MS } from "@/lib/time";
 import { clientLang, tClient } from "@/i18n/client";
+import { isPitchDemo } from "@/lib/demo/pitch";
+import { PitchBar } from "./pitch-bar";
 
 // Set while signing out, so the "no session -> login?next=" redirect doesn't race it.
 let signingOut = false;
@@ -22,7 +24,7 @@ let signingOut = false;
 export function demoSignOut(go: (href: string) => void) {
   signingOut = true;
   setSessionUser(null);
-  go("/login");
+  go(isPitchDemo ? "/try" : "/login");
 }
 
 type DemoCtx = { state: DemoState; user: DemoUser; now: number };
@@ -62,7 +64,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
   const user = snap ? currentUser(snap.state, snap.userId) : null;
 
   useEffect(() => {
-    if (snap && !user && !signingOut) router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+    if (snap && !user && !signingOut) router.replace(isPitchDemo ? "/try" : `/login?next=${encodeURIComponent(pathname)}`);
   }, [snap, user, router, pathname]);
 
   useEffect(() => {
@@ -112,11 +114,11 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
               })}
             />
           }
-          banner={
+          banner={isPitchDemo ? <PitchBar /> : (
             <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs text-amber-900">
               {tClient("demo.banner")}
             </div>
-          }
+          )}
         >
           {children}
         </AppShellView>

@@ -6,6 +6,7 @@ import { DemoStoresPage } from "@/components/demo/demo-pages";
 import { StoresView, type StoreTodaySummary } from "@/components/views/stores-view";
 import type { Store } from "@/lib/types";
 import { getT } from "@/i18n/server";
+import { isPiecesStore, type StoreType } from "@/lib/tags";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -22,7 +23,9 @@ export default async function StoresPage() {
     supabase.from("items_with_status").select("store_id").eq("archived", false).neq("stock_status", "OK"),
   ]);
   const alerts: Record<string, number> = {};
-  (alertRows ?? []).forEach((r) => { alerts[r.store_id] = (alerts[r.store_id] ?? 0) + 1; });
+  // A sold one-of-a-kind piece (vintage, jewelry…) isn't something to restock.
+  const pieces = new Set((stores ?? []).filter((st) => isPiecesStore((st.store_type ?? "catalog") as StoreType)).map((st) => st.id));
+  (alertRows ?? []).forEach((r) => { if (!pieces.has(r.store_id)) alerts[r.store_id] = (alerts[r.store_id] ?? 0) + 1; });
   return (
     <>
       <StoresView stores={(stores ?? []) as Store[]} summary={(summary ?? []) as StoreTodaySummary[]}

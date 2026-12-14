@@ -304,6 +304,9 @@ export function InventoryView({
               <RestockExport items={restock.flatMap((r) => r.variants)}
                 storeNames={new Map(stores.map((x) => [x.id, x.name]))}
                 scope={storeId ? storeById.get(storeId)?.name ?? "" : t("common.allStores")} />
+              <Button asChild variant="outline" size="sm">
+                <Link href={`/sales/restock?${new URLSearchParams({ store: storeId ?? "", period: "shift" })}`}>{t("soldRestock.button")}</Link>
+              </Button>
             </div>
             <ul className="grid gap-2">
               {restock.map(({ product: p, variants }) => {

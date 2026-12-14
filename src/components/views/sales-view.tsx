@@ -4,7 +4,7 @@ import { useMemo, useState, useTransition } from "react";
 import { useLoadingWhile } from "@/lib/nav-progress";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { FileUp, Search, X } from "lucide-react";
+import { FileUp, PackagePlus, Search, X } from "lucide-react";
 import { LocalTime } from "@/components/local-time";
 import { SaleRowActions } from "@/components/sales/sale-row-actions";
 import { PaymentBadge } from "@/components/sales/payment-badge";
@@ -187,6 +187,11 @@ export function SalesView({
         </NativeSelect>
       </div>
       <div className="flex flex-wrap items-center gap-3">
+        <Button asChild variant="outline" size="sm">
+          <Link href={`/sales/restock?${new URLSearchParams({ store: shownStore, period: shownRange })}`} data-testid="sold-restock-link">
+            <PackagePlus /> {t("soldRestock.button")}
+          </Link>
+        </Button>
         <SalesExport rows={list} storeNames={storeName} peopleNames={peopleNames}
           scope={`${shownStore ? storeName.get(shownStore) ?? "" : t("common.allStores")} · ${t(`sales.range_${shownRange}`)}`}
           filters={[

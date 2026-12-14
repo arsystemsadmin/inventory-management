@@ -13,6 +13,8 @@ import { DashboardView, type DashboardSummary } from "@/components/views/dashboa
 import { PayrollView, type PayrollRow } from "@/components/views/payroll-view";
 import { isYmd } from "@/lib/dates";
 import { SalesView } from "@/components/views/sales-view";
+import { SoldRestockView } from "@/components/views/sold-restock-view";
+import { dayWindow, inWindows, lastShiftWindows, type SoldPeriod, type SoldWindow } from "@/lib/sold-restock";
 import { parseSalesRange, salesRangeStart } from "@/lib/sales-range";
 import { StoreDetailView } from "@/components/views/store-detail-view";
 import { StoresView } from "@/components/views/stores-view";
@@ -368,4 +370,22 @@ export function DemoNewRackPage({ add }: { add?: string }) {
   const stores = inventoryStores(state, user).filter((s) => s.status !== "closed");
   const existing = add ? demoRackPhotos(state, user).find((p) => p.id === add) ?? null : null;
   return <NewRackPhoto key={existing?.id ?? "new"} stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} brands={brandList(items)} existing={existing} />;
+}
+
+export function DemoSoldRestockPage({ store, period, from, to }: { store?: string; period: SoldPeriod; from?: string; to?: string }) {
+  const { state, user, now } = useDemoSession();
+  const at = new Date(now);
+  const timeZone = state.businesses.find((b) => b.id === user.business_id)?.timezone || "Asia/Jerusalem";
+  const stores = inventoryStores(state, user);
+  const ids = new Set(store ? [store] : stores.map((s) => s.id));
+  const windows: SoldWindow[] = period === "shift"
+    ? lastShiftWindows(state.shifts.filter((e) => e.business_id === user.business_id && ids.has(e.store_id)), at)
+    : period === "closed" ? []
+    : [{ store_id: store ?? null, ...dayWindow(period, timeZone, at, from, to) }];
+  const sales = visibleSales(state, user).filter((s) => ids.has(s.store_id) && inWindows(s, windows));
+  const sold = new Set(sales.map((s) => s.item_id));
+  return (
+    <SoldRestockView sales={sales} items={visibleItems(state, user).filter((i) => sold.has(i.id))} stores={stores}
+      store={store} period={period} windows={windows} timeZone={timeZone} from={from} to={to} isOwner={isOwner(user)} />
+  );
 }

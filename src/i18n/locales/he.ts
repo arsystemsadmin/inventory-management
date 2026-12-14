@@ -567,6 +567,11 @@ const he = {
     colSold: "נמכר", colRevenue: "מכירות", colLeft: "נשאר עכשיו",
   },
   export: {
+    advanced: "הגדרות מתקדמות", fields: "עמודות בקובץ", fieldsNote: "בחרו מה ייכנס לקובץ.",
+    fieldsPicked: "{{picked}} מתוך {{count}} עמודות", fieldsReset: "חזרה לברירת המחדל",
+    f: { name: "שם", variation: "וריאציה", color: "צבע", size: "מידה", left: "כמות שנשארה", store: "חנות",
+      sku: "מק״ט", brand: "מותג", category: "קטגוריה", location: "מיקום", price: "מחיר", sold: "נמכר", revenue: "מכירות",
+      status: "מצב מלאי", alertAt: "התראה מ-", toOrder: "להזמין" },
     button: "ייצוא", format: "סוג קובץ", pdf: "PDF", image: "תמונה", csv: "CSV",
     search: "חיפוש מוצר", all: "הכול", none: "כלום", nothing: "אין התאמות.",
     variations: "{{picked}} מתוך {{count}} וריאציות", selected: "נבחרו {{picked}} מתוך {{count}}",

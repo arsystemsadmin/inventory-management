@@ -133,8 +133,33 @@ export function SoldRestockView({ sales, items, stores, store, period, windows, 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, lang, t, names, manyStores, storeName]);
 
-  const build = (ids: Set<string>): Report => {
+  // Columns that can go into the file; the default set is what's needed to restock.
+  const num = (n: number | null | undefined): Cell => (n == null ? { text: "—", csv: "" } : { text: String(n), csv: n });
+  const FIELDS: { key: string; on?: boolean; column: Report["columns"][number]; cell: (l: SoldLine) => Cell }[] = [
+    { key: "store", column: { label: t("export.f.store"), width: 1.2 }, cell: (l) => storeName.get(l.store_id) ?? "" },
+    { key: "name", on: true, column: { label: t("export.f.name"), width: 1.8 }, cell: (l) => l.name },
+    { key: "variation", on: true, column: { label: t("export.f.variation"), width: 1.4 }, cell: (l) => variation(l) },
+    { key: "color", on: true, column: { label: t("export.f.color"), width: 1 }, cell: (l) => names.color(l.color) || "" },
+    { key: "size", on: true, column: { label: t("export.f.size"), width: 0.6 }, cell: (l) => names.size(l.size) || "" },
+    { key: "left", on: true, column: { label: t("export.f.left"), align: "end", width: 0.8 }, cell: (l) => num(l.item?.quantity) },
+    { key: "sku", column: { label: t("export.f.sku"), width: 1.5 }, cell: (l) => l.item?.sku ?? "" },
+    { key: "brand", column: { label: t("export.f.brand"), width: 1 }, cell: (l) => l.item?.brand ?? "" },
+    { key: "category", column: { label: t("export.f.category"), width: 1 }, cell: (l) => l.item?.category ?? "" },
+    { key: "location", column: { label: t("export.f.location"), width: 0.9 }, cell: (l) => l.item?.location ?? "" },
+    { key: "price", column: { label: t("export.f.price"), align: "end", width: 0.9 }, cell: (l) => (l.item ? money(l.item.price_cents) : "") },
+    { key: "sold", column: { label: t("export.f.sold"), align: "end", width: 0.6 }, cell: (l) => num(l.sold) },
+    { key: "revenue", column: { label: t("export.f.revenue"), align: "end", width: 0.9 }, cell: (l) => money(l.revenue) },
+    { key: "status", column: { label: t("export.f.status"), width: 0.9 }, cell: (l) => (l.item ? t(`stock.${l.item.stock_status}`) : t("soldRestock.gone")) },
+    { key: "alertAt", column: { label: t("export.f.alertAt"), align: "end", width: 0.7 }, cell: (l) => num(l.item?.low_stock_threshold) },
+    { key: "toOrder", column: { label: t("export.f.toOrder"), align: "end", width: 0.8 }, cell: (l) => (l.suggested ? num(l.suggested) : { text: "", csv: "" }) },
+  ];
+  // Stable while the dialog is open, so ticked columns aren't reset.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const exportFields = useMemo(() => FIELDS.map((f) => ({ key: f.key, label: f.column.label, on: f.on })), [t]);
+
+  const build = (ids: Set<string>, keys: Set<string>): Report => {
     const picked = shown.filter((l) => ids.has(keyOf(l))).sort(order);
+    const cols = FIELDS.filter((f) => keys.has(f.key));
     return {
       title: t("soldRestock.title"),
       subtitle: [scope, periodLabel(period), ...windowsText],
@@ -144,26 +169,8 @@ export function SoldRestockView({ sales, items, stores, store, period, windows, 
         { label: t("soldRestock.tileVariations"), value: String(picked.length) },
         { label: t("soldRestock.tileRestock"), value: String(picked.filter((l) => l.needsRestock).length) },
       ],
-      columns: [
-        ...(manyStores ? [{ label: t("export.col.store"), width: 1.2 }] : []),
-        { label: t("export.col.product"), width: 1.8 },
-        { label: t("export.col.variation"), width: 1.4 },
-        { label: t("fields.sku"), width: 1.5 },
-        { label: t("soldRestock.colSold"), align: "end" as const, width: 0.6 },
-        { label: t("soldRestock.colRevenue"), align: "end" as const, width: 0.9 },
-        { label: t("soldRestock.colLeft"), align: "end" as const, width: 0.7 },
-        { label: t("export.col.status"), width: 0.9 },
-        { label: t("export.col.toOrder"), align: "end" as const, width: 0.8 },
-      ],
-      rows: picked.map((l) => [
-        ...(manyStores ? [storeName.get(l.store_id) ?? ""] : []),
-        l.name, variation(l), l.item?.sku ?? "",
-        { text: String(l.sold), csv: l.sold },
-        money(l.revenue),
-        l.item ? { text: String(l.item.quantity), csv: l.item.quantity } : { text: "—", csv: "" },
-        l.item ? t(`stock.${l.item.stock_status}`) : t("soldRestock.gone"),
-        l.suggested ? { text: String(l.suggested), csv: l.suggested } : { text: "", csv: "" },
-      ]),
+      columns: cols.map((c) => c.column),
+      rows: picked.map((l) => cols.map((c) => c.cell(l))),
       footer: t("export.created", { date: new Date().toLocaleString(locale, { timeZone, dateStyle: "medium", timeStyle: "short", hourCycle: "h23" }) }),
       dir: lang === "he" ? "rtl" : "ltr",
       fileName: fileName("sold-restock", scope, period === "custom" ? `${dates.from}_${dates.to}` : period),
@@ -299,7 +306,7 @@ export function SoldRestockView({ sales, items, stores, store, period, windows, 
 
       <ExportDialog open={exporting} onOpenChange={setExporting} title={t("soldRestock.title")}
         description={[scope, periodLabel(period)].join(" · ")}
-        groups={groups} onExport={(format, ids) => exportReport(build(ids), format)} />
+        groups={groups} fields={exportFields} onExport={(format, ids, keys) => exportReport(build(ids, keys), format)} />
       <QuantityDialog item={settingQty} onClose={() => setSettingQty(null)} needsApproval={settingQty ? locked(settingQty.store_id) : false} />
     </div>
   );

@@ -561,6 +561,11 @@ const en = {
     colSold: "Sold", colRevenue: "Sales", colLeft: "Left now",
   },
   export: {
+    advanced: "Advanced settings", fields: "Columns in the file", fieldsNote: "Pick what goes into the file.",
+    fieldsPicked: "{{picked}} of {{count}} columns", fieldsReset: "Back to the defaults",
+    f: { name: "Name", variation: "Variation", color: "Color", size: "Size", left: "Remaining quantity", store: "Store",
+      sku: "SKU", brand: "Brand", category: "Category", location: "Location", price: "Price", sold: "Sold", revenue: "Sales",
+      status: "Stock status", alertAt: "Alert at", toOrder: "To order" },
     button: "Export", format: "File type", pdf: "PDF", image: "Image", csv: "CSV",
     search: "Find a product", all: "All", none: "None", nothing: "Nothing matches.",
     variations: "{{picked}} of {{count}} variations", selected: "{{picked}} of {{count}} selected",

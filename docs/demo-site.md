@@ -30,7 +30,7 @@ Workers & Pages → Create → **Pages** → Connect to Git → `inventory-manag
 
 | Setting | Value |
 |---|---|
-| Production branch | `wip` for now (switch to `main` once approved) |
+| Production branch | `demo` |
 | Framework preset | None |
 | Build command | `npm run pages:build:demo` |
 | Build output directory | `dist` |
@@ -42,6 +42,9 @@ After the first deploy, in the Pages project → **Settings**:
 - **Custom domains**: add `demo.binventory.arsystems.dev`.
 - **No secrets or database keys.** The build leaves the Supabase settings
   empty (`.env.demo`), so the app runs in browser demo mode.
+
+Updating the demo: push the version you want to show to the `demo` branch
+(`git push origin <branch>:demo`). Cloudflare builds and deploys it.
 
 Optional: a "Get Binventory" button in the tour. Set
 `NEXT_PUBLIC_DEMO_CONTACT_URL` in `.env.demo` (for example a WhatsApp

@@ -68,42 +68,49 @@
 }
 
 /* ------------------------------------------------------------------------ */
-/* Landing page (matches the AR Systems / Sophia site)                       */
+/* Landing page — Kitchen table system (AR Systems brand colors)             */
 /* ------------------------------------------------------------------------ */
 .landing {
-  --ink: #17243b;
-  --muted: #59677d;
-  --blue: #2457d6;
-  --blue-deep: #1743a3;
-  --blue-soft: #eaf0ff;
-  --mark: #cfe0ff;
-  --line: #e6eaf2;
-  --night: #0f1a30;
-  --page: #f5f7fb;
+  --ink: #1c241e;
+  --muted: #4f5a52;
+  --faint: #6b7568;
+  --green: #1f6b4f;
+  --green-deep: #17573f;
+  --green-soft: #e4efe9;
+  --yellow: #f2ce2f;
+  --pale: #fcf1c4;
+  --olive: #796407;
+  --line: #ddd6c2;
+  --line-soft: #e9e3d2;
+  --deep: #233e28;
+  --page: #f6f5f0;
+  --surface: #ffffff;
+  /* legacy aliases kept for shared landing bits */
+  --blue: var(--green);
+  --blue-deep: var(--green-deep);
+  --blue-soft: var(--green-soft);
+  --night: var(--deep);
   background: var(--page);
   color: var(--ink);
-  font-family: Inter, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-family: Archivo, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
 }
-.landing .serif {
-  font-family: "Instrument Serif", Georgia, serif;
-  font-style: italic;
-  font-weight: 400;
+.landing .mono {
+  font-family: "IBM Plex Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+.landing .tnum { font-variant-numeric: tabular-nums; }
+.landing .eyebrow {
+  font-family: "IBM Plex Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.78rem;
+  font-weight: 500;
   letter-spacing: 0;
 }
-.landing .mark {
-  background: linear-gradient(transparent 62%, var(--mark) 62%, var(--mark) 92%, transparent 92%);
-  padding: 0 0.08em;
+.landing :focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+  border-radius: 4px;
 }
-.landing .mark-night {
-  background: linear-gradient(transparent 62%, rgba(36, 87, 214, 0.75) 62%, rgba(36, 87, 214, 0.75) 92%, transparent 92%);
-  padding: 0 0.08em;
-}
-.landing .eyebrow {
-  font-family: SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+@media (prefers-reduced-motion: reduce) {
+  .landing * { transition: none !important; animation: none !important; }
 }
 .landing details > summary { list-style: none; }
 .landing details > summary::-webkit-details-marker { display: none; }

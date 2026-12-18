@@ -4,20 +4,17 @@ import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
-import { TextInput } from "@astryxdesign/core/TextInput";
+import { Building2, Lock, Mail, User } from "lucide-react";
 import { signup } from "@/app/actions/auth";
 import { safeAction } from "@/lib/safe-call";
 
 const safeSignup = safeAction("signup", signup);
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
+import { RuledField } from "@/components/auth/ruled-field";
 import { demoSignup } from "@/lib/demo/auth";
 import { isDemoMode } from "@/lib/mode";
 import { useT } from "@/i18n/client";
-
-/** Email/password fields stay left-to-right inside the RTL layout. */
-const LTR_FIELD = "[&_input]:[direction:ltr] [&_input]:text-end";
 
 type Fields = { business_name: string; full_name: string; email: string; password: string };
 
@@ -35,13 +32,13 @@ export default function SignupPage() {
   );
   const [f, setF] = useState<Fields>({ business_name: "", full_name: "", email: "", password: "" });
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof Fields, string>>>({});
-  const set = (k: keyof Fields, max: number) => (v: string) => {
-    setF((s) => ({ ...s, [k]: v.slice(0, max) }));
+  const set = (k: keyof Fields, max: number) => (e: React.ChangeEvent<HTMLInputElement>) => {
+    setF((s) => ({ ...s, [k]: e.target.value.slice(0, max) }));
     setFieldErrors((s) => ({ ...s, [k]: undefined }));
   };
 
-  // TextInput has no native required/minLength; guard the same rules the
-  // browser used to enforce, with the message under the field.
+  // Same rules the native required/minLength attributes used to enforce,
+  // with the message under the field.
   const guard = (e: React.FormEvent) => {
     const errs: Partial<Record<keyof Fields, string>> = {};
     if (!f.business_name.trim()) errs.business_name = t("form.required");
@@ -51,88 +48,95 @@ export default function SignupPage() {
     setFieldErrors(errs);
     if (Object.keys(errs).length) e.preventDefault();
   };
-  const status = (k: keyof Fields) => (fieldErrors[k] ? { type: "error" as const, message: fieldErrors[k] } : undefined);
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="text-xl">{t("auth.createBusiness")}</CardTitle>
-        <CardDescription>{t("auth.createBusinessNote")}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form action={action} onSubmit={guard} className="grid gap-4">
-          {state?.error && <Banner status="error" title={state.error} />}
-          {state?.message && <Banner status="success" title={state.message} />}
-          <TextInput
-            label={t("auth.businessName")}
-            htmlName="business_name"
-            value={f.business_name}
-            onChange={set("business_name", 200)}
-            autoComplete="organization"
-            enterKeyHint="next"
-            size="lg"
-            width="100%"
-            status={status("business_name")}
-          />
-          <TextInput
-            label={t("auth.yourName")}
-            htmlName="full_name"
-            value={f.full_name}
-            onChange={set("full_name", 200)}
-            autoComplete="name"
-            enterKeyHint="next"
-            size="lg"
-            width="100%"
-            status={status("full_name")}
-          />
-          <TextInput
-            label={t("auth.email")}
-            type="email"
-            htmlName="email"
-            value={f.email}
-            onChange={set("email", 200)}
-            autoComplete="email"
-            enterKeyHint="next"
-            autoCapitalize="off"
-            hasAutoCorrect={false}
-            hasSpellCheck={false}
-            size="lg"
-            width="100%"
-            containerClassName={LTR_FIELD}
-            status={status("email")}
-          />
-          <TextInput
-            label={t("auth.password")}
-            type="password"
-            htmlName="password"
-            value={f.password}
-            onChange={set("password", 200)}
-            autoComplete="new-password"
-            enterKeyHint="go"
-            autoCapitalize="off"
-            hasAutoCorrect={false}
-            hasSpellCheck={false}
-            description={t("invites.passwordShort")}
-            size="lg"
-            width="100%"
-            containerClassName={LTR_FIELD}
-            status={status("password")}
-          />
-          {isDemoMode && (
-            <label className="flex min-h-11 items-start gap-3 rounded-lg border bg-card p-3 text-sm">
-              <Checkbox name="sample" defaultChecked className="mt-0.5" />
-              <span>
-                <span className="font-medium">{t("auth.loadSample")}</span>
-                <span className="block text-muted-foreground">{t("auth.loadSampleNote")}</span>
-              </span>
-            </label>
-          )}
-          <Button type="submit" size="lg" disabled={pending} className="w-full">{pending ? t("auth.creating") : t("auth.createAccount")}</Button>
-          <p className="text-center text-sm text-muted-foreground">
-            {t("auth.haveAccount")} <Link href="/login" className="font-medium text-primary underline underline-offset-4">{t("auth.signIn")}</Link>
-          </p>
-        </form>
-      </CardContent>
-    </Card>
+    <div>
+      <h1 className="text-[26px] leading-[1.1] font-semibold tracking-[-0.02em]">{t("auth.createBusiness")}</h1>
+      <form action={action} onSubmit={guard} className="mt-2">
+        {state?.error && (
+          <div className="mt-4">
+            <Banner status="error" title={state.error} />
+          </div>
+        )}
+        {state?.message && (
+          <div className="mt-4">
+            <Banner status="success" title={state.message} />
+          </div>
+        )}
+        <RuledField
+          label={t("auth.businessName")}
+          icon={Building2}
+          name="business_name"
+          value={f.business_name}
+          onChange={set("business_name", 200)}
+          autoComplete="organization"
+          enterKeyHint="next"
+          error={fieldErrors.business_name}
+          className="mt-6"
+        />
+        <RuledField
+          label={t("auth.yourName")}
+          icon={User}
+          name="full_name"
+          value={f.full_name}
+          onChange={set("full_name", 200)}
+          autoComplete="name"
+          enterKeyHint="next"
+          error={fieldErrors.full_name}
+          className="mt-6"
+        />
+        <RuledField
+          label={t("auth.email")}
+          icon={Mail}
+          type="email"
+          name="email"
+          value={f.email}
+          onChange={set("email", 200)}
+          autoComplete="email"
+          enterKeyHint="next"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="you@business.com"
+          ltrValue
+          error={fieldErrors.email}
+          className="mt-6"
+        />
+        <RuledField
+          label={t("auth.password")}
+          icon={Lock}
+          name="password"
+          value={f.password}
+          onChange={set("password", 200)}
+          autoComplete="new-password"
+          enterKeyHint="go"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          ltrValue
+          passwordToggle
+          hint={t("invites.passwordShort")}
+          error={fieldErrors.password}
+          className="mt-6"
+        />
+        {isDemoMode && (
+          <label className="mt-6 flex min-h-11 items-start gap-3 text-sm">
+            <Checkbox name="sample" defaultChecked className="mt-0.5" />
+            <span>
+              <span className="font-medium">{t("auth.loadSample")}</span>
+              <span className="block text-muted-foreground">{t("auth.loadSampleNote")}</span>
+            </span>
+          </label>
+        )}
+        <Button type="submit" size="lg" disabled={pending} className="mt-8 h-[52px] w-full text-base font-semibold transition-transform duration-100 ease-out active:scale-[0.97]">
+          {pending ? t("auth.creating") : t("auth.createAccount")}
+        </Button>
+        <p className="mt-2 text-center">
+          <Link href="/login" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            {t("auth.signIn")}
+          </Link>
+        </p>
+      </form>
+    </div>
   );
 }

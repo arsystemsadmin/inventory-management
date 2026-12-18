@@ -133,6 +133,10 @@ export const loginSchema = z.object({
   next: z.string().optional(),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("validation.email"),
+});
+
 export const signupSchema = z.object({
   business_name: z.string().trim().min(1, "validation.businessName").max(200),
   full_name: z.string().trim().min(1, "validation.yourName").max(200),

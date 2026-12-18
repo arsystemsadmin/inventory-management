@@ -1036,6 +1036,48 @@ const en = {
     footer: "Binventory · Pop-up inventory by AR Systems",
     mock: { live: "Live" },
   },
+  legal: {
+    updated: "Last updated: 18 December 2026",
+    seeAlso: "See also:",
+    privacy: {
+      title: "Privacy policy",
+      metaDescription: "How Binventory handles your data: what we collect, why, and your choices.",
+      intro: "This policy explains what personal data Binventory processes, why, and the choices you have. Binventory is operated by AR Systems (arsystems.dev). Questions: info@arsystems.dev.",
+      sections: {
+        who: { title: "Who we are", body: "Binventory is a product of AR Systems, based in Israel. AR Systems operates the Binventory web app and is responsible for the personal data described here. You can reach us at info@arsystems.dev." },
+        collect: { title: "What we collect", body: "We process the data needed to run the service:\n- Account data: your email address and password. Passwords are hashed by our authentication provider (Supabase Auth); we never see or store your plain password.\n- Business data you enter: stores, products, stock levels, prices, sales and related records.\n- Staff data you enter: employee names, assigned stores, clock-in and clock-out times, pay rates and wages owed.\n- Technical data: basic device and browser information and server logs needed to run and secure the service." },
+        why: { title: "Why we process it", body: "We process data to provide the service (accounts, stock, sales, shifts and wage figures), keep accounts secure, operate and fix the service, and communicate with you about your account and the service. We do not use your business data for advertising." },
+        staff: { title: "Data about your staff", body: "If you run a business on Binventory, you decide what staff data to enter (names, shifts, pay). You are responsible for having a lawful basis to enter and use that data, and for telling your staff it is kept in Binventory. We process it only to provide the service to you. Staff accounts see only their own pay and their assigned stores." },
+        cookies: { title: "Cookies and storage on your device", body: "Binventory uses only what it needs to work: sign-in session cookies set by our authentication provider, a cookie that remembers your language (English or Hebrew), and small amounts of browser storage for app preferences and work in progress (for example a sale you are building or a setup draft). We do not use advertising or analytics trackers. Demo mode keeps its data in your browser only." },
+        sharing: { title: "Who we share data with", body: "We do not sell personal data. We share data only with the providers that run the service for us: Supabase (database and authentication) and Cloudflare (hosting and delivery). They process data on our behalf to operate Binventory. We may also disclose data if the law requires it." },
+        retention: { title: "How long we keep data", body: "We keep your data while your account is active. If you close your account, we delete or anonymize your business and account data within a reasonable period, except records we must keep by law. Backup copies are overwritten on their normal cycle." },
+        rights: { title: "Your rights", body: "You can ask to see, correct or delete personal data we hold about you, and object to or limit certain processing, subject to Israeli law. Email info@arsystems.dev and we will respond within a reasonable time. If you are an employee whose data was entered by your employer, contact your employer first — they control that data; we help them act on your request." },
+        security: { title: "Security", body: "We use reasonable technical and organizational measures: encrypted connections, hashed passwords, access controls that keep each business's data separate, and staff access limited to assigned stores. No system is completely secure, and we cannot guarantee absolute security." },
+        children: { title: "Children", body: "Binventory is a business tool. It is not directed at anyone under 18, and we do not knowingly collect data from children." },
+        changes: { title: "Changes to this policy", body: "We may update this policy as the service changes. The current version always lives on this page with its date. Material changes will be announced in the app or by email before they take effect." },
+        contact: { title: "Contact", body: "AR Systems — info@arsystems.dev · arsystems.dev" },
+      },
+    },
+    terms: {
+      title: "Terms of service",
+      metaDescription: "The terms for using Binventory: accounts, plans, your data, and liability.",
+      intro: "These terms govern your use of Binventory, operated by AR Systems. By creating an account or using Binventory, you agree to them.",
+      sections: {
+        service: { title: "The service", body: "Binventory is a web app for pop-up stores and markets: stock counted by size and color, selling from phones, live store views, restock lists, staff clock-in and wages owed, and owner approvals for edits and voids after setup. An internet connection is required; offline mode is not part of the service today. Features described as in development (such as card payments and barcode scanning) are not included until we release them." },
+        accounts: { title: "Accounts", body: "The business owner creates the account and is responsible for the business's use of Binventory. Give accurate information, keep your password secret, and tell us promptly if you suspect unauthorized access. You are responsible for activity under your account, including actions of staff you invite. Staff access is limited to the stores you assign them." },
+        use: { title: "Acceptable use", body: "By using Binventory you agree to:\n- Use Binventory only for lawful business purposes;\n- Not attempt to break, overload or gain unauthorized access to the service or other businesses' data;\n- Not enter data you have no right to use;\n- Not use the service to send spam or unlawful content.\n\nWe may suspend accounts that break these rules." },
+        plans: { title: "Plans and fees", body: "Current plans:\n- Solo — ₪99/month: 1 store, up to 2 staff.\n- Base — ₪199/month: 1 store, up to 3 staff.\n- Standard — ₪349/month: up to 3 stores, up to 10 staff.\n- Pro — ₪599/month: up to 5 stores, up to 20 staff.\n- Ultra — ₪999/month: unlimited stores and staff.\n\nEvery plan includes every feature; plans differ only in these limits. Closed stores and deactivated staff do not count toward your limits. Subscription fees are charged as presented when you subscribe or change plans; plans renew monthly unless cancelled. Founding offer: the first 15 vendors to join get the first month free, then half price for 3 months, plus help entering starting stock. Prices are in Israeli shekels and may change with notice; changes apply from your next renewal." },
+        availability: { title: "Availability", body: "We work to keep Binventory available and correct, but the service is provided “as is” without a guarantee of uninterrupted or error-free operation. Stock figures depend on the data entered; check critical figures before relying on them. We may update, change or discontinue features; we will give reasonable notice of material changes." },
+        data: { title: "Your data", body: "Your business data is yours. You give us permission to store and process it only as needed to run Binventory for you, as described in the Privacy policy. Each business's data is kept separate; your staff see only their assigned stores and their own pay. We recommend keeping your own records of critical business information." },
+        staff: { title: "Staff data", body: "You are responsible for the staff data you enter — names, shifts and pay rates — and for meeting your legal duties to your employees, including telling them their data is kept in Binventory and paying wages correctly. Binventory calculates wages owed from the hours and rates entered; it does not pay wages or replace payroll advice." },
+        ending: { title: "Cancellation and termination", body: "You can cancel your subscription at any time; cancellation takes effect at the end of the current billing period. We may suspend or close accounts that breach these terms, or where fees remain unpaid after notice. When an account closes, access ends and data is handled as described in the Privacy policy." },
+        liability: { title: "Liability", body: "To the extent permitted by law, AR Systems is not liable for indirect or consequential losses, lost profits, or losses from inaccurate data entered into the service. Our total liability under these terms is limited to the fees you paid for Binventory in the 3 months before the claim. Nothing in these terms limits liability that cannot be limited by law." },
+        changes: { title: "Changes to these terms", body: "We may update these terms. The current version always lives on this page with its date. Material changes will be announced in the app or by email before they take effect; continuing to use Binventory after that means you accept the updated terms." },
+        law: { title: "Governing law", body: "These terms are governed by the laws of the State of Israel. Disputes will be handled by the competent courts in Israel." },
+        contact: { title: "Contact", body: "AR Systems — info@arsystems.dev · arsystems.dev" },
+      },
+    },
+  },
 };
 
 export default en;

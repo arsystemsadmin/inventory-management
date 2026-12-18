@@ -45,6 +45,10 @@ const en = {
     weakPassword: "That password is too easy to guess. Choose a stronger one.",
     resetFailed: "Couldn't save the new password. Open the link again or ask for a new one.",
     checkEmail: "Check your email to confirm your account, then sign in.",
+    forgotPassword: "Forgot password?", forgotTitle: "Reset password",
+    sendResetLink: "Send reset link", sendingReset: "Sending…",
+    resetSent: "If an account exists for this email, a reset link is on its way.",
+    show: "Show", hide: "Hide", privacy: "Privacy", terms: "Terms",
   },
   demo: {
     banner: "Demo mode: data is saved in this browser only.",

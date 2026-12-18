@@ -7,7 +7,7 @@ import { supabaseConfigured } from "@/lib/supabase/config";
 
 export type AuthFormState = { error?: string; message?: string } | undefined;
 
-import { loginSchema, resetPasswordSchema, signupSchema } from "@/lib/validation";
+import { forgotPasswordSchema, loginSchema, resetPasswordSchema, signupSchema } from "@/lib/validation";
 import { getTr } from "@/i18n/server";
 import { logged } from "@/lib/error-log";
 
@@ -59,6 +59,26 @@ async function signupImpl(_prev: AuthFormState, formData: FormData): Promise<Aut
   redirect("/app");
 }
 
+/**
+ * Email a password-reset link. The link lands on /auth/callback, which
+ * exchanges the code for a session and opens /reset-password. The reply
+ * is the same whether or not the account exists.
+ */
+async function requestPasswordResetImpl(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
+  const tr = await getTr();
+  if (!supabaseConfigured) return { error: tr("demo.notConnected") };
+  const parsed = forgotPasswordSchema.safeParse(Object.fromEntries(formData));
+  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+
+  const supabase = await createClient();
+  const h = await headers();
+  const origin = h.get("origin") ?? `https://${h.get("host")}`;
+  await supabase.auth.resetPasswordForEmail(parsed.data.email, {
+    redirectTo: `${origin}/auth/callback?next=/reset-password`,
+  });
+  return { message: tr("auth.resetSent") };
+}
+
 /** Set a new password for the user signed in by a recovery link (/auth/confirm). */
 async function resetPasswordImpl(_prev: AuthFormState, formData: FormData): Promise<AuthFormState> {
   const tr = await getTr();
@@ -89,3 +109,4 @@ export async function logout() {
 export const login = logged("login", loginImpl, { logInput: false });
 export const signup = logged("signup", signupImpl, { logInput: false });
 export const resetPassword = logged("resetPassword", resetPasswordImpl, { logInput: false });
+export const requestPasswordReset = logged("requestPasswordReset", requestPasswordResetImpl, { logInput: false });

@@ -4,21 +4,18 @@ import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
-import { TextInput } from "@astryxdesign/core/TextInput";
+import { Lock, Mail } from "lucide-react";
 import { login } from "@/app/actions/auth";
 import { safeAction } from "@/lib/safe-call";
 
 const safeLogin = safeAction("login", login);
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { RuledField } from "@/components/auth/ruled-field";
 import { demoAccounts, demoLogin } from "@/lib/demo/auth";
 import { isDemoMode } from "@/lib/mode";
 import { useT } from "@/i18n/client";
 
 const safeNext = (n?: string) => (n && n.startsWith("/") && !n.startsWith("//") ? n : "/app");
-
-/** Email/password fields stay left-to-right inside the RTL layout. */
-const LTR_FIELD = "[&_input]:[direction:ltr] [&_input]:text-end";
 
 export function LoginForm({ next, notice }: { next?: string; notice?: string }) {
   const router = useRouter();
@@ -38,8 +35,8 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
   const [accounts, setAccounts] = useState<ReturnType<typeof demoAccounts>>([]);
   useEffect(() => { if (isDemoMode) setAccounts(demoAccounts()); }, []);
 
-  // TextInput has no native `required`; guard empty fields the way the
-  // browser bubble used to, and say what is missing under the field.
+  // Native inputs keep `required` semantics via this guard, so empty
+  // fields say what is missing under the field instead of a browser bubble.
   const guard = (e: React.FormEvent) => {
     const errs: { email?: string; password?: string } = {};
     if (!email.trim()) errs.email = t("form.required");
@@ -49,66 +46,78 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
   };
 
   return (
-    <div className="grid gap-4">
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">{t("auth.signIn")}</CardTitle>
-          <CardDescription>{t("auth.signInNote")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form action={action} onSubmit={guard} className="grid gap-4">
-            <input type="hidden" name="next" value={next ?? "/app"} />
-            {state?.error && <Banner status="error" title={state.error} />}
-            {!state?.error && notice && <Banner status="warning" title={notice} />}
-            <TextInput
-              label={t("auth.email")}
-              type="email"
-              htmlName="email"
-              value={email}
-              onChange={(v) => { setEmail(v); setFieldErrors((s) => ({ ...s, email: undefined })); }}
-              autoComplete="email"
-              enterKeyHint="next"
-              autoCapitalize="off"
-              hasAutoCorrect={false}
-              hasSpellCheck={false}
-              size="lg"
-              width="100%"
-              containerClassName={LTR_FIELD}
-              status={fieldErrors.email ? { type: "error", message: fieldErrors.email } : undefined}
-            />
-            <TextInput
-              label={t("auth.password")}
-              type="password"
-              htmlName="password"
-              value={password}
-              onChange={(v) => { setPassword(v); setFieldErrors((s) => ({ ...s, password: undefined })); }}
-              autoComplete="current-password"
-              enterKeyHint="go"
-              autoCapitalize="off"
-              hasAutoCorrect={false}
-              hasSpellCheck={false}
-              size="lg"
-              width="100%"
-              containerClassName={LTR_FIELD}
-              status={fieldErrors.password ? { type: "error", message: fieldErrors.password } : undefined}
-            />
-            <Button type="submit" size="lg" disabled={pending} className="w-full">{pending ? t("auth.signingIn") : t("auth.signIn")}</Button>
-            <p className="text-center text-sm text-muted-foreground">
-              {t("auth.newBusiness")} <Link href="/signup" className="font-medium text-primary underline underline-offset-4">{t("auth.createAccount")}</Link>
-            </p>
-          </form>
-        </CardContent>
-      </Card>
+    <div>
+      <h1 className="text-[26px] leading-[1.1] font-semibold tracking-[-0.02em]">{t("auth.signIn")}</h1>
+      <form action={action} onSubmit={guard} className="mt-2">
+        <input type="hidden" name="next" value={next ?? "/app"} />
+        {state?.error && (
+          <div className="mt-4">
+            <Banner status="error" title={state.error} />
+          </div>
+        )}
+        {!state?.error && notice && (
+          <div className="mt-4">
+            <Banner status="warning" title={notice} />
+          </div>
+        )}
+        <RuledField
+          label={t("auth.email")}
+          icon={Mail}
+          type="email"
+          name="email"
+          value={email}
+          onChange={(e) => { setEmail(e.target.value); setFieldErrors((s) => ({ ...s, email: undefined })); }}
+          autoComplete="email"
+          enterKeyHint="next"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          placeholder="you@business.com"
+          ltrValue
+          error={fieldErrors.email}
+          className="mt-6"
+        />
+        <RuledField
+          label={t("auth.password")}
+          icon={Lock}
+          name="password"
+          value={password}
+          onChange={(e) => { setPassword(e.target.value); setFieldErrors((s) => ({ ...s, password: undefined })); }}
+          autoComplete="current-password"
+          enterKeyHint="go"
+          autoCapitalize="off"
+          autoCorrect="off"
+          spellCheck={false}
+          ltrValue
+          passwordToggle
+          error={fieldErrors.password}
+          invalid={Boolean(state?.error)}
+          className="mt-6"
+        />
+        <Button type="submit" size="lg" disabled={pending} className="mt-8 h-[52px] w-full text-base font-semibold transition-transform duration-100 ease-out active:scale-[0.97]">
+          {pending ? t("auth.signingIn") : t("auth.signIn")}
+        </Button>
+        <p className="mt-3 text-center">
+          <Link href="/forgot-password" className="inline-flex min-h-11 items-center px-2 text-sm font-semibold text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            {t("auth.forgotPassword")}
+          </Link>
+        </p>
+        <p className="mt-2 text-center">
+          <Link href={next ? `/signup?next=${encodeURIComponent(next)}` : "/signup"} className="inline-flex min-h-11 items-center px-2 text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+            {t("auth.createAccount")}
+          </Link>
+        </p>
+      </form>
       {isDemoMode && accounts.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t("auth.accountsHere")}</CardTitle>
-            <CardDescription>{t("auth.accountsNote")} <b className="font-semibold text-foreground">password123</b>.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-1 px-2">
+        <section className="mt-8 border-t border-border pt-5">
+          <h2 className="text-base font-semibold">{t("auth.accountsHere")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            {t("auth.accountsNote")} <b className="font-semibold text-foreground">password123</b>.
+          </p>
+          <div className="mt-2 divide-y divide-border">
             {accounts.map((a) => (
               <button key={a.email} type="button" onClick={() => setEmail(a.email)}
-                className="flex min-h-11 items-center justify-between gap-2 rounded-md px-2 text-start text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                className="flex min-h-12 w-full items-center justify-between gap-2 py-2 text-start text-sm transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                 <span className="min-w-0">
                   <span className="block truncate font-medium"><bdi>{a.name}</bdi>{!a.active && " (deactivated)"}</span>
                   <span dir="ltr" className="block truncate text-start text-xs text-muted-foreground">{a.email}</span>
@@ -116,8 +125,8 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
                 <span className="shrink-0 text-xs text-muted-foreground">{a.role === "owner" ? t("common.owner") : t("common.employee")} · <bdi>{a.business}</bdi></span>
               </button>
             ))}
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
     </div>
   );

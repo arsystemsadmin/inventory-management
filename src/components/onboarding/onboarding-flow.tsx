@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import Link from "next/link";
 import { Boxes, Check, LayoutDashboard, Package, Store, Users } from "lucide-react";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { ArSystemsSignature } from "@/components/brand";
 import { AcceptCardsPrompt } from "@/components/payments/add-terminal-dialog";
 import { toast } from "sonner";
@@ -29,6 +30,8 @@ export function OnboardingFlow({ ownerName, businessName }: { ownerName: string;
   const [showErrors, setShowErrors] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
     setF((s) => ({ ...s, [k]: e.target.value }));
+  const setText = (k: "name" | "address", max: number) => (v: string) =>
+    setF((s) => ({ ...s, [k]: v.slice(0, max) }));
   const nameMissing = !f.name.trim();
 
   const submit = (e: React.FormEvent) => {
@@ -47,19 +50,26 @@ export function OnboardingFlow({ ownerName, businessName }: { ownerName: string;
   return (
     <main className="relative mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-5 px-4 py-8">
       <LanguageSwitcher className="absolute end-4 top-4 bg-background" />
-      <div className="flex items-center gap-2 text-lg font-semibold"><Boxes className="size-5" /> {businessName}</div>
+      <div className="flex items-center gap-2.5">
+        <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary text-white">
+          <Boxes className="size-5" strokeWidth={1.5} aria-hidden />
+        </span>
+        <span className="text-lg font-semibold"><bdi>{businessName}</bdi></span>
+      </div>
       <div>
-        <h1 className="text-2xl font-bold">{t("onboarding.welcome", { name: ownerName })}</h1>
+        <h1 className="text-2xl font-semibold">{t("onboarding.welcome", { name: ownerName })}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{t("onboarding.intro")}</p>
       </div>
 
-      <ol className="flex gap-2 text-xs font-medium">
+      <ol className="grid grid-cols-2 gap-2 text-sm">
         {[1, 2].map((n) => (
-          <li key={n} className={cn("flex flex-1 items-center gap-2 rounded-full border px-3 py-1.5",
-            step === n ? "border-foreground" : step > n ? "border-emerald-300 bg-emerald-50 text-emerald-800" : "text-muted-foreground")}>
-            <span className={cn("grid size-5 place-items-center rounded-full text-[11px]",
-              step > n ? "bg-emerald-600 text-white" : step === n ? "bg-foreground text-background" : "bg-muted")}>
-              {step > n ? <Check className="size-3" /> : n}
+          <li key={n} aria-current={step === n ? "step" : undefined}
+            className={cn("flex min-h-11 items-center gap-2 rounded-lg border bg-card px-3 py-2",
+              step === n ? "border-brand-olive/50 bg-brand-yellow font-medium text-brand-deep"
+                : step > n ? "border-primary/30 bg-brand-mint text-primary" : "text-muted-foreground")}>
+            <span className={cn("grid size-6 shrink-0 place-items-center rounded-sm text-xs font-semibold tabular-nums",
+              step > n ? "bg-primary text-white" : step === n ? "bg-brand-deep text-white" : "bg-muted text-muted-foreground")}>
+              {step > n ? <Check className="size-4" strokeWidth={1.5} aria-hidden /> : n}
             </span>
             {t(n === 1 ? "onboarding.step1" : "onboarding.step2")}
           </li>
@@ -69,17 +79,22 @@ export function OnboardingFlow({ ownerName, businessName }: { ownerName: string;
       {step === 1 ? (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Store className="size-5" /> {t("onboarding.createTitle")}</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Store className="size-5" strokeWidth={1.5} aria-hidden /> {t("onboarding.createTitle")}</CardTitle>
             <CardDescription>{t("onboarding.createNote")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <form onSubmit={submit} className="grid gap-3">
-              <div className="grid gap-1.5">
-                <Label htmlFor="o-name">{t("onboarding.storeName")}<span className="text-destructive" aria-hidden> *</span></Label>
-                <Input id="o-name" value={f.name} onChange={set("name")} maxLength={200} autoFocus
-                  placeholder={t("onboarding.storeNamePlaceholder")} aria-invalid={showErrors && nameMissing} />
-                {showErrors && nameMissing && <p className="text-xs font-medium text-destructive">{t("form.required")}</p>}
-              </div>
+            <form onSubmit={submit} className="grid gap-4">
+              <TextInput
+                label={`${t("onboarding.storeName")} *`}
+                value={f.name}
+                onChange={setText("name", 200)}
+                placeholder={t("onboarding.storeNamePlaceholder")}
+                hasAutoFocus
+                enterKeyHint="next"
+                size="lg"
+                width="100%"
+                status={showErrors && nameMissing ? { type: "error", message: t("form.required") } : undefined}
+              />
               <div className="grid gap-1.5">
                 <Label htmlFor="o-type">{t("stores.type")}</Label>
                 <NativeSelect id="o-type" value={f.type} onChange={set("type")}>
@@ -99,26 +114,30 @@ export function OnboardingFlow({ ownerName, businessName }: { ownerName: string;
                   </div>
                 </div>
               )}
-              <div className="grid gap-1.5">
-                <Label htmlFor="o-address">{t("stores.address")} <span className="font-normal text-muted-foreground">{t("common.optional")}</span></Label>
-                <Input id="o-address" value={f.address} onChange={set("address")} maxLength={300} />
-              </div>
-              <Button type="submit" size="lg" disabled={pending}>{pending ? t("common.saving") : t("onboarding.createButton")}</Button>
+              <TextInput
+                label={`${t("stores.address")} ${t("common.optional")}`}
+                value={f.address}
+                onChange={setText("address", 300)}
+                enterKeyHint="done"
+                size="lg"
+                width="100%"
+              />
+              <Button type="submit" size="lg" disabled={pending} className="w-full">{pending ? t("common.saving") : t("onboarding.createButton")}</Button>
             </form>
           </CardContent>
         </Card>
       ) : (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Check className="size-5 text-emerald-600" /> {t("onboarding.doneTitle")}</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Check className="size-5 text-primary" strokeWidth={1.5} aria-hidden /> {t("onboarding.doneTitle")}</CardTitle>
             <CardDescription>{t("onboarding.doneNote")}</CardDescription>
           </CardHeader>
           <CardContent className="grid gap-2">
-            <Button size="lg" asChild><Link href={`/stores/${storeId}`}><Package /> {t("onboarding.addProducts")}</Link></Button>
-            <Button size="lg" variant="outline" asChild><Link href="/employees"><Users /> {t("onboarding.addEmployees")}</Link></Button>
+            <Button size="lg" asChild className="w-full"><Link href={`/stores/${storeId}`}><Package strokeWidth={1.5} /> {t("onboarding.addProducts")}</Link></Button>
+            <Button size="lg" variant="outline" asChild className="w-full"><Link href="/employees"><Users strokeWidth={1.5} /> {t("onboarding.addEmployees")}</Link></Button>
             {/* Optional, one sheet: take card payments at this store. Hidden where terminals aren't available. */}
             {storeId && <AcceptCardsPrompt storeId={storeId} storeName={f.name.trim()} compact />}
-            <Button size="lg" variant="ghost" asChild><Link href="/dashboard"><LayoutDashboard /> {t("onboarding.toDashboard")}</Link></Button>
+            <Button size="lg" variant="ghost" asChild className="w-full"><Link href="/dashboard"><LayoutDashboard strokeWidth={1.5} /> {t("onboarding.toDashboard")}</Link></Button>
           </CardContent>
         </Card>
       )}

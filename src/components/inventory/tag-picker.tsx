@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Check, Plus, Search, X } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { useActions } from "@/lib/actions-context";
@@ -115,19 +116,25 @@ export function TagPicker({ value, onChange, storeType: typeProp, className }: {
       {value.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5" aria-label={t("tags.selected")}>
           {value.map((v) => (
-            <button key={tagKey(v)} type="button" onClick={() => toggle(v)} aria-label={t("tags.removeTag", { name: tagLabel(v, lang) })}
-              className="flex items-center gap-1 rounded-full bg-foreground py-1 ps-3 pe-2 text-sm font-medium text-background active:scale-95">
-              <bdi>{tagLabel(v, lang)}</bdi> <X className="size-3.5 opacity-70" />
-            </button>
+            <span key={tagKey(v)} className="flex items-center rounded-md border border-brand-olive/50 bg-brand-yellow text-sm font-medium text-brand-deep">
+              <button type="button" onClick={() => toggle(v)} aria-label={t("tags.removeTag", { name: tagLabel(v, lang) })}
+                className="flex min-h-11 items-center ps-3">
+                <bdi>{tagLabel(v, lang)}</bdi>
+              </button>
+              <button type="button" onClick={() => toggle(v)} aria-label={t("tags.removeTag", { name: tagLabel(v, lang) })}
+                className="grid size-11 place-items-center rounded-md">
+                <X className="size-5" strokeWidth={1.5} />
+              </button>
+            </span>
           ))}
-          <button type="button" onClick={() => onChange([])} className="px-2 text-xs text-muted-foreground underline-offset-2 hover:underline">
+          <button type="button" onClick={() => onChange([])} className="min-h-11 px-2 text-sm text-muted-foreground underline-offset-2 hover:underline">
             {t("tags.clear")}
           </button>
         </div>
       )}
       <div className="relative">
-        <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("tags.find")} className="ps-9" aria-label={t("tags.find")} />
+        <Search className="absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
+        <Input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t("tags.find")} className="ps-10" aria-label={t("tags.find")} />
       </div>
       {groups.map((g) => {
         const shown = g.tags.filter(matches);
@@ -139,9 +146,9 @@ export function TagPicker({ value, onChange, storeType: typeProp, className }: {
         const hidden = shown.length - visible.length;
         return (
           <div key={g.key} className="grid gap-1.5">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="flex items-center gap-2 text-sm font-medium">
               <bdi>{g.title}</bdi>
-              {count > 0 && <span className="rounded-full bg-emerald-600 px-1.5 text-[10px] leading-4 text-white">{count}</span>}
+              {count > 0 && <Badge variant="success" label={String(count)} />}
             </div>
             <div className="flex flex-wrap gap-1.5">
               {visible.map((x) => {
@@ -149,22 +156,22 @@ export function TagPicker({ value, onChange, storeType: typeProp, className }: {
                 return (
                   <button key={tagKey(x.stored)} type="button" role="checkbox" aria-checked={on} onClick={() => toggle(x.stored)}
                     className={cn(
-                      "flex min-h-9 items-center gap-1 rounded-full border px-3 text-sm font-medium transition-[background-color,transform] active:scale-95 [-webkit-tap-highlight-color:transparent]",
-                      on ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted",
+                      "flex min-h-11 items-center gap-1 rounded-md border px-3 text-sm font-medium transition-colors [-webkit-tap-highlight-color:transparent]",
+                      on ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "bg-card hover:bg-muted",
                     )}>
-                    {on && <Check className="size-3.5" />}<bdi>{x.chip}</bdi>
+                    {on && <Check className="size-5" strokeWidth={1.5} />}<bdi>{x.chip}</bdi>
                   </button>
                 );
               })}
               {hidden > 0 && (
                 <button type="button" onClick={() => setOpen((o) => ({ ...o, [g.key]: true }))}
-                  className="min-h-9 rounded-full px-2 text-sm text-muted-foreground underline-offset-2 hover:underline">
+                  className="min-h-11 rounded-md px-2 text-sm text-muted-foreground underline-offset-2 hover:underline">
                   {t("tags.more", { count: hidden })}
                 </button>
               )}
               {open[g.key] && !needle && shown.length > SHOWN && (
                 <button type="button" onClick={() => setOpen((o) => ({ ...o, [g.key]: false }))}
-                  className="min-h-9 rounded-full px-2 text-sm text-muted-foreground underline-offset-2 hover:underline">
+                  className="min-h-11 rounded-md px-2 text-sm text-muted-foreground underline-offset-2 hover:underline">
                   {t("tags.less")}
                 </button>
               )}
@@ -172,12 +179,12 @@ export function TagPicker({ value, onChange, storeType: typeProp, className }: {
                 <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); void saveNew(g.key); }}>
                   <Input autoFocus value={draft} maxLength={40} dir="auto" onChange={(e) => setDraft(e.target.value)}
                     onBlur={() => void saveNew(g.key)} placeholder={t("tags.newTag")} aria-label={t("tags.addTo", { group: g.title })}
-                    className="h-9 w-36 rounded-full" />
+                    className="w-40" />
                 </form>
               ) : (
                 <button type="button" onClick={() => { setAdding(g.key); setDraft(find.trim()); }} aria-label={t("tags.addTo", { group: g.title })}
-                  className="flex min-h-9 items-center gap-1 rounded-full border border-dashed px-3 text-sm text-muted-foreground hover:bg-muted">
-                  <Plus className="size-3.5" /> {t("tags.add")}
+                  className="flex min-h-11 items-center gap-1 rounded-md border border-dashed bg-card px-3 text-sm text-muted-foreground hover:bg-muted">
+                  <Plus className="size-5" strokeWidth={1.5} /> {t("tags.add")}
                 </button>
               )}
             </div>
@@ -199,11 +206,11 @@ export function TagChips({ tags, max = 6, className }: { tags?: string[] | null;
   return (
     <div className={cn("flex flex-wrap gap-1", className)}>
       {shown.map((tag) => (
-        <span key={tagKey(tag)} className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium leading-4 text-muted-foreground">
+        <span key={tagKey(tag)} className="rounded-sm bg-muted px-2 py-0.5 text-xs font-medium leading-5 text-muted-foreground">
           <bdi>{tagLabel(tag, lang)}</bdi>
         </span>
       ))}
-      {tags.length > max && <span className="px-1 text-[11px] text-muted-foreground">+{tags.length - max}</span>}
+      {tags.length > max && <span className="px-1 text-xs text-muted-foreground">+{tags.length - max}</span>}
     </div>
   );
 }

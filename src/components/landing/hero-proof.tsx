@@ -127,14 +127,16 @@ export function HeroProof() {
   return (
     <div className="grid gap-4 lg:grid-cols-2">
       {/* Sell card */}
-      <div className="rounded-2xl border border-[var(--line)] border-t-8 border-t-[var(--yellow)] bg-[var(--surface)] p-6 shadow-[0_18px_40px_-24px_rgba(35,62,40,0.35)] sm:p-8">
-        <p className="mono text-sm text-[var(--muted)]">{t("landing.sample.store")}</p>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-          <h3 className="text-3xl font-semibold">{t("landing.sample.title")}</h3>
-          <span className="tnum rounded-md bg-[var(--yellow)] px-3 py-1.5 text-xl font-semibold text-[var(--deep)]">{t("landing.sample.each")}</span>
+      <div className="overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--surface)]">
+        <div className="border-b border-[var(--line)] bg-[var(--pale)] px-5 py-4 sm:px-8">
+          <p className="mono text-sm text-[var(--olive)]">{t("landing.sample.store")}</p>
+          <div className="mt-1.5 flex flex-wrap items-center justify-between gap-3">
+            <h3 className="text-2xl font-semibold sm:text-3xl">{t("landing.sample.title")}</h3>
+            <span className="tnum rounded-md bg-[var(--yellow)] px-3 py-1.5 text-xl font-semibold text-[var(--deep)] border border-[var(--olive)]/30">{t("landing.sample.each")}</span>
+          </div>
         </div>
-
-        <p className="mt-6 text-base font-semibold">{t("fields.size")}</p>
+        <div className="p-5 sm:p-8">
+        <p className="text-base font-semibold">{t("fields.size")}</p>
         <div className="mt-2 flex gap-2" role="group" aria-label={t("fields.size")}>
           {(["M", "L"] as Size[]).map((s) => (
             <button key={s} type="button" aria-pressed={size === s} onClick={() => pick(s, wash)} className={segBtn(size === s)}>
@@ -203,10 +205,11 @@ export function HeroProof() {
           </button>
           <p className="text-sm text-[var(--muted)]">{t("landing.sample.note")}</p>
         </div>
+        </div>
       </div>
 
       {/* Owner ledger */}
-      <div className="rounded-2xl bg-[var(--deep)] p-6 text-white shadow-[0_18px_40px_-24px_rgba(35,62,40,0.35)] sm:p-8">
+      <div className="rounded-lg bg-[var(--deep)] p-6 text-white sm:p-8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="text-3xl font-semibold">{t("landing.ledger.title")}</h3>
           <span className="mono inline-flex items-center gap-1.5 text-sm text-white/70">

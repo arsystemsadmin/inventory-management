@@ -70,7 +70,7 @@ export function NavProgress() {
       style={{ opacity: phase === "running" ? 1 : 0, transition: phase === "running" ? "none" : "opacity 300ms ease 150ms" }}
     >
       <div
-        className="h-full bg-emerald-600 shadow-[0_0_8px_rgba(5,150,105,0.6)] ltr:origin-left rtl:origin-right"
+        className="h-full bg-primary ltr:origin-left rtl:origin-right"
         style={{
           transform: `scaleX(${width / 100})`,
           transition: width === 0 ? "none" : width === 100 ? "transform 200ms ease-out" : width === 60 ? "transform 1.2s ease-out" : "transform 3s ease-out",

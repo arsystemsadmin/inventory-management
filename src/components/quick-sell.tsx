@@ -2,12 +2,14 @@
 
 import { searchableCategory, searchableTags } from "@/lib/tags";
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { ArrowLeft, Loader2, Minus, Plus, ScanLine, Search, ShoppingBag, ShoppingCart, Trash2 } from "lucide-react";
+import { ArrowLeft, Minus, Plus, ScanLine, Search, ShoppingBag, ShoppingCart, Trash2 } from "lucide-react";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Spinner } from "@astryxdesign/core/Spinner";
 import { toast } from "sonner";
 import { useT } from "@/i18n/client";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, isolate } from "@/lib/format";
-import { addToCart, cartTotal, cartUnits, clearCart, inCart, onOpenCart, openCart, refreshCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
+import { addToCart, cartTotal, cartUnits, clearCart, inCart, onOpenCart, onOpenSell, openCart, refreshCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
 import { PaymentPicker, usePayment } from "@/components/sales/payment-picker";
@@ -144,6 +146,8 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
 
   // "View cart" from any sell sheet's toast.
   useEffect(() => onOpenCart(() => { void openPicker("cart"); }));
+  // Dashboard Sell button lands straight on product browse.
+  useEffect(() => onOpenSell(() => { void openPicker("browse"); }));
 
   const chooseStore = (id: string) => {
     setStoreId(id);
@@ -219,14 +223,14 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
         onClick={() => (target ? setDirectSell(target) : openPicker(cart.length ? "cart" : "browse"))}
         aria-label={target ? t("sell.title", { name: target.item.name }) : cart.length ? t("cart.buttonWithCount", { count: units }) : t("quickSell.button")}
         className={cn(
-          "fixed z-40 flex items-center gap-2 rounded-full bg-emerald-600 px-5 py-3.5 text-base font-semibold text-white shadow-lg",
+          "fixed z-40 flex min-h-[52px] items-center gap-2 rounded-lg bg-primary px-5 py-3.5 text-base font-semibold text-white",
           "end-4 bottom-[calc(5rem+env(safe-area-inset-bottom))] md:end-6 md:bottom-6",
-          "hover:bg-emerald-700 active:scale-95 transition",
+          "hover:bg-brand-green-deep transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
         )}
       >
-        {cart.length && !target ? <ShoppingCart className="size-5" /> : <ShoppingBag className="size-5" />} {t("quickSell.button")}
+        {cart.length && !target ? <ShoppingCart className="size-5" strokeWidth={1.5} /> : <ShoppingBag className="size-5" strokeWidth={1.5} />} {t("quickSell.button")}
         {cart.length > 0 && !target && (
-          <span className="min-w-6 rounded-full bg-white px-1.5 text-center text-sm font-bold leading-6 text-emerald-700">{units}</span>
+          <span className="min-w-6 rounded-md bg-white px-1.5 text-center text-sm font-semibold leading-6 tabular-nums text-primary">{units}</span>
         )}
       </button>}
 
@@ -262,9 +266,10 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                 <DialogDescription className="sr-only">{t("cart.note")}</DialogDescription>
               </DialogHeader>
               {cart.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">{t("cart.empty")}</p>
+                <EmptyState isCompact title={t("cart.empty")} icon={<ShoppingCart className="size-8" strokeWidth={1.5} />}
+                  actions={<Button variant="outline" onClick={() => setView("browse")}><Plus className="size-5" strokeWidth={1.5} /> {t("cart.addItems")}</Button>} />
               ) : (
-                <ul className="max-h-[40dvh] divide-y overflow-y-auto rounded-lg border">
+                <ul className="max-h-[40dvh] divide-y overflow-y-auto rounded-lg border bg-card">
                   {cart.map((l) => {
                     const v = names.variant(l.item.size, l.item.color);
                     return (
@@ -279,17 +284,20 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                           </div>
                           <span className="shrink-0 font-semibold tabular-nums">{formatMoney(l.quantity * l.item.price_cents)}</span>
                         </div>
-                        <div className="flex items-center gap-1 ps-14">
-                          <Button type="button" variant="outline" size="icon" aria-label={t("common.decrease")}
-                            onClick={() => setCartQty(l.item.id, l.quantity - 1)}><Minus /></Button>
-                          <span className="w-8 text-center font-semibold tabular-nums">{l.quantity}</span>
-                          <Button type="button" variant="outline" size="icon" aria-label={t("common.increase")}
-                            disabled={l.quantity >= l.item.quantity} onClick={() => setCartQty(l.item.id, l.quantity + 1)}><Plus /></Button>
+                        <div className="flex items-center gap-2 ps-14">
+                          <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.decrease")}
+                            onClick={() => setCartQty(l.item.id, l.quantity - 1)}><Minus className="size-5" strokeWidth={1.5} /></Button>
+                          <span className="w-10 text-center text-lg font-semibold tabular-nums">{l.quantity}</span>
+                          <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.increase")}
+                            disabled={l.quantity >= l.item.quantity} onClick={() => setCartQty(l.item.id, l.quantity + 1)}><Plus className="size-5" strokeWidth={1.5} /></Button>
                           <Button type="button" variant="ghost" size="sm" className="ms-auto text-muted-foreground"
                             aria-label={t("cart.remove", { name: isolate(l.item.name) })} onClick={() => removeFromCart(l.item.id)}>
-                            <Trash2 /> {t("cart.removeShort")}
+                            <Trash2 className="size-5" strokeWidth={1.5} /> {t("cart.removeShort")}
                           </Button>
                         </div>
+                        {l.quantity >= l.item.quantity && (
+                          <p className="ps-14 text-xs tabular-nums text-muted-foreground">{t("sell.inStock", { count: l.item.quantity })}</p>
+                        )}
                       </li>
                     );
                   })}
@@ -297,9 +305,9 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
               )}
               {cart.length > 0 && (
                 <>
-                  <div className="flex items-baseline justify-between rounded-lg bg-muted/60 px-3 py-2">
+                  <div className="flex items-baseline justify-between border-y py-2.5">
                     <span className="text-sm">{t("cart.items", { count: units })}</span>
-                    <span className="text-xl font-bold tabular-nums">{formatMoney(total)}</span>
+                    <span className="text-xl font-semibold tabular-nums">{formatMoney(total)}</span>
                   </div>
                   <PaymentPicker state={pay} terminals={terminals} />
                   {pay.method !== "terminal" && <ProofField value={proof} onChange={setProof} businessId={cart[0]?.item.business_id}
@@ -308,14 +316,14 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
               )}
               <div className="grid gap-2">
                 {cart.length > 0 && (
-                  <Button size="xl" variant="success" disabled={pending || !pay.valid} onClick={() => checkout()}>
+                  <Button size="lg" variant="success" className="w-full" disabled={pending || !pay.valid} onClick={() => checkout()}>
                     {pending ? t("sell.selling") : pay.method === "terminal"
                       ? t("payments.chargeOnTerminal", { amount: formatMoney(total) }) : t("cart.checkout", { total: formatMoney(total) })}
                   </Button>
                 )}
                 <div className="flex gap-2">
                   <Button variant="outline" className="flex-1" onClick={() => setView("browse")}>
-                    <Plus /> {t("cart.addItems")}
+                    <Plus className="size-5" strokeWidth={1.5} /> {t("cart.addItems")}
                   </Button>
                   {cart.length > 0 && (
                     <Button variant="ghost" className="text-destructive" onClick={() => clearCart()}>{t("cart.clear")}</Button>
@@ -330,9 +338,11 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                 <DialogDescription className="sr-only">{t("cart.browseNote")}</DialogDescription>
               </DialogHeader>
               {loading || !data ? (
-                <div className="grid place-items-center py-10"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>
+                <div className="grid place-items-center py-10" role="status" aria-busy="true">
+                  <Spinner size="lg" aria-label={t("common.loading")} label={t("common.loading")} />
+                </div>
               ) : data.stores.length === 0 ? (
-                <p className="py-6 text-center text-sm text-muted-foreground">{t("quickSell.noStores")}</p>
+                <EmptyState isCompact title={t("quickSell.noStores")} icon={<ShoppingBag className="size-8" strokeWidth={1.5} />} />
               ) : (
                 <div className="grid gap-3">
                   {data.stores.length > 1 && (
@@ -342,40 +352,40 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                   )}
                   <div className="flex gap-2">
                     <div className="relative flex-1">
-                      <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-                      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("quickSell.searchPlaceholder")} className="ps-9"
+                      <Search className="absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
+                      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("quickSell.searchPlaceholder")} className="ps-10"
                         onKeyDown={(e) => {
                           // A scanner gun typing into the search box: Enter adds the exact code.
                           if (e.key === "Enter" && q.trim() && addByCode(q, data.items, storeId)) setQ("");
                         }} />
                     </div>
                     <Button type="button" variant={scanning ? "default" : "outline"} onClick={() => setScanning((v) => !v)}>
-                      <ScanLine /> {t("scan.button")}
+                      <ScanLine className="size-5" strokeWidth={1.5} /> {t("scan.button")}
                     </Button>
                   </div>
                   {scanning && (
                     <CameraScanner onCode={(code) => addByCode(code, data.items, storeId)} onClose={() => setScanning(false)} />
                   )}
                   {products.length === 0 ? (
-                    <p className="py-6 text-center text-sm text-muted-foreground">{t("quickSell.noProducts")}</p>
+                    <EmptyState isCompact title={t("quickSell.noProducts")} icon={<Search className="size-8" strokeWidth={1.5} />} />
                   ) : (
-                    <ul className="max-h-[45dvh] divide-y overflow-y-auto rounded-lg border">
+                    <ul className="max-h-[45dvh] divide-y overflow-y-auto rounded-lg border bg-card">
                       {products.map((p) => {
                         return (
                           <li key={p.key}>
                             <button type="button" disabled={p.left === 0} onClick={() => pick(p)}
-                              className="flex w-full items-center gap-3 px-3 py-2.5 text-start hover:bg-muted disabled:opacity-50">
+                              className={cn("flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-start transition-colors", p.left === 0 ? "bg-muted/50 text-muted-foreground" : "hover:bg-muted")}>
                               <ItemThumb path={p.image_path} alt={p.name} className="size-11" />
                               <span className="min-w-0 flex-1">
                                 <bdi className="block truncate font-medium">{p.name}</bdi>
-                                <span className="block text-xs text-muted-foreground">
+                                <span className="block text-xs tabular-nums text-muted-foreground">
                                   {p.minPrice === p.maxPrice ? formatMoney(p.minPrice) : `${formatMoney(p.minPrice)}–${formatMoney(p.maxPrice)}`}
                                   {" · "}{t("sell.inStock", { count: p.left })}
                                 </span>
                               </span>
                               {p.held > 0 && (
-                                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                                  <ShoppingCart className="size-3" /> {p.held}
+                                <span className="inline-flex items-center gap-1 rounded-md bg-brand-mint px-2 py-0.5 text-xs font-semibold tabular-nums text-primary">
+                                  <ShoppingCart className="size-5" strokeWidth={1.5} /> {p.held}
                                 </span>
                               )}
                               {p.status !== "OK" && <StockBadge status={p.status} />}
@@ -388,9 +398,9 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                 </div>
               )}
               {cart.length > 0 && (
-                <Button size="lg" variant="success" onClick={() => setView("cart")}>
-                  <ShoppingCart /> {t("cart.review", { count: units, total: formatMoney(total) })}
-                  <ArrowLeft className="ms-auto rtl:rotate-0 ltr:rotate-180" />
+                <Button size="lg" variant="success" className="w-full" onClick={() => setView("cart")}>
+                  <ShoppingCart className="size-5" strokeWidth={1.5} /> {t("cart.review", { count: units, total: formatMoney(total) })}
+                  <ArrowLeft className="ms-auto size-5 rtl:rotate-0 ltr:rotate-180" strokeWidth={1.5} />
                 </Button>
               )}
             </>

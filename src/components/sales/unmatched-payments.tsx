@@ -35,9 +35,9 @@ export function UnmatchedPayments({ events, terminalNames }: { events: PaymentEv
     <>
       <CollapsibleSection
         storageKey="sales-unmatched"
-        className="border-amber-300"
-        title={<span className="inline-flex items-center gap-2"><CreditCard className="size-4 text-amber-600" /> {t("payments.unmatchedTitle")}
-          <span className="rounded-full bg-amber-500 px-2 text-xs font-bold text-white">{events.length}</span></span>}
+        className="border-brand-yellow/70"
+        title={<span className="inline-flex items-center gap-2"><CreditCard className="size-4 text-brand-olive" /> {t("payments.unmatchedTitle")}
+          <span className="rounded-sm bg-brand-yellow px-2 text-xs font-semibold text-brand-olive">{events.length}</span></span>}
         summary={formatMoney(total)}
       >
         <p className="mb-2 text-xs text-muted-foreground">{t("payments.unmatchedNote")}</p>
@@ -51,7 +51,7 @@ export function UnmatchedPayments({ events, terminalNames }: { events: PaymentEv
                 <div className="text-xs text-muted-foreground">
                   <LocalTime iso={e.occurred_at} />{e.terminal_id && terminalNames[e.terminal_id] ? ` · ${terminalNames[e.terminal_id]}` : ""}
                 </div>
-                {e.note && <div className="mt-0.5 text-xs text-amber-800">{e.note}</div>}
+                {e.note && <div className="mt-0.5 text-xs text-brand-olive">{e.note}</div>}
               </div>
               <div className="flex gap-2">
                 <Button size="sm" onClick={() => setAssigning(e)}>{t("payments.assign")}</Button>
@@ -148,7 +148,7 @@ function AssignDialog({ event, onClose }: { event: PaymentEvent | null; onClose:
           <div className="grid gap-3">
             {suggestions.length > 0 && lines.length === 0 && (
               <div className="grid gap-1">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-700"><Sparkles className="size-3.5" /> {t("payments.suggested")}</div>
+                <div className="flex items-center gap-1.5 text-xs font-semibold text-primary"><Sparkles className="size-3.5" /> {t("payments.suggested")}</div>
                 {suggestions.map((s) => row(s.item, s.quantity, () => add(s.item, s.quantity), `s-${s.item.id}`))}
               </div>
             )}
@@ -170,11 +170,11 @@ function AssignDialog({ event, onClose }: { event: PaymentEvent | null; onClose:
               </ul>
             )}
             <div className={cn("flex items-baseline justify-between rounded-lg px-3 py-2 text-sm",
-              lines.length && total !== amount ? "bg-amber-50 text-amber-900" : "bg-muted/60")}>
+              lines.length && total !== amount ? "bg-brand-pale text-brand-olive" : "bg-muted/60")}>
               <span>{t("payments.itemsTotal")}</span>
-              <span className="font-bold tabular-nums">{formatMoney(total)} / {formatMoney(amount)}</span>
+              <span className="font-semibold tabular-nums">{formatMoney(total)} / {formatMoney(amount)}</span>
             </div>
-            {lines.length > 0 && total !== amount && <p className="text-xs text-amber-800">{t("payments.totalMismatch")}</p>}
+            {lines.length > 0 && total !== amount && <p className="text-xs text-brand-olive">{t("payments.totalMismatch")}</p>}
             <Button size="lg" variant="success" disabled={pending || lines.length === 0} onClick={save}>{t("payments.recordSale")}</Button>
           </div>
         )}

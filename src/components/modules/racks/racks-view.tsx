@@ -90,7 +90,7 @@ export function RacksView({ photos, items, role, userId, initialId, needsUpdate 
       </div>
 
       {needsUpdate ? (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">{st("racks.needsUpdate")}</p>
+        <p className="rounded-lg border border-brand-yellow/70 bg-brand-pale px-3 py-2 text-sm text-brand-olive">{st("racks.needsUpdate")}</p>
       ) : shown.length === 0 ? (
         <div className="grid justify-items-center gap-3 rounded-2xl border border-dashed px-6 py-12 text-center">
           <Shirt className="size-10 text-muted-foreground" />
@@ -102,8 +102,8 @@ export function RacksView({ photos, items, role, userId, initialId, needsUpdate 
           <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none]" role="tablist" aria-label={st("racks.title")}>
             {shown.map((p) => (
               <button key={p.id} type="button" role="tab" aria-selected={p.id === id} onClick={() => setId(p.id)}
-                className={cn("flex shrink-0 items-center gap-2 rounded-full border py-1 ps-1 pe-3 text-sm",
-                  p.id === id ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted")}>
+                className={cn("flex shrink-0 items-center gap-2 rounded-md border py-1 ps-1 pe-3 text-sm",
+                  p.id === id ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "bg-background hover:bg-muted")}>
                 {/* eslint-disable-next-line @next/next/no-img-element -- small thumbnail */}
                 <img src={itemImageUrl(p.image_path) ?? ""} alt="" className="size-7 rounded-full object-cover" />
                 <bdi>{p.name || st("racks.untitled")}</bdi> <span className="opacity-60">{onRack(p).length}</span>
@@ -114,7 +114,7 @@ export function RacksView({ photos, items, role, userId, initialId, needsUpdate 
           <div className="grid grid-cols-2 rounded-lg bg-muted p-1 text-sm font-medium" role="tablist" aria-label={st("racks.view")}>
             {(["rack", "photo"] as const).map((v) => (
               <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => pickView(v)}
-                className={cn("flex items-center justify-center gap-1.5 rounded-md py-2", view === v ? "bg-background shadow-sm" : "text-muted-foreground")}>
+                className={cn("flex items-center justify-center gap-1.5 rounded-md py-2", view === v ? "bg-brand-pale font-medium" : "text-muted-foreground")}>
                 {v === "rack" ? <Shirt className="size-4" /> : <ImageIcon className="size-4" />}
                 {t(v === "rack" ? "racks.viewRack" : "racks.viewPhoto")}
               </button>

@@ -291,7 +291,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
           </div>
         )}
       </div>
-      <label className="grid aspect-[4/3] cursor-pointer place-items-center rounded-2xl border-2 border-dashed bg-muted/40 transition-transform active:scale-[0.99]">
+      <label className="grid aspect-[4/3] cursor-pointer place-items-center rounded-lg border-2 border-dashed bg-muted/40 transition-transform active:scale-[0.99]">
         {busy ? <Loader2 className="size-8 animate-spin text-muted-foreground" /> : (
           <span className="grid justify-items-center gap-2 px-6 text-center text-muted-foreground">
             <Camera className="size-10" />
@@ -334,7 +334,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
         {!existing && <UploadPhotoButton onChange={onPhoto} short size="sm" className="border-0 shadow-none" />}
       </div>
       {BACK_PHOTO && !existing && (
-        <div className="flex items-center gap-3 rounded-xl border p-3" data-testid="back-photo">
+        <div className="flex items-center gap-3 rounded-lg border p-3" data-testid="back-photo">
           {back ? (
             // eslint-disable-next-line @next/next/no-img-element -- local photo
             <img src={back.src} alt="" className="size-14 shrink-0 rounded-md object-cover" />
@@ -372,16 +372,16 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
       <div className="flex items-center justify-between gap-2 text-sm text-muted-foreground">
         <span data-testid="price-step">{st("racks.itemOf", { n: idx + 1, count: ordered.length })}</span>
         <span className="flex gap-0.5" aria-hidden>
-          {ordered.map((_, i) => <i key={i} className={cn("h-1 w-3 rounded-full", i < idx ? "bg-emerald-600" : i === idx ? "bg-foreground" : "bg-muted")} />)}
+          {ordered.map((_, i) => <i key={i} className={cn("h-1 w-3 rounded-full", i < idx ? "bg-primary" : i === idx ? "bg-foreground" : "bg-muted")} />)}
         </span>
       </div>
-      <div className="relative grid h-60 place-items-center overflow-hidden rounded-2xl border bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:18px_18px]">
+      <div className="relative grid h-60 place-items-center overflow-hidden rounded-lg border bg-[repeating-conic-gradient(var(--muted)_0_25%,transparent_0_50%)] bg-[length:18px_18px]">
         {shown ? (
           // eslint-disable-next-line @next/next/no-img-element -- cut-out preview
           <img src={shown} alt="" className="max-h-56 max-w-full object-contain drop-shadow" data-testid="cutout" />
         ) : <Loader2 className="size-6 animate-spin text-muted-foreground" />}
         {!closeUp && stitched[idx] && (
-          <span className="absolute start-2 top-2 flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium shadow-sm" data-testid="stitched-badge">
+          <span className="absolute start-2 top-2 flex items-center gap-1 rounded-full bg-background/90 px-2 py-0.5 text-xs font-medium" data-testid="stitched-badge">
             <FlipHorizontal2 className="size-3.5" /> {st("racks.stitched")}
           </span>
         )}
@@ -423,8 +423,8 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
                     const rest = tg.filter((x) => !quickGroup.tags.some((q) => hasTag([q.en], x)));
                     return on ? rest : toggleTag(rest, d.en);
                   })}
-                  className={cn("min-h-10 min-w-10 rounded-full border px-3 text-sm font-medium active:scale-95",
-                    on ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted")}>
+                  className={cn("min-h-11 min-w-11 rounded-md border px-3 text-sm font-medium",
+                    on ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "bg-background hover:bg-muted")}>
                   <bdi>{shortTagLabel(d.en, lang)}</bdi>
                 </button>
               );
@@ -441,8 +441,8 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
               const on = category === c;
               return (
                 <button key={c} type="button" role="radio" aria-checked={on} onClick={() => setCategory(on ? "" : c)}
-                  className={cn("min-h-10 rounded-full border px-3.5 text-sm font-medium active:scale-95",
-                    on ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted")}>
+                  className={cn("min-h-11 rounded-md border px-3.5 text-sm font-medium",
+                    on ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "bg-background hover:bg-muted")}>
                   <bdi>{categoryLabel(c, lang)}</bdi>
                 </button>
               );
@@ -451,7 +451,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
         </div>
       )}
 
-      <div className="rounded-xl border p-3">
+      <div className="rounded-lg border p-3">
         <button type="button" onClick={() => setMoreTags((m) => !m)} aria-expanded={moreTags} className="flex w-full items-center justify-between text-sm font-medium">
           {t("tags.title")}{tags.length ? ` (${tags.length})` : ""}
           <ChevronDown className={cn("size-4 transition-transform", moreTags && "rotate-180")} />

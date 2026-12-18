@@ -1,16 +1,22 @@
 "use client";
 
 import { Banknote, CreditCard, Split, Wallet } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import { formatMoney } from "@/lib/format";
 import type { PaymentMethod } from "@/lib/types";
 
-const STYLES: Record<PaymentMethod, string> = {
-  cash: "border-emerald-200 bg-emerald-50 text-emerald-800",
-  credit: "border-sky-200 bg-sky-50 text-sky-800",
-  split: "border-violet-200 bg-violet-50 text-violet-800",
-  other: "border-amber-200 bg-amber-50 text-amber-900",
+/**
+ * Payment method -> Astryx Badge variant (category tag, not a status).
+ * Kitchen table discipline: green for cash, quiet neutrals for card and
+ * split, yellow only for "other" so it reads as the odd one out.
+ */
+const VARIANTS: Record<PaymentMethod, "success" | "info" | "neutral" | "warning"> = {
+  cash: "success",
+  credit: "info",
+  split: "neutral",
+  other: "warning",
 };
 const ICONS = { cash: Banknote, credit: CreditCard, split: Split, other: Wallet };
 
@@ -34,13 +40,17 @@ export function PaymentBadge({
       ].filter(Boolean).join(" + ")
     : undefined;
   return (
-    <span
-      title={detail}
-      className={cn("inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap", STYLES[m], className)}
-    >
-      <Icon className="size-3" aria-hidden />
-      {m === "other" && otherName ? <bdi>{otherName}</bdi> : t(`payment.${m}`)}
-      {showAmounts && detail && <span className="font-normal">· {detail}</span>}
+    <span title={detail} className={cn("inline-flex shrink-0", className)}>
+      <Badge
+        variant={VARIANTS[m]}
+        icon={<Icon className="size-4" strokeWidth={1.5} aria-hidden />}
+        label={
+          <>
+            {m === "other" && otherName ? <bdi>{otherName}</bdi> : t(`payment.${m}`)}
+            {showAmounts && detail && <span className="tabular-nums"> · {detail}</span>}
+          </>
+        }
+      />
     </span>
   );
 }

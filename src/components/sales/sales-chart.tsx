@@ -113,7 +113,7 @@ export function SalesChart({ sales, range, asOf }: { sales: Sale[]; range: Sales
       ) : (
         // Time always runs left to right, also in Hebrew.
         <div dir="ltr" className="grid grid-cols-[auto_1fr] gap-x-2">
-          <div className="relative h-48 w-12 text-[10px] text-muted-foreground tabular-nums">
+          <div className="relative h-48 w-12 text-xs text-muted-foreground tabular-nums">
             <span className="absolute end-0 top-0 -translate-y-1/2">{max > 0 ? fmt(max) : ""}</span>
             <span className="absolute end-0 top-1/2 -translate-y-1/2">{max > 0 ? fmt(Math.round(max / 2)) : ""}</span>
             <span className="absolute end-0 bottom-0 translate-y-1/2">{fmt(0)}</span>
@@ -141,8 +141,8 @@ export function SalesChart({ sales, range, asOf }: { sales: Sale[]; range: Sales
                   {/* Dots as HTML so they stay round at any width; all shown when there are few points. */}
                   {pts.map((p, i) => (bars.length <= 31 || i === active) && (
                     <span key={i} aria-hidden
-                      className={cn("pointer-events-none absolute size-2 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-emerald-600 bg-background dark:border-emerald-400",
-                        i === active && "size-3 bg-emerald-600 dark:bg-emerald-400")}
+                      className={cn("pointer-events-none absolute size-2 -translate-x-1/2 translate-y-1/2 rounded-full border-2 border-primary bg-background dark:border-emerald-400",
+                        i === active && "size-3 bg-primary dark:bg-emerald-400")}
                       style={{ left: `${(p.x / n) * 100}%`, bottom: `${100 - p.y}%` }} />
                   ))}
                 </>
@@ -165,7 +165,7 @@ export function SalesChart({ sales, range, asOf }: { sales: Sale[]; range: Sales
             </div>
           </div>
           <div />
-          <div className="flex pt-1 text-[10px] text-muted-foreground">
+          <div className="flex pt-1 text-xs text-muted-foreground">
             {bars.map((b, i) => (
               <span key={b.start.getTime()} className="min-w-0 flex-1 overflow-visible whitespace-nowrap text-center">
                 {i % every === 0 ? label(b.start) : ""}

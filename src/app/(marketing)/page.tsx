@@ -267,6 +267,8 @@ export default async function LandingPage() {
               <a href="mailto:info@arsystems.dev" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">info@arsystems.dev</a>
               <Link href="/login" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("landing.logIn")}</Link>
               <span className="inline-flex min-h-11 items-center">{t("landing.brand.support")}</span>
+              <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("legal.privacy.title")}</Link>
+              <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("legal.terms.title")}</Link>
             </div>
           </div>
           <p className="mt-8 text-xs text-white/50">{t("landing.brand.copyright", { year: new Date().getFullYear() })}</p>

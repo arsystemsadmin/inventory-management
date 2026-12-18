@@ -1,4 +1,5 @@
 import type { CSSProperties } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Banner } from "@astryxdesign/core/Banner";
 import { isPitchDemo } from "@/lib/demo/pitch-flag";
@@ -37,9 +38,19 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
             </div>
           )}
           {children}
-          {/* No privacy/terms pages exist yet, so no legal links ship for
-              now. Quiet parent-brand signature: who builds the product. */}
-          <ArSystemsSignature label={t("brand.builtBy")} className="mt-auto pt-10 text-center" />
+          {/* Legal links above the quiet parent-brand signature. */}
+          <div className="mt-auto pt-10 text-center">
+            <p className="text-xs text-muted-foreground">
+              <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 font-medium text-foreground/80 underline-offset-4 hover:underline">
+                {t("auth.privacy")}
+              </Link>
+              <span aria-hidden="true">·</span>
+              <Link href="/terms" className="inline-flex min-h-11 items-center px-2 font-medium text-foreground/80 underline-offset-4 hover:underline">
+                {t("auth.terms")}
+              </Link>
+            </p>
+            <ArSystemsSignature label={t("brand.builtBy")} className="text-center" />
+          </div>
         </AuthSheet>
       </div>
     </main>

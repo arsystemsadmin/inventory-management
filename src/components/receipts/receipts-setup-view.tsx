@@ -64,7 +64,7 @@ export function ReceiptsSetupView({ demo }: { demo: boolean }) {
         <h1 className="text-2xl font-semibold">{t("receipts.setupTitle")}</h1>
         <p className="text-sm text-muted-foreground">{t("receipts.setupIntro")}</p>
       </div>
-      {demo && <p className="rounded-md bg-amber-50 p-3 text-sm text-amber-900">{t("receipts.notInDemo")}</p>}
+      {demo && <p className="rounded-md bg-brand-pale p-3 text-sm text-brand-olive">{t("receipts.notInDemo")}</p>}
 
       <Card>
         <CardHeader><CardTitle>{t("receipts.howTitle")}</CardTitle></CardHeader>
@@ -72,13 +72,13 @@ export function ReceiptsSetupView({ demo }: { demo: boolean }) {
           {choices.map((c) => (
             <button key={c.id} type="button" disabled={!loaded || demo} onClick={() => set("provider", c.id)}
               className={cn("flex items-start gap-3 rounded-lg border p-3 text-start transition",
-                s.provider === c.id ? "border-emerald-600 bg-emerald-50 ring-1 ring-emerald-600" : "hover:bg-muted")}>
-              <span className="mt-0.5 text-emerald-700">{c.icon}</span>
+                s.provider === c.id ? "border-primary bg-brand-mint ring-1 ring-primary" : "hover:bg-muted")}>
+              <span className="mt-0.5 text-primary">{c.icon}</span>
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">{c.title}</span>
                 <span className="block text-sm text-muted-foreground">{c.body}</span>
               </span>
-              {s.provider === c.id && <CheckCircle2 className="size-5 text-emerald-600" />}
+              {s.provider === c.id && <CheckCircle2 className="size-5 text-primary" />}
             </button>
           ))}
         </CardContent>
@@ -118,7 +118,7 @@ export function ReceiptsSetupView({ demo }: { demo: boolean }) {
             <div className="flex flex-wrap gap-2">
               <Button type="button" variant="outline" disabled={testing || !s.morning_key_id} onClick={test}>{t("receipts.test")}</Button>
               <a href="https://app.greeninvoice.co.il/settings/developers/api" target="_blank" rel="noreferrer"
-                className="inline-flex items-center gap-1 self-center text-sm text-emerald-700 hover:underline">
+                className="inline-flex items-center gap-1 self-center text-sm text-primary hover:underline">
                 {t("receipts.whereKey")} <ExternalLink className="size-3.5" />
               </a>
             </div>

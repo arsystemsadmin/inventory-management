@@ -1,39 +1,53 @@
 "use client";
 
+import { Skeleton } from "@astryxdesign/core/Skeleton";
 import { useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
 /**
  * Placeholder pages shown the instant a page is opened, shaped like the page
- * that's on its way, so a tap always changes the screen at once.
+ * that's on its way, so a tap always changes the screen at once. Bones are
+ * Astryx Skeletons sized to the flat surfaces they stand in for (48px
+ * fields, 44px buttons, 8px-radius sections).
  */
-function Bone({ className }: { className?: string }) {
-  return <div className={cn("rounded-md bg-muted", className)} />;
+type BoneProps = {
+  width?: number | string;
+  height?: number | string;
+  radius?: 0 | 1 | 2 | 3 | 4 | "rounded" | "none";
+  index?: number;
+};
+
+function Bone({ width = "100%", height = 16, radius = 3, index = 0 }: BoneProps) {
+  return <Skeleton width={width} height={height} radius={radius} index={index} />;
 }
 
 function Shell({ className, children }: { className?: string; children: React.ReactNode }) {
   const t = useT();
   return (
-    <div className={cn("grid w-full animate-pulse gap-4 [animation-duration:1.4s]", className)} aria-busy="true" role="status">
+    <div
+      className={cn("grid w-full gap-4 [&_*]:motion-reduce:animate-none", className)}
+      aria-busy="true"
+      role="status"
+    >
       <span className="sr-only">{t("common.loading")}</span>
       {children}
     </div>
   );
 }
 
-const Title = ({ w = "w-40" }: { w?: string }) => <Bone className={cn("h-8", w)} />;
+const Title = ({ width = 160 }: { width?: number }) => <Bone width={width} height={32} />;
 
 function Rows({ count = 6, thumb = false }: { count?: number; thumb?: boolean }) {
   return (
-    <div className="grid gap-0 rounded-xl border">
+    <div className="divide-y rounded-lg border bg-card">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="flex items-center gap-3 border-b p-3 last:border-b-0">
-          {thumb && <Bone className="size-12 shrink-0 rounded-lg" />}
-          <div className="grid flex-1 gap-2">
-            <Bone className={cn("h-4", i % 3 === 0 ? "w-1/2" : i % 3 === 1 ? "w-2/3" : "w-2/5")} />
-            <Bone className="h-3 w-1/4" />
+        <div key={i} className="flex items-center gap-3 p-3">
+          {thumb && <Bone width={48} height={48} index={i} />}
+          <div className="grid min-w-0 flex-1 gap-2">
+            <Bone width={i % 3 === 0 ? "50%" : i % 3 === 1 ? "66%" : "40%"} height={16} index={i} />
+            <Bone width="25%" height={12} index={i} />
           </div>
-          <Bone className="h-5 w-16" />
+          <Bone width={64} height={20} index={i} />
         </div>
       ))}
     </div>
@@ -44,9 +58,9 @@ function Tiles({ count = 4 }: { count?: number }) {
   return (
     <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
       {Array.from({ length: count }).map((_, i) => (
-        <div key={i} className="grid gap-2 rounded-lg border p-3">
-          <Bone className="h-3 w-16" />
-          <Bone className="h-6 w-24" />
+        <div key={i} className="grid gap-2 rounded-lg border bg-card p-3">
+          <Bone width={64} height={12} index={i} />
+          <Bone width={96} height={24} index={i} />
         </div>
       ))}
     </div>
@@ -55,7 +69,7 @@ function Tiles({ count = 4 }: { count?: number }) {
 
 const Chips = ({ count = 4 }: { count?: number }) => (
   <div className="flex flex-wrap gap-2">
-    {Array.from({ length: count }).map((_, i) => <Bone key={i} className="h-10 w-20" />)}
+    {Array.from({ length: count }).map((_, i) => <Bone key={i} width={80} height={44} index={i} />)}
   </div>
 );
 
@@ -76,9 +90,9 @@ export function ListSkeleton({ thumb = true, tiles = false }: { thumb?: boolean;
     <Shell>
       <div className="flex items-center justify-between gap-2">
         <Title />
-        <Bone className="h-9 w-28" />
+        <Bone width={112} height={44} />
       </div>
-      <Bone className="h-10 w-full" />
+      <Bone height={48} />
       {tiles && <Tiles />}
       <Rows count={7} thumb={thumb} />
     </Shell>
@@ -88,10 +102,10 @@ export function ListSkeleton({ thumb = true, tiles = false }: { thumb?: boolean;
 export function SalesSkeleton() {
   return (
     <Shell>
-      <Title w="w-28" />
+      <Title width={112} />
       <Chips count={5} />
-      <Bone className="h-10 w-full" />
-      <div className="grid grid-cols-2 gap-2"><Bone className="h-10" /><Bone className="h-10" /></div>
+      <Bone height={48} />
+      <div className="grid grid-cols-2 gap-2"><Bone height={48} /><Bone height={48} index={1} /></div>
       <Rows count={5} />
       <Tiles />
     </Shell>
@@ -103,14 +117,14 @@ export function DashboardSkeleton() {
     <Shell>
       <div className="flex items-center justify-between gap-2">
         <Title />
-        <Bone className="h-9 w-32" />
+        <Bone width={128} height={44} />
       </div>
       <Chips count={4} />
       <Tiles count={4} />
-      <Bone className="h-56 w-full rounded-xl" />
+      <Bone height={224} radius={4} />
       <div className="grid gap-4 md:grid-cols-2">
-        <Bone className="h-48 rounded-xl" />
-        <Bone className="h-48 rounded-xl" />
+        <Bone height={192} radius={4} />
+        <Bone height={192} radius={4} index={1} />
       </div>
     </Shell>
   );
@@ -119,11 +133,11 @@ export function DashboardSkeleton() {
 export function ClockSkeleton() {
   return (
     <Shell className="mx-auto max-w-xl">
-      <Title w="w-32" />
-      <div className="grid justify-items-center gap-3 rounded-xl border p-6">
-        <Bone className="h-4 w-32" />
-        <Bone className="h-10 w-40" />
-        <Bone className="h-14 w-full rounded-lg" />
+      <Title width={128} />
+      <div className="grid justify-items-center gap-3 rounded-lg border bg-card p-6">
+        <Bone width={128} height={16} />
+        <Bone width={160} height={40} />
+        <Bone height={56} />
       </div>
       <Tiles count={2} />
       <Rows count={4} />
@@ -134,14 +148,14 @@ export function ClockSkeleton() {
 export function InboxSkeleton() {
   return (
     <Shell className="mx-auto max-w-2xl">
-      <Title w="w-36" />
-      <div className="grid rounded-xl border">
+      <Title width={144} />
+      <div className="divide-y rounded-lg border bg-card">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="flex items-center gap-3 border-b p-3 last:border-b-0">
-            <Bone className="size-10 shrink-0 rounded-full" />
-            <div className="grid flex-1 gap-2">
-              <Bone className="h-4 w-1/3" />
-              <Bone className="h-3 w-2/3" />
+          <div key={i} className="flex items-center gap-3 p-3">
+            <Bone width={40} height={40} radius="rounded" index={i} />
+            <div className="grid min-w-0 flex-1 gap-2">
+              <Bone width="33%" height={16} index={i} />
+              <Bone width="66%" height={12} index={i} />
             </div>
           </div>
         ))}
@@ -151,19 +165,21 @@ export function InboxSkeleton() {
 }
 
 export function ChatSkeleton() {
-  const bubbles: [boolean, string][] = [[false, "w-2/3"], [true, "w-1/2"], [false, "w-1/3"], [true, "w-3/5"], [false, "w-1/2"], [true, "w-1/4"]];
+  const bubbles: [boolean, string][] = [[false, "66%"], [true, "50%"], [false, "33%"], [true, "60%"], [false, "50%"], [true, "25%"]];
   return (
     <Shell className="mx-auto max-w-2xl">
       <div className="flex items-center gap-3">
-        <Bone className="size-9 rounded-full" />
-        <Bone className="h-6 w-40" />
+        <Bone width={36} height={36} radius="rounded" />
+        <Bone width={160} height={24} />
       </div>
       <div className="grid gap-3 py-2">
         {bubbles.map(([mine, w], i) => (
-          <Bone key={i} className={cn("h-12 rounded-2xl", w, mine && "justify-self-end")} />
+          <div key={i} className={cn("flex", mine && "justify-end")}>
+            <Bone width={w} height={48} radius={4} index={i} />
+          </div>
         ))}
       </div>
-      <Bone className="h-12 w-full rounded-full" />
+      <Bone height={48} radius={4} />
     </Shell>
   );
 }
@@ -173,10 +189,10 @@ export function FormSkeleton() {
     <Shell className="mx-auto max-w-2xl">
       <Title />
       {Array.from({ length: 3 }).map((_, i) => (
-        <div key={i} className="grid gap-3 rounded-xl border p-4">
-          <Bone className="h-5 w-40" />
-          <Bone className="h-10 w-full" />
-          <Bone className="h-10 w-full" />
+        <div key={i} className="grid gap-3 rounded-lg border bg-card p-4">
+          <Bone width={160} height={20} index={i} />
+          <Bone height={48} index={i} />
+          <Bone height={48} index={i} />
         </div>
       ))}
     </Shell>

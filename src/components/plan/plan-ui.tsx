@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { ArrowLeft, Check, ChevronRight, Crown, Mail, Sparkles } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { Banner } from "@astryxdesign/core/Banner";
+import { ProgressBar } from "@astryxdesign/core/ProgressBar";
 import { LocalTime } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -18,26 +21,29 @@ function useLimitText() {
 
 function Usage({ label, used, max }: { label: string; used: number; max: number | null }) {
   const t = useT();
-  const pct = max ? Math.min(100, (used / max) * 100) : 0;
   const full = max !== null && used >= max;
   return (
-    <div className="grid gap-1">
-      <div className="flex items-baseline justify-between text-sm">
+    <div className="grid gap-1.5">
+      <div className="flex items-baseline justify-between gap-2 text-sm">
         <span>{label}</span>
-        <span className={cn("font-semibold tabular-nums", full && "text-amber-700")}>
+        <span className={cn("font-semibold tabular-nums", full && "text-brand-olive")}>
           {max === null ? t("plans.usedUnlimited", { used }) : t("plans.usedOf", { used, max })}
         </span>
       </div>
       {max !== null && (
-        <div className="h-2 rounded-full bg-muted">
-          <div className={cn("h-full rounded-full", full ? "bg-amber-500" : "bg-emerald-600 dark:bg-emerald-400")} style={{ width: `${pct}%` }} />
-        </div>
+        <ProgressBar
+          label={label}
+          isLabelHidden
+          value={Math.min(used, max)}
+          max={max}
+          variant={full ? "warning" : "accent"}
+        />
       )}
     </div>
   );
 }
 
-/** The four plans side by side; the current one is marked. */
+/** The four plans side by side; the current one carries the yellow price tag. */
 export function PlanGrid({ current, compact = false }: { current?: Plan | null; compact?: boolean }) {
   const t = useT();
   const locale = useLocale();
@@ -47,17 +53,22 @@ export function PlanGrid({ current, compact = false }: { current?: Plan | null; 
       {PLANS.map((p) => {
         const isCurrent = current?.id === p.id;
         return (
-          <div key={p.id} className={cn("rounded-lg border p-3", isCurrent && "border-emerald-600 ring-1 ring-emerald-600")}>
-            <div className="flex items-center justify-between gap-2">
+          <div key={p.id} className={cn("grid content-start gap-2 rounded-lg border bg-card p-4",
+            isCurrent && "border-brand-olive/60 bg-brand-pale/60")}>
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-semibold">{t(`plans.name_${p.id}`)}</span>
-              {isCurrent && <span className="rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white">{t("plans.current")}</span>}
+              {isCurrent && <Badge variant="success" label={t("plans.current")} />}
             </div>
-            <div className="mt-1 text-lg font-bold tabular-nums">
-              ₪{p.priceIls.toLocaleString(locale)}<span className="text-xs font-normal text-muted-foreground"> / {t("plans.month")}</span>
+            <div className="flex items-baseline gap-1.5">
+              <span className={cn("text-2xl leading-none font-semibold tabular-nums",
+                isCurrent && "rounded-sm bg-brand-yellow px-2 py-1 text-brand-deep")}>
+                ₪{p.priceIls.toLocaleString(locale)}
+              </span>
+              <span className="text-sm text-muted-foreground">/ {t("plans.month")}</span>
             </div>
-            <ul className="mt-1 grid gap-0.5 text-xs text-muted-foreground">
-              <li className="flex items-center gap-1"><Check className="size-3 text-emerald-600" /> {limit(p.stores, "stores")}</li>
-              <li className="flex items-center gap-1"><Check className="size-3 text-emerald-600" /> {limit(p.employees, "employees")}</li>
+            <ul className="grid gap-1.5 text-sm text-muted-foreground">
+              <li className="flex items-center gap-1.5"><Check className="size-5 shrink-0 text-primary" strokeWidth={1.5} aria-hidden /> <span className="tabular-nums">{limit(p.stores, "stores")}</span></li>
+              <li className="flex items-center gap-1.5"><Check className="size-5 shrink-0 text-primary" strokeWidth={1.5} aria-hidden /> <span className="tabular-nums">{limit(p.employees, "employees")}</span></li>
             </ul>
           </div>
         );
@@ -74,13 +85,13 @@ function PlanDetails() {
   // Setup period (internal test plan): everything included, no price, no upgrade prompts.
   if (testActive) {
     return (
-      <div className="grid gap-2">
+      <div className="grid gap-2 rounded-lg border bg-card p-4">
         <div className="flex items-center gap-2">
-          <Sparkles className="size-5 text-emerald-600" />
+          <Sparkles className="size-5 text-primary" strokeWidth={1.5} aria-hidden />
           <span className="text-lg font-semibold">{t("plans.setupTitle")}</span>
         </div>
         <p className="text-sm text-muted-foreground">{t("plans.setupBody")}</p>
-        {endsAt && <p className="text-sm">{t("plans.setupUntil")} <b><LocalTime iso={endsAt} mode="date" /></b></p>}
+        {endsAt && <p className="text-sm">{t("plans.setupUntil")} <b className="font-semibold"><LocalTime iso={endsAt} mode="date" /></b></p>}
       </div>
     );
   }
@@ -88,30 +99,34 @@ function PlanDetails() {
   return (
     <div className="grid gap-4">
       {testEnded && (
-        <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          {t("plans.setupEnded")}{endsAt && <> (<LocalTime iso={endsAt} mode="date" />)</>}
-        </p>
+        <Banner
+          status="warning"
+          title={t("plans.setupEnded")}
+          description={endsAt ? <LocalTime iso={endsAt} mode="date" /> : undefined}
+        />
       )}
-      <div className="flex items-center gap-2">
-        <Crown className="size-5 text-amber-500" />
-        {testEnded ? (
-          <span className="text-lg font-semibold">{t("plans.baseLimits")}</span>
-        ) : (
-          <>
-            <span className="text-lg font-semibold">{t(`plans.name_${plan.id}`)}</span>
-            <span className="text-sm text-muted-foreground">· ₪{plan.priceIls} / {t("plans.month")}</span>
-          </>
-        )}
-      </div>
-      <div className="grid gap-3">
-        <Usage label={t("plans.openStores")} used={storesUsed} max={plan.stores} />
-        <Usage label={t("plans.activeEmployees")} used={employeesUsed} max={plan.employees} />
+      <div className="grid gap-4 rounded-lg border bg-card p-4">
+        <div className="flex flex-wrap items-center gap-2">
+          <Crown className="size-5 text-brand-olive" strokeWidth={1.5} aria-hidden />
+          {testEnded ? (
+            <span className="text-lg font-semibold">{t("plans.baseLimits")}</span>
+          ) : (
+            <>
+              <span className="text-lg font-semibold">{t(`plans.name_${plan.id}`)}</span>
+              <span className="text-sm text-muted-foreground tabular-nums">· ₪{plan.priceIls} / {t("plans.month")}</span>
+            </>
+          )}
+        </div>
+        <div className="grid gap-3">
+          <Usage label={t("plans.openStores")} used={storesUsed} max={plan.stores} />
+          <Usage label={t("plans.activeEmployees")} used={employeesUsed} max={plan.employees} />
+        </div>
       </div>
       <PlanGrid current={testEnded ? null : plan} />
       <p className="text-xs text-muted-foreground">{t("plans.allFeatures")}</p>
       {(next || testEnded) && (
-        <Button asChild size="lg">
-          <a href={upgradeHref(businessName, testEnded ? null : next!.id)}><Mail /> {testEnded ? t("plans.choosePlan") : t("plans.upgradePlan")}</a>
+        <Button asChild size="lg" className="w-full sm:w-auto">
+          <a href={upgradeHref(businessName, testEnded ? null : next!.id)}><Mail strokeWidth={1.5} /> {testEnded ? t("plans.choosePlan") : t("plans.upgradePlan")}</a>
         </Button>
       )}
     </div>
@@ -140,10 +155,10 @@ export function UpgradeDialog({ open, onClose, kind }: { open: boolean; onClose:
           </DialogDescription>
         </DialogHeader>
         <PlanGrid current={plan} compact />
-        <Link href="/plan" onClick={onClose} className="w-fit text-sm font-medium text-emerald-700 hover:underline">{t("plans.seeAll")}</Link>
+        <Link href="/plan" onClick={onClose} className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary hover:underline">{t("plans.seeAll")}</Link>
         {next && (
-          <Button asChild size="lg">
-            <a href={upgradeHref(businessName, next.id)}><Mail /> {t("plans.upgradeTo", { plan: t(`plans.name_${next.id}`) })}</a>
+          <Button asChild size="lg" className="w-full">
+            <a href={upgradeHref(businessName, next.id)}><Mail strokeWidth={1.5} /> {t("plans.upgradeTo", { plan: t(`plans.name_${next.id}`) })}</a>
           </Button>
         )}
       </DialogContent>
@@ -157,8 +172,8 @@ export function PlanPageView() {
   const { plan } = usePlan();
   return (
     <div className="mx-auto grid w-full max-w-4xl gap-4">
-      <Link href="/settings" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4 rtl:rotate-180" /> {t("nav.settings")}
+      <Link href="/settings" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground">
+        <ArrowLeft className="size-5 rtl:rotate-180" strokeWidth={1.5} aria-hidden /> {t("nav.settings")}
       </Link>
       <h1 className="text-2xl font-semibold">{t("plans.pageTitle")}</h1>
       {plan ? <PlanDetails /> : <p className="text-sm text-muted-foreground">{t("plans.notSetUp")}</p>}
@@ -174,22 +189,24 @@ export function PlanCard() {
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        {testActive ? <Sparkles className="size-5 text-emerald-600" /> : <Crown className="size-5 text-amber-500" />}
+        {testActive
+          ? <Sparkles className="size-5 text-primary" strokeWidth={1.5} aria-hidden />
+          : <Crown className="size-5 text-brand-olive" strokeWidth={1.5} aria-hidden />}
         <span className="text-lg font-semibold">
           {testActive ? t("plans.setupTitle") : testEnded ? t("plans.baseLimits") : t(`plans.name_${plan.id}`)}
         </span>
-        {!testActive && !testEnded && <span className="text-sm text-muted-foreground">· ₪{plan.priceIls} / {t("plans.month")}</span>}
+        {!testActive && !testEnded && <span className="text-sm text-muted-foreground tabular-nums">· ₪{plan.priceIls} / {t("plans.month")}</span>}
       </div>
-      {testActive && endsAt && <p className="text-sm">{t("plans.setupUntil")} <b><LocalTime iso={endsAt} mode="date" /></b></p>}
-      {testEnded && <p className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900">{t("plans.setupEnded")}</p>}
+      {testActive && endsAt && <p className="text-sm">{t("plans.setupUntil")} <b className="font-semibold"><LocalTime iso={endsAt} mode="date" /></b></p>}
+      {testEnded && <Banner status="warning" title={t("plans.setupEnded")} />}
       {!testActive && (
-        <div className="grid gap-2">
+        <div className="grid gap-3">
           <Usage label={t("plans.openStores")} used={storesUsed} max={plan.stores} />
           <Usage label={t("plans.activeEmployees")} used={employeesUsed} max={plan.employees} />
         </div>
       )}
-      <Link href="/plan" className="inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
-        {t("plans.viewDetails")} <ChevronRight className="size-4 rtl:rotate-180" />
+      <Link href="/plan" className="inline-flex min-h-11 w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">
+        {t("plans.viewDetails")} <ChevronRight className="size-5 rtl:rotate-180" strokeWidth={1.5} aria-hidden />
       </Link>
     </div>
   );

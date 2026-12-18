@@ -31,7 +31,7 @@ export function SaleProofButton({ sale, label }: { sale: Sale; label: string }) 
       <button type="button" onClick={() => setOpen(true)}
         aria-label={has ? t("proof.viewFor", { label }) : t("proof.addFor", { label })}
         className={cn("grid size-9 shrink-0 place-items-center overflow-hidden rounded-md border",
-          has ? "border-emerald-300" : "border-dashed text-muted-foreground/60 hover:text-foreground")}>
+          has ? "border-primary/40" : "border-dashed text-muted-foreground/60 hover:text-foreground")}>
         {has ? <ProofImage path={sale.proof_path!} alt="" className="size-full" /> : <Paperclip className="size-4" />}
       </button>
       <Dialog open={open} onOpenChange={setOpen}>

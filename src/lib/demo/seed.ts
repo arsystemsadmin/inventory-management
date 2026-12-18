@@ -19,7 +19,9 @@ const iso = (msAgo: number) => new Date(Date.now() - msAgo).toISOString();
  * ~30 clothing variants with some LOW/CRITICAL/OUT, a week of sales, shifts and
  * pending approvals. Returns the sample logins.
  */
-export function seedSampleData(s: DemoState, ownerId: string, employeePasswordHash: string) {
+export type SampleNames = { stores: [name: string, address: string][]; employees: [string, string] };
+
+export function seedSampleData(s: DemoState, ownerId: string, employeePasswordHash: string, names?: SampleNames) {
   const owner = s.users.find((u) => u.id === ownerId)!;
   const biz = owner.business_id;
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
@@ -36,9 +38,10 @@ export function seedSampleData(s: DemoState, ownerId: string, employeePasswordHa
     s.stores.push(st);
     return st;
   };
-  const main = mkStore("Main Street Shop", "permanent", "120 Main St", null, null, "active");
-  const flea = mkStore("Riverside Flea Market", "popup", "Pier 5, Riverside Park", -2, 3, "active");
-  const winter = mkStore("Winter Night Market", "popup", "Union Square Plaza", 10, 24, "upcoming");
+  const sn = names?.stores ?? [["Main Street Shop", "120 Main St"], ["Riverside Flea Market", "Pier 5, Riverside Park"], ["Winter Night Market", "Union Square Plaza"]];
+  const main = mkStore(sn[0][0], "permanent", sn[0][1], null, null, "active");
+  const flea = mkStore(sn[1][0], "popup", sn[1][1], -2, 3, "active");
+  const winter = mkStore(sn[2][0], "popup", sn[2][1], 10, 24, "upcoming");
 
   const mkEmployee = (name: string, local: string, rate: number, stores: DemoStore[]) => {
     const email = uniqueEmail(s, local);
@@ -49,8 +52,8 @@ export function seedSampleData(s: DemoState, ownerId: string, employeePasswordHa
     stores.forEach((st) => s.members.push({ store_id: st.id, profile_id: id, business_id: biz }));
     return { id, email };
   };
-  const maya = mkEmployee("Maya Santos", "maya", 4500, [main, flea]);
-  const leo = mkEmployee("Leo Park", "leo", 4500, [flea, winter]);
+  const maya = mkEmployee(names?.employees[0] ?? "Maya Santos", "maya", 4500, [main, flea]);
+  const leo = mkEmployee(names?.employees[1] ?? "Leo Park", "leo", 4500, [flea, winter]);
 
   type Row = [string, string, string, string, string | null, string, number, number, number, number];
   const rows: [DemoStore, Row[]][] = [
@@ -148,5 +151,5 @@ export function seedSampleData(s: DemoState, ownerId: string, employeePasswordHa
   s.shifts[s.shifts.length - 1].clock_in = iso(3 * H + 10 * 60_000);
   void addStock; void winter;
 
-  return { maya: maya.email, leo: leo.email };
+  return { maya: maya.email, leo: leo.email, mayaId: maya.id, leoId: leo.id, main, flea, winter, bySku };
 }

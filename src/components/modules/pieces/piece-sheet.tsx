@@ -113,7 +113,7 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
             <div className="relative">
               <ItemThumb path={item.image_path} alt={item.name} className="aspect-square w-full rounded-none border-0" />
               {mod.tracksAge && days !== null && inStock && (
-                <span className={cn("absolute bottom-2 start-2 rounded-full px-2.5 py-1 text-xs font-semibold", AGE_STYLE[ageBand(days)])}>
+                <span className={cn("absolute bottom-2 start-2 rounded-md px-2.5 py-1 text-xs font-semibold tabular-nums", AGE_STYLE[ageBand(days)])}>
                   {st("rack.onRackFor", { count: days })}
                 </span>
               )}
@@ -121,24 +121,24 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
             <div className="grid gap-3 px-4 pb-4">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  {item.brand && <p className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground" data-testid="piece-brand"><bdi>{item.brand}</bdi></p>}
+                  {item.brand && <p className="truncate text-xs font-semibold text-muted-foreground" data-testid="piece-brand"><bdi>{item.brand}</bdi></p>}
                   <DialogTitle className="flex items-center gap-1 text-lg">
                     <bdi className="truncate">{item.name}</bdi>
                     <button type="button" onClick={() => setEditing((e) => !e)} aria-expanded={editing} aria-label={t("pieces.details")}
-                      className="shrink-0 rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="edit-details">
-                      <Pencil className="size-4" />
+                      className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground" data-testid="edit-details">
+                      <Pencil className="size-5" strokeWidth={1.5} />
                     </button>
                   </DialogTitle>
                   <DialogDescription className="text-sm">
                     {[categoryLabel(item.category, lang), item.sku].filter(Boolean).join(" · ")}
                   </DialogDescription>
                 </div>
-                <span className="text-2xl font-bold tabular-nums">{formatMoney(item.price_cents)}</span>
+                <span className="text-2xl font-semibold tabular-nums">{formatMoney(item.price_cents)}</span>
               </div>
               <TagChips tags={item.tags} max={20} />
 
               {editing && (
-                <form className="grid gap-2 rounded-xl border p-3" onSubmit={(e) => { e.preventDefault(); saveDetails(); }}>
+                <form className="grid gap-2 rounded-lg border bg-card p-3" onSubmit={(e) => { e.preventDefault(); saveDetails(); }}>
                   <div className="grid gap-1.5">
                     <Label htmlFor="sheet-title">{t("pieces.titleShort")}</Label>
                     <Input id="sheet-title" value={title} maxLength={200} dir="auto" onChange={(e) => setTitle(e.target.value)} />
@@ -156,33 +156,33 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
               )}
 
               {inStock && bagged ? (
-                <div className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-sm font-medium text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100" data-testid="piece-in-bag">
-                  <ShoppingBag className="size-4 shrink-0" /> <span className="flex-1">{t("cart.allInCart")}</span>
+                <div className="flex flex-wrap items-center gap-2 rounded-lg border border-primary/30 bg-brand-mint px-3 py-2 text-sm font-medium text-emerald-900 dark:bg-brand-deep dark:text-emerald-100" data-testid="piece-in-bag">
+                  <ShoppingBag className="size-5 shrink-0" strokeWidth={1.5} /> <span className="flex-1">{t("cart.allInCart")}</span>
                   <Button size="sm" variant="ghost" onClick={() => { removeFromCart(item.id); }}>{t("cart.removeShort")}</Button>
                   <Button size="sm" variant="outline" onClick={() => { onClose(); openCart(); }}>{t("cart.view")}</Button>
                 </div>
               ) : inStock ? (
                 <div className="grid grid-cols-[1fr_auto] gap-2">
-                  <Button size="xl" onClick={() => setSelling(item)} data-testid="piece-sell">
+                  <Button size="lg" className="w-full" onClick={() => setSelling(item)} data-testid="piece-sell">
                     {st("rack.sellFor", { price: formatMoney(item.price_cents) })}
                   </Button>
-                  <Button size="xl" variant="outline" onClick={bag} aria-label={st("rack.addToBag")} title={st("rack.addToBag")}>
-                    <ShoppingBag className="size-5" />
+                  <Button size="lg" variant="outline" onClick={bag} aria-label={st("rack.addToBag")} title={st("rack.addToBag")}>
+                    <ShoppingBag className="size-5" strokeWidth={1.5} />
                   </Button>
                 </div>
               ) : (
-                <p className="rounded-lg bg-muted px-3 py-2 text-sm">
+                <p className="rounded-lg border bg-card px-3 py-2 text-sm tabular-nums">
                   {sold ? st("rack.soldOn", { date: formatDate(sold.at, lang === "he" ? "he-IL" : "en-US"), price: formatMoney(sold.cents) }) : st("rack.soldShort")}
                 </p>
               )}
 
               {inStock && (
                 <section className="grid gap-1.5" aria-label={st("rack.markdown")}>
-                  <span className="flex items-center gap-1.5 text-sm font-medium"><Tag className="size-4" /> {st("rack.markdown")}</span>
+                  <span className="flex items-center gap-1.5 text-sm font-medium"><Tag className="size-5" strokeWidth={1.5} /> {st("rack.markdown")}</span>
                   <div className="flex flex-wrap gap-1.5">
                     {MARKDOWNS.map((pct) => (
                       <button key={pct} type="button" disabled={pending} onClick={() => setPrice(markedDown(item.price_cents, pct))}
-                        className="rounded-full border px-3 py-1.5 text-sm hover:bg-muted active:scale-95 disabled:opacity-50">
+                        className="min-h-11 rounded-md border bg-card px-3 text-sm tabular-nums hover:bg-muted disabled:opacity-50">
                         −{pct}% <span className="text-muted-foreground">→ {formatMoney(markedDown(item.price_cents, pct))}</span>
                       </button>
                     ))}
@@ -197,7 +197,7 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
 
               {mod.tracksLocation && (
                 <form className="grid gap-1.5" onSubmit={(e) => { e.preventDefault(); saveLocation(); }}>
-                  <label htmlFor="piece-location" className="flex items-center gap-1.5 text-sm font-medium"><MapPin className="size-4" /> {st("pieces.location")}</label>
+                  <label htmlFor="piece-location" className="flex items-center gap-1.5 text-sm font-medium"><MapPin className="size-5" strokeWidth={1.5} /> {st("pieces.location")}</label>
                   <div className="flex gap-2">
                     <Input id="piece-location" value={location} maxLength={40} onChange={(e) => setLocation(e.target.value)} onBlur={saveLocation}
                       placeholder={st("pieces.locationPlaceholder")} />
@@ -207,11 +207,11 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
 
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t pt-3 text-sm">
                 {item.created_at && <span className="text-muted-foreground">{st("rack.added", { date: formatDate(item.created_at, lang === "he" ? "he-IL" : "en-US") })}</span>}
-                <Link href={`/inventory/labels?store=${item.store_id}&ids=${item.id}`} className="flex items-center gap-1 underline-offset-2 hover:underline">
-                  <Printer className="size-4" /> {st("rack.printTag")}
+                <Link href={`/inventory/labels?store=${item.store_id}&ids=${item.id}`} className="flex min-h-11 items-center gap-1 underline-offset-2 hover:underline">
+                  <Printer className="size-5" strokeWidth={1.5} /> {st("rack.printTag")}
                 </Link>
-                <Link href={productHref(item.id)} className={cn(buttonVariants({ variant: "link", size: "sm" }), "h-auto px-0")}>
-                  <ExternalLink className="size-4" /> {st("rack.details")}
+                <Link href={productHref(item.id)} className={cn(buttonVariants({ variant: "link", size: "sm" }), "min-h-11 px-0")}>
+                  <ExternalLink className="size-5" strokeWidth={1.5} /> {st("rack.details")}
                 </Link>
               </div>
             </div>

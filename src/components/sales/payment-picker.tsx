@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Banknote, CreditCard, Nfc, Plus, Split, Wallet, X } from "lucide-react";
+import { SelectableCard } from "@astryxdesign/core/SelectableCard";
+import { SelectableCardGroup } from "@astryxdesign/core/SelectableCardGroup";
 import { NativeSelect } from "@/components/ui/native-select";
 import type { PaymentTerminal } from "@/lib/payments/types";
 import { Input } from "@/components/ui/input";
@@ -96,20 +98,28 @@ export function PaymentPicker({ state, terminals = [] }: { state: PaymentState; 
   return (
     <div className="grid gap-2">
       <div className="text-sm font-medium">{t("payment.method")}</div>
-      <div className={cn("grid gap-1.5", options.length > 4 ? "grid-cols-3 sm:grid-cols-5" : "grid-cols-4")} role="radiogroup" aria-label={t("payment.method")}>
+      <SelectableCardGroup
+        label={t("payment.method")}
+        isLabelHidden
+        type="single"
+        orientation="vertical"
+        value={method}
+        onChange={(v) => choose(v as PaymentChoice)}
+        controlClassName="grid gap-1.5"
+      >
         {options.map((m) => {
           const Icon = m === "terminal" ? Nfc : ICONS[m];
+          const label = m === "terminal" ? t("payments.cardTerminal") : t(`payment.${m}`);
           return (
-            <button key={m} type="button" role="radio" aria-checked={method === m} onClick={() => choose(m)}
-              className={cn(
-                "flex min-h-11 flex-col items-center justify-center gap-0.5 rounded-lg border px-1 py-1 text-xs font-semibold transition-colors sm:flex-row sm:gap-1.5 sm:text-sm",
-                method === m ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted",
-              )}>
-              <Icon className="size-4" /> {m === "terminal" ? t("payments.cardTerminal") : t(`payment.${m}`)}
-            </button>
+            <SelectableCard key={m} value={m} label={label} padding={1} elevation="none"
+              variant={method === m ? "yellow" : "default"}>
+              <span className="flex min-h-11 items-center gap-2.5 px-2 text-sm font-medium">
+                <Icon className="size-5 shrink-0" strokeWidth={1.5} /> {label}
+              </span>
+            </SelectableCard>
           );
         })}
-      </div>
+      </SelectableCardGroup>
       {method === "terminal" && (
         <div className="grid gap-1.5">
           {terminals.length > 1 ? (
@@ -130,8 +140,8 @@ export function PaymentPicker({ state, terminals = [] }: { state: PaymentState; 
             {OTHER_SUGGESTIONS.map((s) => {
               const label = s === "Bit" || s === "PayBox" ? s : t(`payment.${s}`);
               return (
-                <button key={s} type="button" onClick={() => setOtherName(label)}
-                  className={cn("rounded-full border px-2.5 py-1 text-xs font-medium", otherName === label ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
+                <button key={s} type="button" aria-pressed={otherName === label} onClick={() => setOtherName(label)}
+                  className={cn("min-h-11 rounded-md border px-3 text-sm font-medium", otherName === label ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "bg-card hover:bg-muted")}>
                   {label}
                 </button>
               );
@@ -146,7 +156,7 @@ export function PaymentPicker({ state, terminals = [] }: { state: PaymentState; 
             const label = i === 0 ? t("payment.cashAmount") : splitRows.length > 2 ? t("payment.cardN", { n: i }) : t("payment.creditAmount");
             return (
               <div key={i} className="flex items-center gap-2">
-                <Icon className={cn("size-5 shrink-0", i === 0 ? "text-emerald-600" : "text-muted-foreground")} aria-hidden />
+                <Icon className={cn("size-5 shrink-0", i === 0 ? "text-primary" : "text-muted-foreground")} strokeWidth={1.5} aria-hidden />
                 {i > 0 && splitRows.length > 2 && <span className="w-4 text-xs font-semibold tabular-nums text-muted-foreground">{i}</span>}
                 <Input id={i === 0 ? "pay-cash" : `pay-card-${i}`} aria-label={label} inputMode="decimal" autoFocus={i === 0}
                   value={row.text} placeholder="0.00" dir="ltr"
@@ -154,17 +164,17 @@ export function PaymentPicker({ state, terminals = [] }: { state: PaymentState; 
                   onChange={(e) => setSplitText(i, e.target.value)} />
                 {i > 0 && splitRows.length > 2 ? (
                   <button type="button" onClick={() => removeCard(i)} aria-label={t("payment.removeCard", { n: i })}
-                    className="grid size-9 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted">
-                    <X className="size-4" />
+                    className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted">
+                    <X className="size-5" strokeWidth={1.5} />
                   </button>
-                ) : <span className="size-9 shrink-0" />}
+                ) : <span className="size-11 shrink-0" />}
               </div>
             );
           })}
           {splitRows.length - 1 < MAX_CARDS && (
             <button type="button" onClick={addCard} data-testid="add-card"
-              className="flex h-9 items-center justify-center gap-1.5 rounded-md border border-dashed text-sm font-medium text-muted-foreground hover:bg-muted">
-              <Plus className="size-4" /><CreditCard className="size-4" /> {t("payment.addCard")}
+              className="flex min-h-12 items-center justify-center gap-1.5 rounded-md border border-dashed bg-card text-sm font-medium text-muted-foreground hover:bg-muted">
+              <Plus className="size-5" strokeWidth={1.5} /><CreditCard className="size-5" strokeWidth={1.5} /> {t("payment.addCard")}
             </button>
           )}
           {!valid && <p className="text-xs text-destructive">{t("payment.splitMustMatch", { total: formatMoney(total) })}</p>}

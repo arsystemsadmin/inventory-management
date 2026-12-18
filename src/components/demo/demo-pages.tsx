@@ -13,6 +13,8 @@ import { DashboardView, type DashboardSummary } from "@/components/views/dashboa
 import { PayrollView, type PayrollRow } from "@/components/views/payroll-view";
 import { isYmd } from "@/lib/dates";
 import { SalesView } from "@/components/views/sales-view";
+import { SoldRestockView } from "@/components/views/sold-restock-view";
+import { dayWindow, inWindows, lastShiftWindows, type SoldPeriod, type SoldWindow } from "@/lib/sold-restock";
 import { parseSalesRange, salesRangeStart } from "@/lib/sales-range";
 import { StoreDetailView } from "@/components/views/store-detail-view";
 import { StoresView } from "@/components/views/stores-view";
@@ -28,6 +30,7 @@ import {
 import type { DemoState, DemoUser } from "@/lib/demo/store";
 import type { ShiftWithPay } from "@/lib/time";
 import { STOCK_STATUSES, type StockStatus } from "@/lib/types";
+import { isPiecesStore, type StoreType } from "@/lib/tags";
 import { DemoLoading, demoSignOut, useDemoSession } from "./demo-shell";
 import { useT } from "@/i18n/client";
 import { RackView, type SoldInfo } from "@/components/modules/pieces/rack-view";
@@ -87,7 +90,8 @@ export function DemoHome() {
 export function DemoStoresPage() {
   const { state, user, now } = useDemoSession();
   const alerts: Record<string, number> = {};
-  visibleItems(state, user).filter((i) => !i.archived && i.stock_status !== "OK")
+  const pieces = piecesStoreIds(state, user);
+  visibleItems(state, user).filter((i) => !i.archived && i.stock_status !== "OK" && !pieces.has(i.store_id))
     .forEach((i) => { alerts[i.store_id] = (alerts[i.store_id] ?? 0) + 1; });
   return <StoresView stores={visibleStores(state, user)} summary={salesSummary(state, user, now)} alertCounts={alerts} isOwner={isOwner(user)} />;
 }
@@ -213,6 +217,13 @@ function EmployeesInner() {
 export function DemoDashboardPage() {
   return <OwnerOnly><DashboardInner /></OwnerOnly>;
 }
+/** Stores of one-of-a-kind pieces: a sold piece there isn't a stock alert. */
+function piecesStoreIds(state: DemoState, user: DemoUser) {
+  const biz = state.businesses.find((b) => b.id === user.business_id)?.store_type ?? "catalog";
+  return new Set(state.stores.filter((st) => st.business_id === user.business_id
+    && isPiecesStore((st.store_type ?? biz) as StoreType)).map((st) => st.id));
+}
+
 function DashboardInner() {
   const { state, user, now } = useDemoSession();
   const week = periodStart("week", new Date(now)).toISOString();
@@ -220,7 +231,7 @@ function DashboardInner() {
   return (
     <DashboardView
       summary={salesSummary(state, user, now)}
-      alerts={visibleItems(state, user).filter((i) => !i.archived && i.stock_status !== "OK")}
+      alerts={visibleItems(state, user).filter((i) => !i.archived && i.stock_status !== "OK" && !piecesStoreIds(state, user).has(i.store_id))}
       openShifts={shifts.filter((t) => t.is_open)}
       weekPayrollCents={shifts.filter((t) => t.clock_in >= week).reduce((n, t) => n + t.amount_cents, 0)}
       pendingApprovals={visibleApprovals(state, user).filter((r) => r.status === "pending").length}
@@ -368,4 +379,22 @@ export function DemoNewRackPage({ add }: { add?: string }) {
   const stores = inventoryStores(state, user).filter((s) => s.status !== "closed");
   const existing = add ? demoRackPhotos(state, user).find((p) => p.id === add) ?? null : null;
   return <NewRackPhoto key={existing?.id ?? "new"} stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} brands={brandList(items)} existing={existing} />;
+}
+
+export function DemoSoldRestockPage({ store, period, from, to }: { store?: string; period: SoldPeriod; from?: string; to?: string }) {
+  const { state, user, now } = useDemoSession();
+  const at = new Date(now);
+  const timeZone = state.businesses.find((b) => b.id === user.business_id)?.timezone || "Asia/Jerusalem";
+  const stores = inventoryStores(state, user);
+  const ids = new Set(store ? [store] : stores.map((s) => s.id));
+  const windows: SoldWindow[] = period === "shift"
+    ? lastShiftWindows(state.shifts.filter((e) => e.business_id === user.business_id && ids.has(e.store_id)), at)
+    : period === "closed" ? []
+    : [{ store_id: store ?? null, ...dayWindow(period, timeZone, at, from, to) }];
+  const sales = visibleSales(state, user).filter((s) => ids.has(s.store_id) && inWindows(s, windows));
+  const sold = new Set(sales.map((s) => s.item_id));
+  return (
+    <SoldRestockView sales={sales} items={visibleItems(state, user).filter((i) => sold.has(i.id))} stores={stores}
+      store={store} period={period} windows={windows} timeZone={timeZone} from={from} to={to} isOwner={isOwner(user)} />
+  );
 }

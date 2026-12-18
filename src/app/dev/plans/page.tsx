@@ -48,7 +48,7 @@ export default async function DevPlansPage({ searchParams }: { searchParams: Pro
         </nav>
       </header>
       {error && <p className="text-red-700">{error.message}</p>}
-      {!migrated && <p className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-900">Run migration 17 (plans) in Supabase to enable plans.</p>}
+      {!migrated && <p className="rounded-md border border-brand-yellow/70 bg-brand-pale p-3 text-brand-olive">Run migration 17 (plans) in Supabase to enable plans.</p>}
       <div className="flex flex-wrap items-center gap-4">
         <span><b>{rows.length}</b> businesses</span>
         <span>Monthly total at list price: <b>₪{mrr.toLocaleString("en-US")}</b></span>
@@ -75,16 +75,16 @@ export default async function DevPlansPage({ searchParams }: { searchParams: Pro
               const plan = st.plan;
               const over = plan && ((plan.stores !== null && b.stores > plan.stores) || (plan.employees !== null && b.employees > plan.employees));
               return (
-                <tr key={b.id} className={over ? "bg-amber-50" : ""}>
+                <tr key={b.id} className={over ? "bg-brand-pale" : ""}>
                   <td className="p-2"><div className="font-medium">{b.name}</div><div className="font-mono text-[11px] text-muted-foreground">{b.id}</div></td>
                   <td className="p-2">{b.owner?.name}<div className="text-xs text-muted-foreground">{b.owner?.email}</div></td>
                   <td className="p-2 tabular-nums">{b.stores}{plan?.stores != null && <span className="text-muted-foreground"> / {plan.stores}</span>}</td>
                   <td className="p-2 tabular-nums">{b.employees}{plan?.employees != null && <span className="text-muted-foreground"> / {plan.employees}</span>}</td>
                   <td className="p-2">
                     {migrated ? <PlanSelect businessId={b.id} plan={b.plan ?? null} endsAt={b.plan_ends_at} /> : "—"}
-                    {st.testActive && b.plan_ends_at && <div className="text-xs text-emerald-700">Setup until {b.plan_ends_at.slice(0, 10)}</div>}
+                    {st.testActive && b.plan_ends_at && <div className="text-xs text-primary">Setup until {b.plan_ends_at.slice(0, 10)}</div>}
                     {st.testEnded && <div className="text-xs font-medium text-red-700">Setup ended {b.plan_ends_at?.slice(0, 10)}: on Base limits until a plan is set</div>}
-                    {over && <div className="text-xs text-amber-800">Over the limit — fits {planThatFits(b.stores, b.employees).id}</div>}
+                    {over && <div className="text-xs text-brand-olive">Over the limit — fits {planThatFits(b.stores, b.employees).id}</div>}
                   </td>
                   <td className="p-2 whitespace-nowrap text-xs text-muted-foreground">{b.created_at.slice(0, 10)}</td>
                 </tr>

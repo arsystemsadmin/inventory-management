@@ -11,6 +11,7 @@ import {
 import { useStoreType } from "@/lib/active-store";
 import { storeModule, type StoreModule } from "@/lib/store-modules";
 import { LanguageSwitcher } from "@/components/language-switcher";
+import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import type { Role } from "@/lib/types";
@@ -38,7 +39,12 @@ const EMPLOYEE = [
   { href: "/settings", label: "nav.settings", icon: Settings },
 ] as const;
 
-type NavItem = { href: string; label: string; icon: React.ComponentType<{ className?: string }>; primary?: boolean };
+type NavItem = {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number; "aria-hidden"?: boolean }>;
+  primary?: boolean;
+};
 
 /**
  * The tabs for this kind of store: the stock tab takes the store's own name
@@ -74,52 +80,63 @@ export function AppNav({
   const current = items.map((i) => i.href).filter(matches).sort((a, b) => b.length - a.length)[0];
   const isActive = (href: string) => href === current;
 
-  // Things waiting for this person, shown as a red count on the tab.
+  // Things waiting for this person, shown as a count on the tab.
   const counts: Record<string, number> = { "/approvals": pendingApprovals, "/messages": unreadMessages };
-  const badge = (href: string) =>
+  const countText = (href: string) => ((counts[href] ?? 0) > 99 ? "99+" : String(counts[href]));
+  const named = (label: string, href: string) =>
+    (counts[href] ?? 0) > 0 ? `${label} (${countText(href)})` : label;
+  const badge = (href: string, className?: string) =>
     (counts[href] ?? 0) > 0 ? (
-      <span className="absolute -top-1 end-0 md:static md:ms-1 min-w-4 h-4 rounded-full bg-red-600 px-1 text-[10px] leading-4 text-white text-center">
-        {counts[href] > 99 ? "99+" : counts[href]}
-      </span>
+      <Badge variant="destructive" className={className} aria-hidden>
+        {countText(href)}
+      </Badge>
     ) : null;
 
   // On computers Messages is an icon in the header (see MessagesButton), so the bar fits.
   if (variant === "desktop") return (
-      // Every label only fits on wide screens; below that the links are icons
-      // (with a tooltip) and the current page keeps its label. The bar scrolls
-      // inside itself rather than ever widening the page.
+      // Every label stays visible; the bar scrolls inside itself rather than
+      // ever widening the page.
       <nav className="hidden md:flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
-        {items.filter((i) => i.href !== "/messages").map(({ href, label, icon: Icon }) => (
-          <Link
-            key={href}
-            href={href}
-            title={t(label as never)}
-            aria-label={t(label as never)}
-            className={cn(
-              "relative flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-2 text-sm font-medium transition-colors active:bg-secondary/70",
-              isActive(href) ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            <Icon className="size-4" />
-            <span className={isActive(href) ? undefined : "hidden 2xl:inline"}>{t(label as never)}</span>
-            {badge(href)}
-          </Link>
-        ))}
+        {items.filter((i) => i.href !== "/messages").map(({ href, label, icon: Icon }) => {
+          const text = t(label as never);
+          const active = isActive(href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              title={named(text, href)}
+              aria-label={named(text, href)}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "relative flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm transition-colors",
+                active
+                  ? "font-semibold text-primary"
+                  : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
+              )}
+            >
+              <Icon className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />
+              {text}
+              {badge(href)}
+              {active && <span aria-hidden className="absolute inset-x-3 bottom-1 h-[3px] rounded-t-sm bg-brand-yellow" />}
+            </Link>
+          );
+        })}
       </nav>
   );
   // Mobile: thumb-reachable bottom tab bar. Must live outside the header:
   // backdrop-filter on an ancestor would make `fixed` relative to it.
-  return <MobileNav items={items} mainTabs={mod.mobileTabs[role]} counts={counts} isActive={isActive} badge={badge} />;
+  return <MobileNav items={items} mainTabs={mod.mobileTabs[role]} counts={counts} isActive={isActive} badge={badge} named={named} />;
 }
 
 function MobileNav({
-  items, mainTabs, counts, isActive, badge,
+  items, mainTabs, counts, isActive, badge, named,
 }: {
   items: NavItem[];
   mainTabs: string[];
   counts: Record<string, number>;
   isActive: (href: string) => boolean;
-  badge: (href: string) => React.ReactNode;
+  badge: (href: string, className?: string) => React.ReactNode;
+  named: (label: string, href: string) => string;
 }) {
   const t = useT();
   // Closes the menu as soon as a page in it is tapped.
@@ -131,7 +148,8 @@ function MobileNav({
   const more = items.filter((i) => !mainTabs.includes(i.href));
   const moreActive = more.some((i) => isActive(i.href));
   // Badge on "More" when something inside it needs attention.
-  const moreBadge = more.some((i) => (counts[i.href] ?? 0) > 0);
+  const moreCount = more.reduce((n, i) => n + (counts[i.href] ?? 0), 0);
+  const moreBadge = moreCount > 0;
 
   useEffect(() => { setOpen(false); }, [pathname]);
   useEffect(() => {
@@ -141,7 +159,7 @@ function MobileNav({
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const tab = "relative flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-medium transition-[color,transform] active:scale-90 [-webkit-tap-highlight-color:transparent]";
+  const tab = "relative flex min-h-14 flex-1 flex-col items-center justify-center gap-1 px-1 py-2 text-xs transition-colors active:bg-muted [-webkit-tap-highlight-color:transparent]";
   return (
     <>
       {open && (
@@ -151,65 +169,89 @@ function MobileNav({
         <div
           id="more-menu"
           role="menu"
-          className="md:hidden fixed inset-x-2 z-50 rounded-2xl border bg-background p-2 shadow-xl bottom-[calc(4.25rem+env(safe-area-inset-bottom))]"
+          className="md:hidden fixed inset-x-2 z-50 rounded-lg border border-border bg-card p-2 bottom-[calc(4rem+env(safe-area-inset-bottom))]"
         >
           <ul className="grid gap-1">
-            {more.map(({ href, label, icon: Icon }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  role="menuitem"
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-3 text-base font-medium active:bg-secondary",
-                    isActive(href) ? "bg-secondary" : "hover:bg-muted",
-                  )}
-                >
-                  <Icon className="size-5 text-muted-foreground" />
-                  <span className="flex-1">{t(label as never)}</span>
-                  {(counts[href] ?? 0) > 0 && (
-                    <span className="min-w-5 rounded-full bg-red-600 px-1.5 text-center text-xs leading-5 text-white">{counts[href]}</span>
-                  )}
-                </Link>
-              </li>
-            ))}
+            {more.map(({ href, label, icon: Icon }) => {
+              const text = t(label as never);
+              const active = isActive(href);
+              return (
+                <li key={href}>
+                  <Link
+                    href={href}
+                    role="menuitem"
+                    aria-label={named(text, href)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "relative flex min-h-12 items-center gap-3 rounded-md px-3 py-2 text-base active:bg-muted",
+                      active ? "bg-muted font-semibold text-primary" : "font-medium hover:bg-muted",
+                    )}
+                  >
+                    {active && <span aria-hidden className="absolute inset-y-2 start-0 w-[3px] rounded-e-sm bg-brand-yellow" />}
+                    <Icon className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+                    <span className="flex-1">{text}</span>
+                    {badge(href)}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
-          <div className="mt-1 flex items-center justify-between border-t px-3 pt-3 pb-1">
+          <div className="mt-1 flex items-center justify-between border-t border-border px-3 pt-3 pb-1">
             <span className="text-sm text-muted-foreground">{t("common.language")}</span>
             <LanguageSwitcher />
           </div>
-          <p className="px-3 pt-2 pb-1 text-center text-[11px] text-muted-foreground">{t("brand.productOf")}</p>
+          <p className="px-3 pt-2 pb-1 text-center text-xs text-muted-foreground">{t("brand.productOf")}</p>
         </div>
       )}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t bg-background/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-50 border-t border-border bg-background pb-[env(safe-area-inset-bottom)]">
         <div className="flex">
-          {main.map(({ href, label, icon: Icon, primary }) => primary ? (
-            // The main action of the store (e.g. photograph a new piece): a raised round button.
-            <Link key={href} href={href} aria-label={t(label as never)} className={cn(tab, "text-foreground")}>
-              <span className={cn(
-                "-mt-5 grid size-12 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg ring-4 ring-background",
-                isActive(href) && "ring-primary/30",
-              )}>
-                <Icon className="size-6" />
-              </span>
-              {t(label as never)}
-            </Link>
-          ) : (
-            <Link key={href} href={href} className={cn(tab, isActive(href) ? "text-foreground" : "text-muted-foreground")}>
-              <Icon className={cn("size-6", isActive(href) && "stroke-[2.5]")} />
-              {t(label as never)}
-              {badge(href)}
-            </Link>
-          ))}
+          {main.map(({ href, label, icon: Icon, primary }) => {
+            const text = t(label as never);
+            const active = isActive(href);
+            return primary ? (
+              // The main action of the store (e.g. photograph a new piece): a raised flat square.
+              <Link
+                key={href}
+                href={href}
+                aria-label={named(text, href)}
+                aria-current={active ? "page" : undefined}
+                className={cn(tab, active ? "font-semibold text-primary" : "font-medium text-foreground")}
+              >
+                <span className={cn(
+                  "-mt-5 grid size-12 place-items-center rounded-lg bg-primary text-primary-foreground ring-4 ring-background",
+                )}>
+                  <Icon className="size-5" strokeWidth={1.5} aria-hidden />
+                </span>
+                {text}
+                {active && <span aria-hidden className="absolute bottom-1 h-[3px] w-10 rounded-t-sm bg-brand-yellow" />}
+              </Link>
+            ) : (
+              <Link
+                key={href}
+                href={href}
+                aria-label={named(text, href)}
+                aria-current={active ? "page" : undefined}
+                className={cn(tab, active ? "font-semibold text-primary" : "font-medium text-muted-foreground")}
+              >
+                {active && <span aria-hidden className="absolute top-0 h-[3px] w-10 rounded-b-sm bg-brand-yellow" />}
+                <Icon className="size-5" strokeWidth={1.5} aria-hidden />
+                {text}
+                {badge(href, "absolute top-1.5 end-2")}
+              </Link>
+            );
+          })}
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
             aria-controls="more-menu"
-            className={cn(tab, moreActive || open ? "text-foreground" : "text-muted-foreground")}
+            aria-label={moreBadge ? `${t("nav.more")} (${moreCount > 99 ? "99+" : moreCount})` : t("nav.more")}
+            className={cn(tab, moreActive || open ? "font-semibold text-primary" : "font-medium text-muted-foreground")}
           >
-            {open ? <X className="size-6" /> : <Menu className={cn("size-6", moreActive && "stroke-[2.5]")} />}
+            {moreActive && !open && <span aria-hidden className="absolute top-0 h-[3px] w-10 rounded-b-sm bg-brand-yellow" />}
+            {open ? <X className="size-5" strokeWidth={1.5} aria-hidden /> : <Menu className="size-5" strokeWidth={1.5} aria-hidden />}
             {t("nav.more")}
-            {moreBadge && <span className="absolute top-1.5 end-[30%] size-2.5 rounded-full bg-red-600" aria-hidden />}
+            {moreBadge && <span className="absolute top-1.5 end-[30%] size-2.5 rounded-full bg-destructive" aria-hidden />}
           </button>
         </div>
       </nav>
@@ -224,23 +266,25 @@ export function MessagesButton({ unread }: { unread: number }) {
   const pathname = pendingPath ?? currentPath;
   const t = useT();
   const active = pathname === "/messages" || pathname.startsWith("/messages/");
-  const label = unread > 0 ? `${t("nav.messages")} (${unread})` : t("nav.messages");
+  const label = unread > 0 ? `${t("nav.messages")} (${unread > 99 ? "99+" : unread})` : t("nav.messages");
   return (
     <Link
       href="/messages"
       aria-label={label}
       title={label}
+      aria-current={active ? "page" : undefined}
       className={cn(
-        "relative hidden size-9 shrink-0 items-center justify-center rounded-md md:inline-flex",
-        active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+        "relative hidden size-11 shrink-0 items-center justify-center rounded-md transition-colors md:inline-flex",
+        active ? "text-primary" : "text-muted-foreground hover:bg-muted hover:text-foreground",
       )}
     >
-      <MessageCircle className="size-5" />
+      <MessageCircle className="size-5" strokeWidth={1.5} aria-hidden />
       {unread > 0 && (
-        <span className="absolute -top-0.5 -end-0.5 min-w-4 h-4 rounded-full bg-red-600 px-1 text-[10px] leading-4 text-white text-center">
+        <Badge variant="destructive" className="absolute -top-1 -end-1" aria-hidden>
           {unread > 99 ? "99+" : unread}
-        </span>
+        </Badge>
       )}
+      {active && <span aria-hidden className="absolute inset-x-2 bottom-1 h-[3px] rounded-t-sm bg-brand-yellow" />}
     </Link>
   );
 }

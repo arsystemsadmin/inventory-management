@@ -2,7 +2,7 @@
 
 import { useRefresh } from "@/lib/nav-progress";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/utils";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { LANG_COOKIE, LANGS, type Lang } from "@/i18n/settings";
 
 const SHORT: Record<Lang, string> = { en: "EN", he: "עב" };
@@ -21,18 +21,17 @@ export function LanguageSwitcher({ className }: { className?: string }) {
   };
 
   return (
-    <div role="group" aria-label={t("common.language")} className={cn("inline-flex rounded-md border p-0.5 text-xs font-semibold", className)}>
-      {LANGS.map((l) => (
-        <button
-          key={l}
-          type="button"
-          onClick={() => choose(l)}
-          aria-pressed={l === current}
-          className={cn("rounded px-2 py-1", l === current ? "bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}
-        >
-          {SHORT[l]}
-        </button>
-      ))}
-    </div>
+    <span className={className}>
+      <SegmentedControl
+        value={current}
+        onChange={(value) => choose(value as Lang)}
+        label={t("common.language")}
+        size="lg"
+      >
+        {LANGS.map((l) => (
+          <SegmentedControlItem key={l} value={l} label={SHORT[l]} />
+        ))}
+      </SegmentedControl>
+    </span>
   );
 }

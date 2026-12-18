@@ -174,7 +174,7 @@ export function CardImportView({ stores, timeZone }: { stores: { id: string; nam
             {result.duplicates > 0 && <p className="text-muted-foreground">{t("cardImport.r_duplicates", { count: result.duplicates })}</p>}
             {result.skipped > 0 && <p className="text-muted-foreground">{t("cardImport.r_skipped", { count: result.skipped })}</p>}
             {result.card_sales_without_payment > 0 && (
-              <p className="font-medium text-amber-700 dark:text-amber-400">{t("cardImport.r_salesWithout", { count: result.card_sales_without_payment })}</p>
+              <p className="font-medium text-brand-olive dark:text-amber-400">{t("cardImport.r_salesWithout", { count: result.card_sales_without_payment })}</p>
             )}
             <Button asChild variant="outline" className="mt-2 w-fit"><Link href="/sales">{t("cardImport.toSales")}</Link></Button>
           </CardContent>

@@ -14,7 +14,7 @@ import { forgetCustomTags } from "@/components/inventory/tag-picker";
 import type { TagOption } from "@/app/actions/tags";
 import { cn } from "@/lib/utils";
 
-const ICONS: Record<StoreType, React.ComponentType<{ className?: string }>> = {
+const ICONS: Record<StoreType, React.ComponentType<{ className?: string; strokeWidth?: number }>> = {
   catalog: Package, jewelry: Gem, vintage: Shirt, pieces: Sparkles,
 };
 
@@ -49,13 +49,13 @@ export function StoreTypeCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2"><Sparkles className="size-4" /> {t("storeType.title")}</CardTitle>
+        <CardTitle className="flex items-center gap-2"><Sparkles className="size-5" strokeWidth={1.5} aria-hidden /> {t("storeType.title")}</CardTitle>
         <CardDescription>{t("storeType.hint")}</CardDescription>
       </CardHeader>
-      <CardContent className="grid gap-2">
+      <CardContent className="grid gap-3">
         {stores.length > 1 && (
-          <label className="grid gap-1 text-sm">
-            <span className="text-muted-foreground">{t("storeType.forStore")}</span>
+          <label className="grid gap-1.5">
+            <span className="text-sm font-medium">{t("storeType.forStore")}</span>
             <NativeSelect value={storeId} onChange={(e) => setStoreId(e.target.value)} aria-label={t("storeType.forStore")}>
               {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
             </NativeSelect>
@@ -68,13 +68,13 @@ export function StoreTypeCard() {
           return (
             <button key={type} type="button" role="radio" aria-checked={on} disabled={pending} onClick={() => choose(type)}
               className={cn(
-                "flex items-start gap-3 rounded-lg border p-3 text-start transition-colors active:scale-[0.99]",
-                on ? "border-foreground bg-foreground text-background" : "hover:bg-muted",
+                "flex min-h-11 items-start gap-3 rounded-lg border bg-card p-3 text-start transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-60",
+                on ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "hover:bg-muted",
               )}>
-              <Icon className="mt-0.5 size-5 shrink-0" />
+              <Icon className="mt-0.5 size-5 shrink-0" strokeWidth={1.5} />
               <span className="grid gap-0.5">
                 <span className="font-medium">{t(`storeType.${type}`)}</span>
-                <span className={cn("text-xs", on ? "opacity-80" : "text-muted-foreground")}>{t(`storeType.${type}Hint`)}</span>
+                <span className={cn("text-sm", on ? "opacity-80" : "text-muted-foreground")}>{t(`storeType.${type}Hint`)}</span>
               </span>
             </button>
           );
@@ -107,21 +107,23 @@ export function CustomTagsCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2"><Tags className="size-4" /> {t("tags.yours")}</CardTitle>
+        <CardTitle className="flex items-center gap-2"><Tags className="size-5" strokeWidth={1.5} aria-hidden /> {t("tags.yours")}</CardTitle>
         <CardDescription>{t("tags.yoursHint")}</CardDescription>
       </CardHeader>
       <CardContent>
         {rows === null ? null : rows.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("tags.noneYours")}</p>
         ) : (
-          <ul className="flex flex-wrap gap-1.5">
+          <ul className="flex flex-wrap gap-2">
             {rows.map((r) => (
               <li key={r.id}>
-                <span className="flex items-center gap-1 rounded-full border py-1 ps-3 pe-1 text-sm">
+                <span className="flex min-h-11 items-center gap-1 rounded-md border bg-card ps-3 pe-0.5 text-sm">
                   <span className="text-xs text-muted-foreground"><bdi>{groupTitle(r.grp)}</bdi> ·</span>
                   <bdi>{tagLabel(r.name, lang)}</bdi>
                   <button type="button" onClick={() => void remove(r)} aria-label={t("tags.removeTag", { name: r.name })}
-                    className="grid size-6 place-items-center rounded-full hover:bg-muted"><X className="size-3.5" /></button>
+                    className="grid size-11 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
+                    <X className="size-5" strokeWidth={1.5} aria-hidden />
+                  </button>
                 </span>
               </li>
             ))}

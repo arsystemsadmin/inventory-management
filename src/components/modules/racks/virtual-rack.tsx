@@ -134,10 +134,10 @@ function RackCarousel({ hung, onPick, onSell, rackId }: {
                         // eslint-disable-next-line @next/next/no-img-element -- cut-out photos; no optimizer on Workers
                         <img src={url} alt="" draggable={false} className="size-full object-cover object-[50%_8%]" />
                       ) : (
-                        <span className="grid size-full place-items-center p-1 text-center text-[11px] text-muted-foreground">{item.name}</span>
+                        <span className="grid size-full place-items-center p-1 text-center text-xs text-muted-foreground">{item.name}</span>
                       )}
                     </span>
-                    <span className="mt-1.5 rounded-sm border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-amber-950 shadow-sm">
+                    <span className="mt-1.5 rounded-sm border border-brand-yellow/70 bg-brand-pale px-1.5 py-0.5 text-xs font-semibold tabular-nums text-brand-olive">
                       {formatMoney(item.price_cents).replace(/\.00$/, "")}
                     </span>
                   </button>
@@ -194,7 +194,7 @@ function VirtualTray({ hung, onPick }: { hung: Hung[]; onPick: (item: Item) => v
                     <img src={url} alt="" draggable={false} className="max-h-full max-w-full object-contain drop-shadow-[0_6px_8px_rgba(0,0,0,0.6)] transition-transform group-hover:scale-105 group-active:scale-95" />
                   )}
                 </span>
-                <span className="rounded-sm bg-amber-50 px-1.5 text-[11px] font-bold tabular-nums text-amber-950">{formatMoney(item.price_cents).replace(/\.00$/, "")}</span>
+                <span className="rounded-sm bg-brand-pale px-1.5 text-xs font-semibold tabular-nums text-brand-olive">{formatMoney(item.price_cents).replace(/\.00$/, "")}</span>
               </button>
             </li>
           );
@@ -233,7 +233,7 @@ export function PhotoHotspots({ src, spots, items, bagged, onPick }: {
             )}
             style={{ left: `${s.x * 100}%`, top: `${s.y * 100}%`, width: `${s.w * 100}%`, height: `${s.h * 100}%` }}>
             <span className={cn(
-              "absolute start-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[11px] font-bold shadow rtl:translate-x-1/2",
+              "absolute start-1/2 -translate-x-1/2 whitespace-nowrap rounded-full px-1.5 py-0.5 text-xs font-semibold rtl:translate-x-1/2",
               // Narrow neighbours on a dense rack: alternate label heights so they don't overlap.
               s.w < 0.12 && i % 2 ? "bottom-8" : "bottom-1",
               sold ? "bg-foreground text-background" : "bg-background/95 text-foreground",

@@ -34,7 +34,7 @@ export function PlanSelect({ businessId, plan, endsAt }: { businessId: string; p
           <button type="button" disabled={pending || !ends} onClick={() => save("test", ends)} className="h-9 rounded-md border px-3">Save</button>
         </>
       )}
-      {msg && <span className={msg === "Saved" ? "text-emerald-700" : "text-red-700"}>{pending ? "…" : msg}</span>}
+      {msg && <span className={msg === "Saved" ? "text-primary" : "text-red-700"}>{pending ? "…" : msg}</span>}
     </span>
   );
 }

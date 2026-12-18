@@ -108,7 +108,7 @@ export function SizePhotoButton({
           type="button"
           aria-label={t("photo.removeFor", { label })}
           onClick={() => onChange(null)}
-          className="absolute -end-1.5 -top-1.5 grid size-5 place-items-center rounded-full border bg-background text-[10px] leading-none shadow-sm"
+          className="absolute -end-1.5 -top-1.5 grid size-5 place-items-center rounded-full border bg-background text-xs leading-none"
         >
           ✕
         </button>

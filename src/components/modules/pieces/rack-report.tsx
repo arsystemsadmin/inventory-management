@@ -114,7 +114,7 @@ export function RackReport({ items, sales, period, asOf }: {
         <nav className="flex rounded-lg bg-muted p-1 text-sm font-medium" aria-label={t("reports.period")}>
           {REPORT_PERIODS.map((p) => (
             <Link key={p} href={`/reports?days=${p}`} aria-current={p === period ? "page" : undefined}
-              className={cn("rounded-md px-3 py-1.5", p === period ? "bg-background shadow-sm" : "text-muted-foreground")}>
+              className={cn("rounded-md px-3 py-1.5", p === period ? "bg-brand-pale font-medium" : "text-muted-foreground")}>
               {t(`reports.last${p}` as never)}
             </Link>
           ))}
@@ -201,7 +201,7 @@ export function RackReport({ items, sales, period, asOf }: {
                     <div className="relative">
                       <ItemThumb path={i.image_path} alt={i.name} className="aspect-square w-full rounded-none border-0" />
                       {d !== null && (
-                        <span className={cn("absolute top-1 start-1 rounded-full px-2 py-0.5 text-[11px] font-semibold", AGE_STYLE[ageBand(d)])}>
+                        <span className={cn("absolute top-1 start-1 rounded-sm px-2 py-0.5 text-xs font-semibold", AGE_STYLE[ageBand(d)])}>
                           {st("rack.days", { count: d })}
                         </span>
                       )}
@@ -223,10 +223,10 @@ export function RackReport({ items, sales, period, asOf }: {
 
 function Kpi({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="grid content-start gap-0.5 rounded-xl border p-3">
+    <div className="grid content-start gap-0.5 rounded-lg border p-3">
       <span className="text-xs text-muted-foreground">{label}</span>
-      <span className="text-2xl font-bold tabular-nums">{value}</span>
-      {sub && <span className="text-[11px] leading-tight text-muted-foreground">{sub}</span>}
+      <span className="text-2xl font-semibold tabular-nums">{value}</span>
+      {sub && <span className="text-xs leading-tight text-muted-foreground">{sub}</span>}
     </div>
   );
 }

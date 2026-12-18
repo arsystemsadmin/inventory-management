@@ -24,7 +24,7 @@ function QrImage({ text, size = 220 }: { text: string; size?: number }) {
     return () => { cancelled = true; };
   }, [text, size]);
   // eslint-disable-next-line @next/next/no-img-element
-  return src ? <img src={src} width={size} height={size} alt="QR" className="rounded-md border bg-white p-1" /> : <div style={{ width: size, height: size }} className="rounded-md bg-muted" />;
+  return src ? <img src={src} width={size} height={size} alt="QR" className="rounded-lg border bg-white p-1.5" /> : <div style={{ width: size, height: size }} className="rounded-lg bg-muted" />;
 }
 
 /** Link + QR + share buttons for one invite. */
@@ -37,15 +37,16 @@ function InviteShare({ invite, businessName }: { invite: InviteRow; businessName
     <div className="grid justify-items-center gap-3">
       <QrImage text={url} />
       <p className="text-center text-xs text-muted-foreground">{t("invites.scanToJoin")}</p>
-      <Input readOnly dir="ltr" value={url} onFocus={(e) => e.currentTarget.select()} className="text-xs" />
+      <Input readOnly dir="ltr" value={url} onFocus={(e) => e.currentTarget.select()} className="text-start text-xs" />
       <div className="grid w-full grid-cols-2 gap-2">
+        {/* WhatsApp keeps its brand green through the Button custom-color path. */}
         <Button asChild size="lg" className="bg-[#25D366] text-white hover:bg-[#1ebe5b]">
-          <a href={`https://wa.me/?text=${text}`} target="_blank" rel="noreferrer"><MessageCircle className="size-4" /> WhatsApp</a>
+          <a href={`https://wa.me/?text=${text}`} target="_blank" rel="noreferrer"><MessageCircle className="size-5" strokeWidth={1.5} /> WhatsApp</a>
         </Button>
         <Button size="lg" variant="outline" onClick={async () => {
           try { await navigator.clipboard.writeText(url); setCopied(true); } catch { toast.error(t("receipts.copyFailed")); }
         }}>
-          {copied ? <Check className="size-4" /> : <Copy className="size-4" />} {copied ? t("receipts.copied") : t("receipts.copyLink")}
+          {copied ? <Check className="size-5" strokeWidth={1.5} /> : <Copy className="size-5" strokeWidth={1.5} />} {copied ? t("receipts.copied") : t("receipts.copyLink")}
         </Button>
       </div>
     </div>
@@ -83,22 +84,26 @@ export function InvitePanel({ invites, stores, businessName }: {
 
   return (
     <>
-      <Button size="lg" onClick={start}><Link2 /> {t("invites.button")}</Button>
+      <Button size="lg" onClick={start}><Link2 strokeWidth={1.5} /> {t("invites.button")}</Button>
 
       {active.length > 0 && (
-        <div className="basis-full rounded-lg border bg-muted/30 p-3">
-          <p className="mb-2 text-sm font-medium">{t("invites.activeTitle")}</p>
-          <ul className="grid gap-2">
+        <div className="basis-full rounded-lg border bg-card">
+          <p className="px-4 pt-3 text-sm font-medium">{t("invites.activeTitle")}</p>
+          <ul className="divide-y">
             {active.map((i) => (
-              <li key={i.id} className="flex flex-wrap items-center gap-2 text-sm">
+              <li key={i.id} className="flex min-h-11 flex-wrap items-center gap-2 px-4 py-2 text-sm">
                 <span className="min-w-0 flex-1 text-muted-foreground">
-                  {i.store_ids.length ? i.store_ids.map((id) => storeName.get(id)).filter(Boolean).join(", ") : t("invites.noStores")}
-                  {" · "}{t("invites.uses", { uses: i.uses, max: i.max_uses })}
-                  {i.hourly_rate_cents ? ` · ${formatMoney(i.hourly_rate_cents)}/h` : ""}
+                  {i.store_ids.length
+                    ? i.store_ids.map((id) => storeName.get(id)).filter(Boolean).map((name, n) => (
+                      <span key={n}>{n > 0 && ", "}<bdi>{name}</bdi></span>
+                    ))
+                    : t("invites.noStores")}
+                  {" · "}<span className="tabular-nums">{t("invites.uses", { uses: i.uses, max: i.max_uses })}</span>
+                  {i.hourly_rate_cents ? <span className="tabular-nums">{` · ${formatMoney(i.hourly_rate_cents)}/h`}</span> : ""}
                 </span>
-                <Button size="sm" variant="outline" onClick={() => setShowing(i)}><QrCode className="size-4" /> {t("invites.show")}</Button>
+                <Button size="sm" variant="outline" onClick={() => setShowing(i)}><QrCode className="size-5" strokeWidth={1.5} /> {t("invites.show")}</Button>
                 <Button size="sm" variant="ghost" className="text-destructive" disabled={pending} onClick={() => revoke(i.id)}>
-                  <Trash2 className="size-4" /> {t("invites.revoke")}
+                  <Trash2 className="size-5" strokeWidth={1.5} /> {t("invites.revoke")}
                 </Button>
               </li>
             ))}
@@ -116,22 +121,22 @@ export function InvitePanel({ invites, stores, businessName }: {
             <InviteShare invite={created} businessName={businessName} />
           ) : (
             <div className="grid gap-4">
-              <div className="grid gap-2">
+              <div className="grid gap-1">
                 <Label>{t("invites.stores")}</Label>
                 {stores.map((s) => (
-                  <label key={s.id} className="flex items-center gap-2 text-sm">
+                  <label key={s.id} className="flex min-h-11 items-center gap-3 rounded-md px-2 text-sm transition-colors hover:bg-muted">
                     <Checkbox checked={storeIds.includes(s.id)}
                       onCheckedChange={(v) => setStoreIds((ids) => (v === true ? [...ids, s.id] : ids.filter((x) => x !== s.id)))} />
                     <bdi>{s.name}</bdi>
                   </label>
                 ))}
               </div>
-              <div className="grid gap-1">
+              <div className="grid gap-1.5">
                 <Label htmlFor="inv-rate">{t("invites.rate")}</Label>
-                <Input id="inv-rate" inputMode="decimal" dir="ltr" placeholder="0" value={rate} onChange={(e) => setRate(e.target.value)} />
+                <Input id="inv-rate" inputMode="decimal" dir="ltr" placeholder="0" value={rate} onChange={(e) => setRate(e.target.value)} className="text-start tabular-nums" />
                 <p className="text-xs text-muted-foreground">{t("invites.rateHelp")}</p>
               </div>
-              <Button size="lg" disabled={pending} onClick={create}>{t("invites.create")}</Button>
+              <Button size="lg" disabled={pending} onClick={create} className="w-full">{t("invites.create")}</Button>
               <p className="text-xs text-muted-foreground">{t("invites.validity")}</p>
             </div>
           )}

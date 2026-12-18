@@ -52,7 +52,7 @@ export function TerminalWait({ requestId, amountCents, terminalName, onApproved,
   if (status === "approved") {
     return (
       <div className="grid place-items-center gap-2 py-8 text-center">
-        <CheckCircle2 className="size-12 text-emerald-600" />
+        <CheckCircle2 className="size-12 text-primary" />
         <div className="text-lg font-semibold">{t("payments.approved")}</div>
         <div className="text-sm text-muted-foreground">{formatMoney(amountCents)} · {terminalName}</div>
       </div>
@@ -72,11 +72,11 @@ export function TerminalWait({ requestId, amountCents, terminalName, onApproved,
   }
   return (
     <div className="grid place-items-center gap-3 py-6 text-center" aria-live="polite">
-      <div className="relative grid size-20 place-items-center rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950">
+      <div className="relative grid size-20 place-items-center rounded-full bg-brand-mint text-primary dark:bg-brand-deep">
         <Nfc className="size-9" />
-        <Loader2 className="absolute -end-1 -bottom-1 size-6 animate-spin text-emerald-600" />
+        <Loader2 className="absolute -end-1 -bottom-1 size-6 animate-spin text-primary" />
       </div>
-      <div className="text-2xl font-bold tabular-nums">{formatMoney(amountCents)}</div>
+      <div className="text-2xl font-semibold tabular-nums">{formatMoney(amountCents)}</div>
       <div className="text-sm text-muted-foreground">{t("payments.waiting", { name: terminalName })}</div>
       <Button variant="outline" disabled={cancelling} onClick={cancel}>{t("payments.cancelRequest")}</Button>
     </div>

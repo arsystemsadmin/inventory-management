@@ -4,6 +4,7 @@ import { CustomTagsCard, StoreTypeCard } from "@/components/settings/store-type-
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { Building2, ChevronRight, Globe, Nfc, ReceiptText, Smartphone, Store, UserRound } from "lucide-react";
+import { TextInput } from "@astryxdesign/core/TextInput";
 import { InstallCard } from "@/components/pwa/install-prompt";
 import { ArSystemsSignature } from "@/components/brand";
 import { PlanCard } from "@/components/plan/plan-ui";
@@ -18,6 +19,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { LanguageSwitcher } from "@/components/language-switcher";
 import { useActiveStore } from "@/lib/active-store";
 import { useActions } from "@/lib/actions-context";
+import { cn } from "@/lib/utils";
 import type { Profile } from "@/lib/types";
 import { useT } from "@/i18n/client";
 
@@ -67,16 +69,22 @@ export function SettingsView({
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><UserRound className="size-4" /> {t("settings.profile")}</CardTitle>
+          <CardTitle className="flex items-center gap-2"><UserRound className="size-5" strokeWidth={1.5} aria-hidden /> {t("settings.profile")}</CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4">
-          <div className="grid gap-1.5">
-            <Label htmlFor="settings-name">{t("settings.fullName")} *</Label>
-            <Input id="settings-name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!name.trim()} />
-          </div>
+          <TextInput
+            label={`${t("settings.fullName")} *`}
+            value={name}
+            onChange={(v) => setName(v)}
+            autoComplete="name"
+            enterKeyHint="done"
+            size="lg"
+            width="100%"
+            status={!name.trim() ? { type: "error", message: t("form.required") } : undefined}
+          />
           <div className="grid gap-1.5">
             <Label htmlFor="settings-email">{t("settings.email")}</Label>
-            <Input id="settings-email" value={profile.email} readOnly disabled dir="ltr" />
+            <Input id="settings-email" value={profile.email} readOnly disabled dir="ltr" className="text-end" />
             <p className="text-xs text-muted-foreground">{t("settings.emailNote")}</p>
           </div>
           <div className="flex items-center gap-2 text-sm">
@@ -88,7 +96,7 @@ export function SettingsView({
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Store className="size-4" /> {t("settings.stores")}</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Store className="size-5" strokeWidth={1.5} aria-hidden /> {t("settings.stores")}</CardTitle>
           <CardDescription>{t("settings.storesNote")}</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
@@ -119,10 +127,16 @@ export function SettingsView({
                     <li key={s.id}>
                       <button
                         type="button"
+                        aria-pressed={s.id === activeStoreId}
                         onClick={() => setActiveStore(s.id)}
-                        className={`rounded-full border px-3 py-1 text-sm ${s.id === activeStoreId ? "border-foreground bg-foreground text-background" : ""}`}
+                        className={cn(
+                          "inline-flex min-h-11 items-center rounded-md border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          s.id === activeStoreId
+                            ? "border-brand-olive/50 bg-brand-yellow font-medium text-brand-deep"
+                            : "bg-card hover:bg-muted",
+                        )}
                       >
-                        {s.name}
+                        <bdi>{s.name}</bdi>
                         {s.id === (profile.default_store_id ?? "") && <span className="ms-1 text-xs opacity-70">· {t("settings.defaultTag")}</span>}
                         {s.status === "closed" && <span className="ms-1 text-xs opacity-70">· {t("settings.closedTag")}</span>}
                       </button>
@@ -142,12 +156,12 @@ export function SettingsView({
       {isOwner && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Nfc className="size-4" /> {t("payments.setupTitle")}</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Nfc className="size-5" strokeWidth={1.5} aria-hidden /> {t("payments.setupTitle")}</CardTitle>
             <CardDescription>{t("payments.settingsCard")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Link href="/settings/payments" className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
-              {t("payments.manage")} <ChevronRight className="size-4 rtl:rotate-180" />
+            <Link href="/settings/payments" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline">
+              {t("payments.manage")} <ChevronRight className="size-5 rtl:rotate-180" strokeWidth={1.5} aria-hidden />
             </Link>
           </CardContent>
         </Card>
@@ -156,12 +170,12 @@ export function SettingsView({
       {isOwner && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><ReceiptText className="size-4" /> {t("receipts.setupTitle")}</CardTitle>
+            <CardTitle className="flex items-center gap-2"><ReceiptText className="size-5" strokeWidth={1.5} aria-hidden /> {t("receipts.setupTitle")}</CardTitle>
             <CardDescription>{t("receipts.settingsCard")}</CardDescription>
           </CardHeader>
           <CardContent>
-            <Link href="/settings/receipts" className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
-              {t("receipts.manage")} <ChevronRight className="size-4 rtl:rotate-180" />
+            <Link href="/settings/receipts" className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:underline">
+              {t("receipts.manage")} <ChevronRight className="size-5 rtl:rotate-180" strokeWidth={1.5} aria-hidden />
             </Link>
           </CardContent>
         </Card>
@@ -179,20 +193,28 @@ export function SettingsView({
       {isOwner && (
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2"><Building2 className="size-4" /> {t("settings.business")}</CardTitle>
+            <CardTitle className="flex items-center gap-2"><Building2 className="size-5" strokeWidth={1.5} aria-hidden /> {t("settings.business")}</CardTitle>
           </CardHeader>
-          <CardContent className="grid gap-1.5">
-            <Label htmlFor="settings-business">{t("settings.businessName")} *</Label>
-            <Input id="settings-business" value={business} onChange={(e) => setBusiness(e.target.value)} aria-invalid={!business.trim()} />
+          <CardContent>
+            <TextInput
+              label={`${t("settings.businessName")} *`}
+              value={business}
+              onChange={(v) => setBusiness(v)}
+              autoComplete="organization"
+              enterKeyHint="done"
+              size="lg"
+              width="100%"
+              status={!business.trim() ? { type: "error", message: t("form.required") } : undefined}
+            />
           </CardContent>
         </Card>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Globe className="size-4" /> {t("settings.preferences")}</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Globe className="size-5" strokeWidth={1.5} aria-hidden /> {t("settings.preferences")}</CardTitle>
         </CardHeader>
-        <CardContent className="flex items-center justify-between gap-3">
+        <CardContent className="flex min-h-11 items-center justify-between gap-3">
           <span className="text-sm">{t("common.language")}</span>
           <LanguageSwitcher />
         </CardContent>
@@ -200,14 +222,14 @@ export function SettingsView({
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2"><Smartphone className="size-4" /> {t("install.cardTitle")}</CardTitle>
+          <CardTitle className="flex items-center gap-2"><Smartphone className="size-5" strokeWidth={1.5} aria-hidden /> {t("install.cardTitle")}</CardTitle>
         </CardHeader>
         <CardContent><InstallCard /></CardContent>
       </Card>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {signOut}
-        <Button size="lg" onClick={save} disabled={pending || !dirty} className="ms-auto">
+        <Button size="lg" onClick={save} disabled={pending || !dirty} className="ms-auto min-w-36">
           {pending ? t("common.saving") : t("common.save")}
         </Button>
       </div>

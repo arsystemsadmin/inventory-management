@@ -94,7 +94,7 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
               <input type="checkbox" checked={showPrice} onChange={(e) => setShowPrice(e.target.checked)} className="size-4" />
               {t("labels.showPrice")}
             </label>
-            {missing > 0 && <p className="text-sm text-amber-700 sm:col-span-2">{t("labels.missing", { count: missing })}</p>}
+            {missing > 0 && <p className="text-sm text-brand-olive sm:col-span-2">{t("labels.missing", { count: missing })}</p>}
           </CardContent>
         </Card>
 
@@ -127,7 +127,7 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
           </CardContent>
         </Card>
 
-        <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-4 z-20 flex items-center gap-3 rounded-xl border bg-background/95 p-3 shadow-lg backdrop-blur">
+        <div className="sticky bottom-[calc(5rem+env(safe-area-inset-bottom))] md:bottom-4 z-20 flex items-center gap-3 rounded-lg border bg-card p-3">
           <span className="flex-1 text-sm">{t("labels.count", { count: labels.length })}</span>
           <Button size="lg" disabled={!labels.length} onClick={() => window.print()}><Printer /> {t("labels.print")}</Button>
         </div>
@@ -147,7 +147,7 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
               <bdi className="w-full truncate text-[9pt] font-semibold leading-tight">{item.name}</bdi>
               <div className="flex w-full justify-center gap-2 text-[8pt] leading-tight">
                 {v && <bdi className="truncate">{v}</bdi>}
-                {showPrice && <span className="font-bold">{formatMoney(item.price_cents)}</span>}
+                {showPrice && <span className="font-semibold">{formatMoney(item.price_cents)}</span>}
               </div>
               <BarcodeSvg code={item.sku!} height={layout === "sheet" ? 34 : 30} className="mt-0.5 max-h-[18mm] max-w-full" />
             </div>

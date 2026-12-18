@@ -19,6 +19,11 @@
       "name": "binventory-wip",
       "routes": [{ "pattern": "wip.binventory.arsystems.dev", "custom_domain": true }],
       "vars": { "PAYMENTS_SIMULATOR": "1" }
+    },
+    // Public demo (no database: everything stays in the visitor's browser).
+    "demo": {
+      "name": "binventory-demo",
+      "routes": [{ "pattern": "demo.binventory.arsystems.dev", "custom_domain": true }]
     }
   }
 }

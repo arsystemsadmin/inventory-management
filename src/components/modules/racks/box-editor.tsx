@@ -79,7 +79,7 @@ export function BoxEditor({ src, boxes, onChange, locked = [], drawing, onDrawn 
 
   return (
     <div ref={ref} data-testid="box-editor"
-      className={cn("relative select-none overflow-hidden rounded-xl border", drawing ? "cursor-crosshair touch-none" : "touch-pan-y")}
+      className={cn("relative select-none overflow-hidden rounded-lg border", drawing ? "cursor-crosshair touch-none" : "touch-pan-y")}
       onPointerDown={(e) => {
         if (drawing) { const p = at(e); down(e, { mode: "draw", x0: p.x, y0: p.y }); }
         else setSel(null);
@@ -102,7 +102,7 @@ export function BoxEditor({ src, boxes, onChange, locked = [], drawing, onDrawn 
               ? "z-20 touch-none border-blue-600 bg-blue-600/10 shadow-[0_0_0_1px_white]"
               : "z-10 border-white shadow-[0_0_0_1px_rgba(0,0,0,0.45)]")}
             style={{ left: `${b.x * 100}%`, top: `${b.y * 100}%`, width: `${b.w * 100}%`, height: `${b.h * 100}%` }}>
-            <span className={cn("absolute -top-px -start-px rounded-br-md rounded-tl px-1 text-[10px] font-bold text-white", on ? "bg-blue-600" : "bg-black")}>{i + 1}</span>
+            <span className={cn("absolute -top-px -start-px rounded-br-md rounded-tl px-1 text-xs font-semibold text-white", on ? "bg-blue-600" : "bg-black")}>{i + 1}</span>
             {on && (
               <>
                 <button type="button" aria-label={st("racks.removeBox", { n: i + 1 })} data-testid="remove-box"
@@ -122,7 +122,7 @@ export function BoxEditor({ src, boxes, onChange, locked = [], drawing, onDrawn 
         );
       })}
       {draft && (
-        <span className="absolute rounded-md border-2 border-dashed border-emerald-600 bg-emerald-600/10"
+        <span className="absolute rounded-md border-2 border-dashed border-primary bg-primary/10"
           style={{ left: `${draft.x * 100}%`, top: `${draft.y * 100}%`, width: `${draft.w * 100}%`, height: `${draft.h * 100}%` }} />
       )}
     </div>

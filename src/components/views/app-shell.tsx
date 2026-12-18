@@ -26,16 +26,16 @@ export function AppShellView({
   const t = useT();
   return (
     <div className="min-h-dvh flex flex-col">
-      <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-6xl 2xl:max-w-[96rem] items-center gap-3 px-4">
-          <Link href="/app" className="flex min-w-0 items-center gap-2 font-semibold md:max-w-56 md:shrink-0">
-            <Boxes className="size-5 shrink-0" />
-            <bdi className="truncate">{businessName}</bdi>
+      <header className="sticky top-0 z-30 border-b border-border bg-card">
+        <div className="mx-auto flex h-16 max-w-6xl 2xl:max-w-[96rem] items-center gap-3 px-4">
+          <Link href="/app" className="flex min-h-11 min-w-0 items-center gap-2.5 font-semibold md:max-w-56 md:shrink-0">
+            <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-primary text-white"><Boxes className="size-5" strokeWidth={1.5} aria-hidden /></span>
+            <bdi className="truncate text-base">{businessName}</bdi>
           </Link>
           <AppNav variant="desktop" role={profile.role} pendingApprovals={pendingApprovals} unreadMessages={unreadMessages} />
           <div className="ms-auto flex shrink-0 items-center gap-2 text-sm">
             <span className="hidden sm:inline md:hidden whitespace-nowrap text-muted-foreground">
-              {profile.full_name} · {profile.role === "owner" ? t("common.owner") : t("common.employee")}
+              <bdi>{profile.full_name}</bdi> · {profile.role === "owner" ? t("common.owner") : t("common.employee")}
             </span>
             <MessagesButton unread={unreadMessages} />
             <StoreSwitcher isOwner={profile.role === "owner"} />
@@ -45,7 +45,7 @@ export function AppShellView({
       </header>
       {banner}
       <InstallBanner />
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-5 pb-40 md:pb-24">{children}</main>
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 pb-40 md:pb-24">{children}</main>
       {floating}
       <ReceiptHost />
       <AppNav variant="mobile" role={profile.role} pendingApprovals={pendingApprovals} unreadMessages={unreadMessages} />

@@ -60,7 +60,7 @@ export function AddTerminalDialog({ open, onClose, storeId, storeName }: {
       <DialogContent>
         {step === "ready" ? (
           <div className="grid place-items-center gap-3 py-4 text-center">
-            <CheckCircle2 className="size-12 text-emerald-600" />
+            <CheckCircle2 className="size-12 text-primary" />
             <DialogTitle>{t("payments.readyTitle")}</DialogTitle>
             <DialogDescription>{t("payments.readyNote", { store: storeName })}</DialogDescription>
             <div className="grid w-full gap-2">
@@ -94,7 +94,7 @@ export function AddTerminalDialog({ open, onClose, storeId, storeName }: {
               <DialogDescription>{t("payments.wizardHow")}</DialogDescription>
             </DialogHeader>
             {opts && !opts.ready ? (
-              <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t("payments.notMigrated")}</p>
+              <p className="rounded-lg border border-brand-yellow/70 bg-brand-pale p-3 text-sm text-brand-olive">{t("payments.notMigrated")}</p>
             ) : (
               <div className="grid gap-2">
                 {opts?.simulator && (
@@ -146,7 +146,7 @@ export function AcceptCardsPrompt({ storeId, storeName, compact = false }: { sto
     <>
       <button type="button" onClick={() => setOpen(true)}
         className={cn("flex w-full items-center gap-3 rounded-xl border border-dashed px-3 text-start hover:bg-muted/50", compact ? "py-2.5" : "py-3")}>
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><Nfc className="size-5" /></span>
+        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-mint text-primary"><Nfc className="size-5" /></span>
         <span className="grid min-w-0 flex-1">
           <span className="font-medium">{t("payments.acceptHere")}</span>
           <span className="text-xs text-muted-foreground">{t("payments.acceptHereNote")}</span>

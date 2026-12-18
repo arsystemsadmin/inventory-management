@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { Minus, Plus, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { SizePhotoButton } from "./photo-field";
 import { useT } from "@/i18n/client";
@@ -55,8 +57,8 @@ export function SizeQuantityPicker({
             aria-pressed={selected.has(sz.toLowerCase())}
             onClick={() => toggle(sz)}
             className={cn(
-              "min-h-11 min-w-12 rounded-lg border px-3 text-sm font-semibold transition-colors",
-              selected.has(sz.toLowerCase()) ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted",
+              "min-h-12 min-w-12 rounded-md border px-3 text-sm font-semibold transition-colors",
+              selected.has(sz.toLowerCase()) ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "bg-card hover:bg-muted",
             )}
           >
             {sz}
@@ -64,23 +66,23 @@ export function SizeQuantityPicker({
         ))}
       </div>
       <div className="flex gap-2">
-        <input
+        <Input
           value={custom}
           onChange={(e) => setCustom(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCustom(); } }}
           placeholder={t("picker.otherSize")}
           maxLength={40}
           aria-label={t("picker.customSize")}
-          className="h-10 min-w-0 flex-1 rounded-md border border-input bg-transparent px-3 shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+          className="min-w-0 flex-1"
         />
-        <button type="button" onClick={addCustom} className="h-10 rounded-md border px-3 text-sm font-medium hover:bg-muted">{t("common.add")}</button>
+        <Button type="button" variant="outline" onClick={addCustom}>{t("common.add")}</Button>
       </div>
 
       {rows.length > 0 && (
-        <div className="rounded-lg border">
+        <div className="rounded-lg border bg-card">
           <div className="flex items-center justify-between border-b px-3 py-2 text-xs text-muted-foreground">
             <span>{t("picker.header")}</span>
-            <span>{t("picker.summary", { count: rows.length, total })}</span>
+            <span className="tabular-nums">{t("picker.summary", { count: rows.length, total })}</span>
           </div>
           <ul className="divide-y">
             {rows.map((r) => (
@@ -94,20 +96,24 @@ export function SizeQuantityPicker({
                   onChange={(photo) => onChange(rows.map((x) => (x.size === r.size ? { ...x, photo } : x)))}
                 />
                 <span className="min-w-0 flex-1 truncate font-medium">{r.size}</span>
-                <button type="button" aria-label={t("picker.fewer", { size: r.size })} onClick={() => bump(r.size, -1)}
-                  className="grid size-10 place-items-center rounded-md border hover:bg-muted"><Minus className="size-4" /></button>
+                <Button type="button" variant="outline" size="icon-lg" aria-label={t("picker.fewer", { size: r.size })}
+                  disabled={(parseInt(r.qty || "0", 10) || 0) <= 0} onClick={() => bump(r.size, -1)}>
+                  <Minus className="size-5" strokeWidth={1.5} />
+                </Button>
                 <input
                   inputMode="numeric"
                   aria-label={t("picker.quantityFor", { size: r.size })}
                   value={r.qty}
                   placeholder="0"
                   onChange={(e) => setQty(r.size, e.target.value)}
-                  className="h-10 w-16 rounded-md border text-center font-semibold"
+                  className="h-12 w-16 rounded-md border bg-card text-center text-lg font-semibold tabular-nums"
                 />
-                <button type="button" aria-label={t("picker.more", { size: r.size })} onClick={() => bump(r.size, 1)}
-                  className="grid size-10 place-items-center rounded-md border hover:bg-muted"><Plus className="size-4" /></button>
-                <button type="button" aria-label={t("picker.remove", { size: r.size })} onClick={() => toggle(r.size)}
-                  className="grid size-10 place-items-center rounded-md text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+                <Button type="button" variant="outline" size="icon-lg" aria-label={t("picker.more", { size: r.size })} onClick={() => bump(r.size, 1)}>
+                  <Plus className="size-5" strokeWidth={1.5} />
+                </Button>
+                <Button type="button" variant="ghost" size="icon" aria-label={t("picker.remove", { size: r.size })} onClick={() => toggle(r.size)}>
+                  <X className="size-5" strokeWidth={1.5} />
+                </Button>
               </li>
             ))}
           </ul>

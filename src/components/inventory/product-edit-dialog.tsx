@@ -126,7 +126,7 @@ export function ProductEditDialog({
           </div>
           <p className="text-xs text-muted-foreground">{t("productEdit.note")}</p>
           {confirmZero && (
-            <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900">
+            <p role="alert" className="rounded-md border border-brand-yellow/70 bg-brand-pale p-2.5 text-sm text-brand-olive">
               {t("form.zeroPriceWarningAll")}
             </p>
           )}

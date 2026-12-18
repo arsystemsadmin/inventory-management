@@ -1,9 +1,10 @@
-/** Subscription plans. Every feature in every plan; only the limits differ. Keep in sync with migration 17. */
-export type PlanId = "base" | "standard" | "pro" | "ultra" | "test";
+/** Subscription plans. Every feature in every plan; only the limits differ. Keep in sync with migrations 17 and 33. */
+export type PlanId = "solo" | "base" | "standard" | "pro" | "ultra" | "test";
 export type Plan = { id: PlanId; priceIls: number; stores: number | null; employees: number | null };
 
 /** The plans customers can buy (shown on the landing page and in Settings). */
 export const PLANS: Plan[] = [
+  { id: "solo", priceIls: 99, stores: 1, employees: 2 },
   { id: "base", priceIls: 199, stores: 1, employees: 3 },
   { id: "standard", priceIls: 349, stores: 3, employees: 10 },
   { id: "pro", priceIls: 599, stores: 5, employees: 20 },
@@ -25,7 +26,7 @@ export function planStatus(id: string | null | undefined, endsAt: string | null 
   return {
     stored,
     /** The plan whose limits apply now. */
-    plan: testEnded ? PLANS[0] : stored,
+    plan: testEnded ? PLANS.find((p) => p.id === "base") ?? PLANS[0] : stored,
     testActive: stored?.id === "test" && !testEnded,
     testEnded,
     endsAt: stored?.id === "test" ? endsAt ?? null : null,

@@ -72,11 +72,11 @@ export function TerminalSimulator({ terminals, initial }: { terminals: { id: str
               <span>{term?.name}</span><span className="font-mono">{term?.externalId}</span>
             </div>
             <div className={cn("grid min-h-56 place-items-center rounded-2xl p-5 text-center",
-              pendingReq ? "bg-emerald-50" : "bg-zinc-100")}>
+              pendingReq ? "bg-brand-mint" : "bg-zinc-100")}>
               {pendingReq ? (
                 <div className="grid gap-2">
-                  <div className="text-xs font-semibold uppercase tracking-wide text-emerald-700">Binventory sale</div>
-                  <div className="text-4xl font-bold tabular-nums text-zinc-900">{formatMoney(pendingReq.amount_cents)}</div>
+                  <div className="text-xs font-semibold uppercase tracking-wide text-primary">Binventory sale</div>
+                  <div className="text-4xl font-semibold tabular-nums text-zinc-900">{formatMoney(pendingReq.amount_cents)}</div>
                   <div className="flex items-center justify-center gap-1.5 text-sm text-zinc-600"><Nfc className="size-4" /> Tap, insert or swipe card</div>
                 </div>
               ) : (

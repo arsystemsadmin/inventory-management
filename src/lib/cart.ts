@@ -77,6 +77,14 @@ export function onOpenCart(fn: () => void) {
   return () => window.removeEventListener(OPEN_EVENT, fn);
 }
 
+const OPEN_SELL_EVENT = "binventory:open-sell";
+/** Ask the floating Sell button to open on product browse (e.g. the dashboard Sell button). */
+export function openSell() { window.dispatchEvent(new Event(OPEN_SELL_EVENT)); }
+export function onOpenSell(fn: () => void) {
+  window.addEventListener(OPEN_SELL_EVENT, fn);
+  return () => window.removeEventListener(OPEN_SELL_EVENT, fn);
+}
+
 /** Swap in fresh copies of the items (price, stock) after a reload; drops lines that can't be sold anymore. */
 export function refreshCart(fresh: Item[]) {
   load();

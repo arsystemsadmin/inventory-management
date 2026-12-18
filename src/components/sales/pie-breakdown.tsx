@@ -106,8 +106,8 @@ export function PieBreakdown({
     <div role="group" aria-label={aria} className={cn("flex gap-1", wrap ? "flex-wrap" : "rounded-md border p-0.5")}>
       {opts.map(([v, l]) => (
         <button key={v} type="button" aria-pressed={cur === v} onClick={() => { set(v); setActive(null); }}
-          className={cn(wrap ? "rounded-full border px-2.5 py-1 text-xs font-medium" : "rounded px-2.5 py-1 text-xs font-medium",
-            cur === v ? "border-foreground bg-foreground text-background" : "text-muted-foreground hover:text-foreground")}>
+          className={cn(wrap ? "rounded-md border px-2.5 py-1 text-xs font-medium" : "rounded px-2.5 py-1 text-xs font-medium",
+            cur === v ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "text-muted-foreground hover:text-foreground")}>
           {l}
         </button>
       ))}
@@ -137,7 +137,7 @@ export function PieBreakdown({
             {/* Centre: the tapped slice, else the total. Text inks only. */}
             <div className="pointer-events-none absolute inset-0 grid place-content-center px-10 text-center">
               <div className="truncate text-xs text-muted-foreground"><bdi>{shown ? shown.name : t("pie.total")}</bdi></div>
-              <div className="text-lg font-bold tabular-nums leading-tight">{fmt(shown ? shown.value : total)}</div>
+              <div className="text-lg font-semibold tabular-nums leading-tight">{fmt(shown ? shown.value : total)}</div>
               {shown && <div className="text-xs text-muted-foreground tabular-nums">{pct(shown.value)}</div>}
             </div>
           </div>

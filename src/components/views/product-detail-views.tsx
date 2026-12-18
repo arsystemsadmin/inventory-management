@@ -131,7 +131,7 @@ function MovementsCard({ movements, items, peopleNames }: { movements: Movement[
             <ul className="divide-y">
               {movements.slice(0, limit).map((m) => (
                 <li key={m.id} className="flex items-center gap-3 py-2.5 text-sm">
-                  <span className={cn("w-12 font-semibold tabular-nums", m.delta > 0 ? "text-emerald-700" : "text-red-700")} dir="ltr">
+                  <span className={cn("w-12 font-semibold tabular-nums", m.delta > 0 ? "text-primary" : "text-red-700")} dir="ltr">
                     {m.delta > 0 ? `+${m.delta}` : m.delta}
                   </span>
                   <div className="min-w-0 flex-1">
@@ -162,8 +162,8 @@ function SizeChips({ variants }: { variants: Item[] }) {
     <div className="flex flex-wrap gap-1">
       {variants.map((v) => (
         <span key={v.id} className={cn(
-          "rounded px-1.5 py-0.5 text-[11px] font-semibold tabular-nums ring-1 ring-border",
-          v.quantity === 0 ? "bg-red-50 text-red-700 line-through" : v.stock_status !== "OK" ? "bg-amber-50 text-amber-800" : "bg-background",
+          "rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ring-1 ring-border",
+          v.quantity === 0 ? "bg-red-50 text-red-700 line-through" : v.stock_status !== "OK" ? "bg-brand-pale text-brand-olive" : "bg-background",
         )}>
           {v.size ?? t("inventory.oneSize")} {v.quantity}
         </span>
@@ -232,7 +232,7 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
           </div>
           <TagChips tags={[...new Map(active.flatMap((v) => v.tags ?? []).map((tg) => [tagKey(tg), tg])).values()]} max={12} />
           <Link href={`/inventory/labels?store=${anchor.store_id}&name=${encodeURIComponent(product.name)}`}
-            className="inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
+            className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">
             <Barcode className="size-4" /> {t("labels.printProduct")}
           </Link>
           {product.outCount > 0 && active.length > 0 && (
@@ -400,7 +400,7 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
         <div className="grid min-w-0 gap-1">
           <h1 className="text-2xl font-semibold"><bdi>{product.name}</bdi></h1>
           <div className="flex flex-wrap items-center gap-2">
-            <bdi className="rounded-md bg-foreground px-2 py-0.5 text-sm font-bold text-background">{colorName}</bdi>
+            <bdi className="rounded-md bg-foreground px-2 py-0.5 text-sm font-semibold text-background">{colorName}</bdi>
             {group && <StockBadge status={group.status} />}
           </div>
           <div className="text-lg font-semibold tabular-nums">{priceRange(sizes)}</div>
@@ -408,7 +408,7 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
             {t("sell.inStock", { count: group?.quantity ?? 0 })} · {t("inventory.sizes", { count: sizes.length })}
           </div>
           <Link href={`/inventory/labels?store=${anchor.store_id}&name=${encodeURIComponent(product.name)}&color=${encodeURIComponent(anchor.color ?? "")}`}
-            className="inline-flex w-fit items-center gap-1 text-sm font-medium text-emerald-700 hover:underline">
+            className="inline-flex w-fit items-center gap-1 text-sm font-medium text-primary hover:underline">
             <Barcode className="size-4" /> {t("labels.printColor")}
           </Link>
         </div>
@@ -433,8 +433,8 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
           {groups.map((g) => (
             <Link key={g.key} href={colorHref(g.variants[0].id)} aria-current={g.key === key ? "page" : undefined}
               className={cn(
-                "shrink-0 rounded-full border px-3 py-1.5 text-sm font-medium",
-                g.key === key ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted",
+                "flex min-h-11 shrink-0 items-center rounded-md border px-3 text-sm font-medium",
+                g.key === key ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "bg-background hover:bg-muted",
                 g.status === "OUT" && g.key !== key && "text-red-700 line-through",
               )}>
               <bdi>{names.colorAmong(g.color, groups.map((x) => x.color)) || t("common.noColor")}</bdi>
@@ -455,7 +455,7 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
                     <SizePhotoButton value={v.variation_image_path} fallback={group?.photo ?? productPhoto} label={label}
                       businessId={v.business_id} storeId={v.store_id} onChange={(path) => setSizePhoto(v, path)} className="size-10" />
                     <div className="min-w-0 flex-1">
-                      <span className="inline-block min-w-9 rounded border px-1.5 py-0.5 text-center text-sm font-bold">{v.size ?? t("inventory.oneSize")}</span>
+                      <span className="inline-block min-w-9 rounded border px-1.5 py-0.5 text-center text-sm font-semibold">{v.size ?? t("inventory.oneSize")}</span>
                       {(v.price_cents !== price || v.sku) && (
                         <div className="mt-0.5 truncate text-xs text-muted-foreground">
                           {[v.price_cents !== price ? formatMoney(v.price_cents) : null, v.sku].filter(Boolean).join(" · ")}

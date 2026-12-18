@@ -21,7 +21,7 @@ const en = {
     edit: "Edit", back: "Back", apply: "Apply", total: "Total", owner: "Owner", employee: "Employee",
     allStores: "All stores", reason: "Reason", reasonOptional: "Reason (optional)", optional: "(optional)",
     requestApproval: "Request approval", tryAgain: "Try again", standard: "Standard", noSize: "No size",
-    noColor: "No color", decrease: "Decrease", increase: "Increase", perHour: "{{rate}}/h",
+    noColor: "No color", decrease: "Decrease", increase: "Increase", close: "Close", perHour: "{{rate}}/h",
     left_one: "{{count}} left", left_other: "{{count}} left",
   },
   fields: {

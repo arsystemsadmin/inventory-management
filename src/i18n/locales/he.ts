@@ -26,7 +26,7 @@ const he = {
     edit: "עריכה", back: "חזרה", apply: "החלה", total: "סה״כ", owner: "בעלים", employee: "עובד/ת",
     allStores: "כל החנויות", reason: "סיבה", reasonOptional: "סיבה (לא חובה)", optional: "(לא חובה)",
     requestApproval: "בקשת אישור", tryAgain: "נסו שוב", standard: "רגיל", noSize: "ללא מידה",
-    noColor: "ללא צבע", decrease: "הפחתה", increase: "הוספה", perHour: "{{rate}} לשעה",
+    noColor: "ללא צבע", decrease: "הפחתה", increase: "הוספה", close: "סגירה", perHour: "{{rate}} לשעה",
     ...pl("left", "נותר {{count}}", "נותרו {{count}}", "נותרו {{count}}"),
   },
   fields: {

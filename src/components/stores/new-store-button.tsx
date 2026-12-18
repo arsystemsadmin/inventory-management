@@ -14,7 +14,7 @@ export function NewStoreButton() {
   const { canAddStore } = usePlan();
   return (
     <>
-      <Button size="lg" onClick={() => setOpen(true)}><Plus /> {t("stores.newStore")}</Button>
+      <Button size="lg" onClick={() => setOpen(true)}><Plus strokeWidth={1.5} /> {t("stores.newStore")}</Button>
       {/* Plan full: explain the limit and how to upgrade instead of an empty form. */}
       {canAddStore
         ? <StoreFormDialog open={open} onClose={() => setOpen(false)} />

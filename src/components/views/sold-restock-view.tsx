@@ -249,7 +249,7 @@ export function SoldRestockView({ sales, items, stores, store, period, windows, 
             <div role="tablist" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
               {(["restock", "all"] as Show[]).map((s) => (
                 <button key={s} type="button" role="tab" aria-selected={show === s} onClick={() => setShow(s)} data-testid={`sold-show-${s}`}
-                  className={cn("rounded-md px-3 py-1.5 text-sm font-medium", show === s ? "bg-background shadow-sm" : "text-muted-foreground")}>
+                  className={cn("rounded-md px-3 py-1.5 text-sm font-medium", show === s ? "bg-brand-pale" : "text-muted-foreground")}>
                   {s === "restock" ? t("soldRestock.showRestock", { count: needCount }) : t("soldRestock.showAll", { count: lines.length })}
                 </button>
               ))}

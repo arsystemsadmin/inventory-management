@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import { AlertTriangle, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
+import {
+  Table as AstryxTable, TableBody, TableCell, TableFooter, TableHeader, TableHeaderCell, TableRow,
+} from "@astryxdesign/core/Table";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
-import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { LocalTime } from "@/components/local-time";
 import { PayrollEntries } from "@/components/time/time-entry-dialog";
 import { ShiftReceiptDialog } from "@/components/time/shift-receipt-dialog";
@@ -42,71 +46,112 @@ export function PayrollView({
   const totalMinutes = visible.reduce((n, r) => n + Number(r.worked_minutes), 0);
   const openCount = visible.reduce((n, r) => n + Number(r.open_shifts), 0);
 
+  const rateOf = (r: PayrollRow) =>
+    r.current_rate_cents != null ? t("common.perHour", { rate: formatMoney(r.current_rate_cents) }) : "—";
+  const shiftsLine = (r: PayrollRow) => (
+    <>
+      {t("payroll.shifts", { count: r.shifts })}
+      {r.open_shifts > 0 && <span className="ms-1 font-medium text-brand-olive">· {t("payroll.openCount", { count: r.open_shifts })}</span>}
+    </>
+  );
+  const receiptButton = (r: PayrollRow) =>
+    r.shifts > r.open_shifts ? (
+      <Button variant="ghost" size="sm" className="-ms-2" onClick={() => setReceiptFor(receiptOf(r.profile_id))}>
+        <FileText className="size-5" strokeWidth={1.5} aria-hidden /> {t("shiftReceipt.receipt")}
+      </Button>
+    ) : null;
+
   return (
     <div className="grid gap-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h1 className="text-2xl font-semibold">{t("nav.payroll")}</h1>
-        <span className="text-xs text-muted-foreground">{t("payroll.asOf")} <LocalTime iso={asOf} mode="time" /> · {t("payroll.refreshNote")}</span>
+        <span className="text-sm text-muted-foreground">{t("payroll.asOf")} <LocalTime iso={asOf} mode="time" /> · {t("payroll.refreshNote")}</span>
       </div>
       <form className="flex flex-wrap items-end gap-2" action="/payroll">
-        <label className="grid gap-1 text-sm">{t("payroll.from")}<input type="date" name="from" defaultValue={from} className="h-10 rounded-md border px-3" /></label>
-        <label className="grid gap-1 text-sm">{t("payroll.to")}<input type="date" name="to" defaultValue={to} className="h-10 rounded-md border px-3" /></label>
-        <button type="submit" className="h-10 rounded-md bg-primary px-4 text-sm font-medium text-primary-foreground">{t("payroll.show")}</button>
+        <div className="grid gap-1">
+          <Label htmlFor="payroll-from">{t("payroll.from")}</Label>
+          <Input id="payroll-from" type="date" name="from" defaultValue={from} />
+        </div>
+        <div className="grid gap-1">
+          <Label htmlFor="payroll-to">{t("payroll.to")}</Label>
+          <Input id="payroll-to" type="date" name="to" defaultValue={to} />
+        </div>
+        <Button type="submit" size="lg">{t("payroll.show")}</Button>
       </form>
 
       {openCount > 0 && (
-        <div className="flex items-center gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          <AlertTriangle className="size-4 shrink-0" />
-          {t("payroll.openWarning", { count: openCount })}
-        </div>
+        <Banner status="warning" container="card" elevation="none" title={t("payroll.openWarning", { count: openCount })} />
       )}
 
-      <Card className="py-2">
-        <CardContent className="px-2 sm:px-4">
-          <Table>
+      <section className="rounded-lg border border-border bg-card px-4 py-2">
+        {/* Phones: ruled list rows with the amount at the end edge. */}
+        <ul className="divide-y divide-border sm:hidden">
+          {visible.map((r) => (
+            <li key={r.profile_id} className="grid gap-1 py-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <div className="min-w-0 font-medium break-words"><bdi>{r.full_name}</bdi></div>
+                <div className="shrink-0 font-semibold tabular-nums">{formatMoney(Number(r.amount_cents))}</div>
+              </div>
+              <div className="text-sm text-muted-foreground">{shiftsLine(r)}</div>
+              <div className="grid grid-cols-2 gap-2 text-sm">
+                <div>
+                  <span className="text-muted-foreground">{t("payroll.hours")}: </span>
+                  <span className="tabular-nums">{formatMinutes(Number(r.worked_minutes))}</span>
+                </div>
+                <div className="text-end">
+                  <span className="text-muted-foreground">{t("payroll.currentRate")}: </span>
+                  <span className="tabular-nums">{rateOf(r)}</span>
+                </div>
+              </div>
+              {receiptButton(r)}
+            </li>
+          ))}
+          <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-border py-3 font-semibold">
+            <span>{t("common.total")}</span>
+            <span className="tabular-nums">{formatMinutes(totalMinutes)} · {formatMoney(totalCents)}</span>
+          </li>
+        </ul>
+
+        {/* Wider screens: Astryx table, children mode. */}
+        <div className="hidden sm:block">
+          <AstryxTable density="balanced" dividers="rows">
             <TableHeader>
-              <TableRow>
-                <TableHead>{t("common.employee")}</TableHead>
-                <TableHead className="text-end">{t("payroll.hours")}</TableHead>
-                <TableHead className="text-end">{t("payroll.currentRate")}</TableHead>
-                <TableHead className="text-end">{t("payroll.owed")}</TableHead>
+              <TableRow isHeaderRow>
+                <TableHeaderCell scope="col">{t("common.employee")}</TableHeaderCell>
+                <TableHeaderCell scope="col"><span className="block text-end">{t("payroll.hours")}</span></TableHeaderCell>
+                <TableHeaderCell scope="col"><span className="block text-end">{t("payroll.currentRate")}</span></TableHeaderCell>
+                <TableHeaderCell scope="col"><span className="block text-end">{t("payroll.owed")}</span></TableHeaderCell>
               </TableRow>
             </TableHeader>
             <TableBody>
               {visible.map((r) => (
                 <TableRow key={r.profile_id}>
                   <TableCell>
-                    <div className="font-medium">{r.full_name}</div>
-                    <div className="text-xs text-muted-foreground">
-                      {t("payroll.shifts", { count: r.shifts })}
-                      {r.open_shifts > 0 && <span className="ms-1 rounded bg-amber-100 px-1 font-semibold text-amber-800">{t("payroll.openCount", { count: r.open_shifts })}</span>}
-                    </div>
-                    {r.shifts > r.open_shifts && (
-                      <Button variant="link" size="sm" className="h-auto px-0 py-0.5 text-xs" onClick={() => setReceiptFor(receiptOf(r.profile_id))}>
-                        <FileText className="size-3.5" /> {t("shiftReceipt.receipt")}
-                      </Button>
-                    )}
+                    <div className="font-medium break-words"><bdi>{r.full_name}</bdi></div>
+                    <div className="text-sm text-muted-foreground">{shiftsLine(r)}</div>
+                    {receiptButton(r)}
                   </TableCell>
-                  <TableCell className="text-end">{formatMinutes(Number(r.worked_minutes))}</TableCell>
-                  <TableCell className="text-end">{r.current_rate_cents != null ? t("common.perHour", { rate: formatMoney(r.current_rate_cents) }) : "—"}</TableCell>
-                  <TableCell className="text-end font-semibold">{formatMoney(Number(r.amount_cents))}</TableCell>
+                  <TableCell><span className="block text-end tabular-nums">{formatMinutes(Number(r.worked_minutes))}</span></TableCell>
+                  <TableCell><span className="block text-end tabular-nums">{rateOf(r)}</span></TableCell>
+                  <TableCell><span className="block text-end font-semibold tabular-nums">{formatMoney(Number(r.amount_cents))}</span></TableCell>
                 </TableRow>
               ))}
             </TableBody>
             <TableFooter>
               <TableRow>
-                <TableCell>{t("common.total")}</TableCell>
-                <TableCell className="text-end">{formatMinutes(totalMinutes)}</TableCell>
-                <TableCell />
-                <TableCell className="text-end">{formatMoney(totalCents)}</TableCell>
+                <TableCell><span className="font-semibold">{t("common.total")}</span></TableCell>
+                <TableCell><span className="block text-end font-semibold tabular-nums">{formatMinutes(totalMinutes)}</span></TableCell>
+                <TableCell>{""}</TableCell>
+                <TableCell><span className="block text-end font-semibold tabular-nums">{formatMoney(totalCents)}</span></TableCell>
               </TableRow>
             </TableFooter>
-          </Table>
-          <p className="px-2 pt-2 text-xs text-muted-foreground">
-            {t("payroll.snapshotNote")}
-          </p>
-        </CardContent>
-      </Card>
+          </AstryxTable>
+        </div>
+
+        <p className="border-t border-border pt-2 pb-1 text-sm text-muted-foreground">
+          {t("payroll.snapshotNote")}
+        </p>
+      </section>
 
       <PayrollEntries entries={entries} people={people} stores={stores}
         onReceipt={(e) => setReceiptFor(receiptOf(e.profile_id, e.id))} />

@@ -1,5 +1,7 @@
 "use client";
 
+import { ArrowRight, Inbox } from "lucide-react";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { LocalTime } from "@/components/local-time";
 import { ApprovalActions } from "@/components/sales/approval-actions";
 import { formatMoney } from "@/lib/format";
@@ -57,31 +59,38 @@ export function ApprovalsView({
     return r.kind === "archive_item" ? t("approvals.removeItem", { name }) : t("approvals.editItem", { name });
   };
 
-  const card = (r: ApprovalReq, actions: boolean) => {
+  const statusText = (r: ApprovalReq) => (
+    <span className={`shrink-0 text-sm font-medium ${r.status === "approved" ? "text-primary" : r.status === "rejected" ? "text-destructive" : "text-muted-foreground"}`}>
+      {t(`approvals.status.${r.status}`)}
+    </span>
+  );
+
+  const row = (r: ApprovalReq, actions: boolean) => {
     const i = r.item_id ? itemById.get(r.item_id) : null;
     return (
-      <li key={r.id} className="grid gap-2 px-3 py-3">
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="font-medium">{describe(r)}</div>
-            <div className="text-xs text-muted-foreground">
-              {storeNames[r.store_id]} · {peopleNames[r.requested_by] ?? "—"} · <LocalTime iso={r.requested_at} />
+      <li key={r.id} className="grid gap-2 px-4 py-3">
+        <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+          <div className="min-w-0 flex-1">
+            <div className="font-medium break-words">{describe(r)}</div>
+            <div className="text-sm text-muted-foreground">
+              <bdi>{storeNames[r.store_id]}</bdi> · <bdi>{peopleNames[r.requested_by] ?? "—"}</bdi> · <LocalTime iso={r.requested_at} />
             </div>
           </div>
-          {actions ? <ApprovalActions id={r.id} /> : (
-            <span className={`rounded-md px-2 py-0.5 text-xs font-medium ${r.status === "approved" ? "bg-emerald-100 text-emerald-800" : r.status === "rejected" ? "bg-red-100 text-red-800" : "bg-amber-100 text-amber-800"}`}>
-              {t(`approvals.status.${r.status}`)}
-            </span>
-          )}
+          {!actions && statusText(r)}
         </div>
         {r.kind === "edit_item" && r.changes && (
-          <ul className="grid gap-0.5 rounded-md bg-muted/60 px-3 py-2 text-sm">
+          <ul className="divide-y divide-border rounded-lg border border-border bg-background px-3 text-sm">
             {Object.entries(r.changes).map(([k, v]) => (
-              <li key={k}>
-                <span className="text-muted-foreground">{k in FIELD_LABELS ? t(FIELD_LABELS[k as keyof typeof FIELD_LABELS]) : k}:</span>{" "}
-                {k !== "quantity_delta" && i && <><span className="line-through">{fmtField(k, i[k], units)}</span> → </>}
-                <b>{fmtField(k, v, units)}</b>
-                {k === "quantity_delta" && i && <span className="text-muted-foreground"> ({t("approvals.currently", { count: i.quantity })})</span>}
+              <li key={k} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5">
+                <span className="shrink-0 text-muted-foreground">{k in FIELD_LABELS ? t(FIELD_LABELS[k as keyof typeof FIELD_LABELS]) : k}</span>
+                {k !== "quantity_delta" && i && (
+                  <>
+                    <span className="tabular-nums text-muted-foreground line-through">{fmtField(k, i[k], units)}</span>
+                    <ArrowRight className="size-4 shrink-0 self-center text-muted-foreground rtl:rotate-180" strokeWidth={1.5} aria-hidden />
+                  </>
+                )}
+                <span className="font-medium tabular-nums">{fmtField(k, v, units)}</span>
+                {k === "quantity_delta" && i && <span className="text-muted-foreground">({t("approvals.currently", { count: i.quantity })})</span>}
               </li>
             ))}
           </ul>
@@ -94,24 +103,32 @@ export function ApprovalsView({
           const back = (c.old_total_cents ?? 0) - (c.new_total_cents ?? 0);
           const sold = r.sale_id ? saleById.get(r.sale_id) : null;
           return (
-            <div className="grid gap-1 rounded-md bg-muted/60 px-3 py-2 text-sm">
+            <div className="grid gap-1 rounded-lg border border-border bg-background px-3 py-2 text-sm">
               {sold && <div className="text-muted-foreground">{t("approvals.changeFrom", { label: `${sold.quantity} × ${sold.item_name}` })}</div>}
               <div className="font-medium">{t("approvals.changeTo")}</div>
               <ul className="grid gap-0.5">
                 {(c.lines ?? []).map((l, i) => (
-                  <li key={i}>{l.quantity} × {l.item_name}{names.variant(l.size, l.color) ? ` (${names.variant(l.size, l.color)})` : ""} · {formatMoney(l.unit_price_cents * l.quantity)}</li>
+                  <li key={i} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                    <span className="min-w-0 break-words"><span className="tabular-nums">{l.quantity} ×</span> <bdi>{l.item_name}</bdi>{names.variant(l.size, l.color) ? ` (${names.variant(l.size, l.color)})` : ""}</span>
+                    <span className="tabular-nums">{formatMoney(l.unit_price_cents * l.quantity)}</span>
+                  </li>
                 ))}
               </ul>
               {back > 0 && (
-                <div className="font-semibold">
+                <div className="font-semibold tabular-nums">
                   {t("approvals.giveBack", { amount: formatMoney(back), method: c.payment_method === "other" ? (c.payment_other ?? t("payment.other")) : t(`payment.${(c.payment_method ?? "cash") as "cash" | "credit" | "other"}`) })}
                 </div>
               )}
             </div>
           );
         })()}
-        {r.reason && <p className="text-sm">“{r.reason}”</p>}
-        {r.decision_note && <p className="text-xs text-muted-foreground">{t("approvals.note", { note: r.decision_note })}</p>}
+        {r.reason && <p className="text-sm break-words">“{r.reason}”</p>}
+        {r.decision_note && <p className="text-sm text-muted-foreground">{t("approvals.note", { note: r.decision_note })}</p>}
+        {actions && (
+          <div className="flex justify-end pt-1">
+            <ApprovalActions id={r.id} />
+          </div>
+        )}
       </li>
     );
   };
@@ -125,15 +142,19 @@ export function ApprovalsView({
           : t("approvals.introEmployee")}
       </p>
       <section className="grid gap-2">
-        <h2 className="font-semibold">{t("approvals.pending", { count: pending.length })}</h2>
-        {pending.length === 0 ? <p className="text-sm text-muted-foreground">{t("approvals.nothing")}</p> : (
-          <ul className="divide-y rounded-lg border bg-card">{pending.map((r) => card(r, isOwner))}</ul>
+        <h2 className="text-base font-semibold">{t("approvals.pending", { count: pending.length })}</h2>
+        {pending.length === 0 ? (
+          <div className="rounded-lg border border-border bg-card">
+            <EmptyState isCompact title={t("approvals.nothing")} icon={<Inbox className="size-5" strokeWidth={1.5} aria-hidden />} />
+          </div>
+        ) : (
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card">{pending.map((r) => row(r, isOwner))}</ul>
         )}
       </section>
       {done.length > 0 && (
         <section className="grid gap-2">
-          <h2 className="font-semibold">{t("approvals.history")}</h2>
-          <ul className="divide-y rounded-lg border bg-card">{done.map((r) => card(r, false))}</ul>
+          <h2 className="text-base font-semibold">{t("approvals.history")}</h2>
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card">{done.map((r) => row(r, false))}</ul>
         </section>
       )}
     </div>

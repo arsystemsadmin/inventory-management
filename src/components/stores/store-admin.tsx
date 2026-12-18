@@ -3,6 +3,8 @@
 import { useState, useTransition } from "react";
 import { Lock, LockOpen, Pencil, Users } from "lucide-react";
 import { toast } from "sonner";
+import { AlertDialog } from "@astryxdesign/core/AlertDialog";
+import { Banner } from "@astryxdesign/core/Banner";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -26,35 +28,49 @@ export function SetupBanner({ store, isOwner, itemCount }: { store: Store; isOwn
 
   // Owners: one switch for both states (In setup / Live).
   if (isOwner && store.status !== "closed") {
-    return (
-      <div className={`flex flex-wrap items-center gap-3 rounded-lg border px-3 py-2.5 text-sm ${locked ? "bg-muted/40" : "border-violet-200 bg-violet-50 text-violet-900"}`}>
-        {locked ? <Lock className="size-4 shrink-0" /> : <LockOpen className="size-4 shrink-0" />}
-        <span className="min-w-0 flex-1">{locked ? t("setup.lockedNote") : <><b>{t("setup.modeTitle")}</b> {t("setup.modeBody")}</>}</span>
-        <SetupToggle storeId={store.id} live={locked} />
-      </div>
+    return locked ? (
+      <Banner
+        status="info"
+        title={t("setup.lockedNote")}
+        icon={<Lock className="size-5" strokeWidth={1.5} aria-hidden />}
+        endContent={<SetupToggle storeId={store.id} live={locked} />}
+      />
+    ) : (
+      <Banner
+        status="warning"
+        title={t("setup.modeTitle")}
+        description={t("setup.modeBody")}
+        icon={<LockOpen className="size-5" strokeWidth={1.5} aria-hidden />}
+        endContent={<SetupToggle storeId={store.id} live={locked} />}
+      />
     );
   }
   if (locked) return null;
   return (
-    <div className="grid gap-2 rounded-lg border border-violet-200 bg-violet-50 px-3 py-3 text-sm text-violet-900 sm:flex sm:items-center">
-      <div className="flex-1">
-        <b>{t("setup.modeTitle")}</b> {t("setup.modeBody")}
-      </div>
-      <Button size="lg" className="bg-violet-700 hover:bg-violet-800" disabled={itemCount === 0} onClick={() => setConfirming(true)}>
-        <Lock /> {t("setup.finish")}
-      </Button>
-      <Dialog open={confirming} onOpenChange={setConfirming}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t("setup.confirmTitle")}</DialogTitle>
-            <DialogDescription>
-              {t("setup.confirmBody", { count: itemCount })}
-            </DialogDescription>
-          </DialogHeader>
-          <Button size="lg" disabled={pending} onClick={() => run(() => actions.finishSetup(store.id))}>{t("setup.confirmYes")}</Button>
-        </DialogContent>
-      </Dialog>
-    </div>
+    <>
+      <Banner
+        status="warning"
+        title={t("setup.modeTitle")}
+        description={t("setup.modeBody")}
+        icon={<LockOpen className="size-5" strokeWidth={1.5} aria-hidden />}
+        collapsible={false}
+      >
+        <Button size="lg" className="w-full sm:w-auto" disabled={itemCount === 0} onClick={() => setConfirming(true)}>
+          <Lock strokeWidth={1.5} /> {t("setup.finish")}
+        </Button>
+      </Banner>
+      <AlertDialog
+        isOpen={confirming}
+        onOpenChange={setConfirming}
+        title={t("setup.confirmTitle")}
+        description={t("setup.confirmBody", { count: itemCount })}
+        actionLabel={t("setup.confirmYes")}
+        cancelLabel={t("common.cancel")}
+        actionVariant="primary"
+        isActionLoading={pending}
+        onAction={() => run(() => actions.finishSetup(store.id))}
+      />
+    </>
   );
 }
 
@@ -79,10 +95,10 @@ export function StoreOwnerActions({
     });
 
   return (
-    <div className="flex gap-2">
-      <Button variant="outline" onClick={() => setEditOpen(true)}><Pencil /> {t("common.edit")}</Button>
+    <div className="flex flex-wrap gap-2">
+      <Button variant="outline" onClick={() => setEditOpen(true)}><Pencil strokeWidth={1.5} /> {t("common.edit")}</Button>
       <Button variant="outline" onClick={() => { setSelected(new Set(memberIds)); setStaffOpen(true); }}>
-        <Users /> {t("stores.staff", { count: memberIds.length })}
+        <Users strokeWidth={1.5} /> {t("stores.staff", { count: memberIds.length })}
       </Button>
       <StoreFormDialog open={editOpen} onClose={() => setEditOpen(false)} store={store} />
       <Dialog open={staffOpen} onOpenChange={setStaffOpen}>
@@ -94,7 +110,7 @@ export function StoreOwnerActions({
           <div className="grid gap-1">
             {employees.length === 0 && <p className="text-sm text-muted-foreground">{t("employees.empty")}</p>}
             {employees.map((e) => (
-              <label key={e.id} className="flex min-h-11 items-center gap-3 rounded-md px-2 hover:bg-muted">
+              <label key={e.id} className="flex min-h-11 items-center gap-3 rounded-md px-2 transition-colors hover:bg-muted">
                 <Checkbox
                   checked={selected.has(e.id)}
                   onCheckedChange={(c) => setSelected((s) => {
@@ -103,11 +119,11 @@ export function StoreOwnerActions({
                     return n;
                   })}
                 />
-                <span className={e.active ? "" : "text-muted-foreground line-through"}>{e.full_name}</span>
+                <span className={e.active ? "" : "text-muted-foreground line-through"}><bdi>{e.full_name}</bdi></span>
               </label>
             ))}
           </div>
-          <Button size="lg" disabled={pending} onClick={save}>{t("common.save")}</Button>
+          <Button size="lg" disabled={pending} onClick={save} className="w-full">{t("common.save")}</Button>
         </DialogContent>
       </Dialog>
     </div>

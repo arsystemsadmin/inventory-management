@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, Users } from "lucide-react";
+import { Badge } from "@astryxdesign/core/Badge";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { EmployeeDialog, type EmployeeRow } from "./employee-dialog";
@@ -24,6 +26,7 @@ export function EmployeesTable({
   const { canAddEmployee, plan, employeesUsed } = usePlan();
   const [upgrade, setUpgrade] = useState(false);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
+  const addEmployee = () => (canAddEmployee ? setAdding(true) : setUpgrade(true));
 
   return (
     <div className="grid gap-4">
@@ -31,37 +34,50 @@ export function EmployeesTable({
         <h1 className="me-auto text-2xl font-semibold">{t("nav.employees")}</h1>
         {invites && canAddEmployee && <InvitePanel invites={invites} stores={stores} businessName={businessName} />}
         <Button size="lg" variant={invites && canAddEmployee ? "outline" : "default"}
-          onClick={() => (canAddEmployee ? setAdding(true) : setUpgrade(true))}><Plus /> {t("employees.add")}</Button>
+          onClick={addEmployee}><Plus strokeWidth={1.5} /> {t("employees.add")}</Button>
       </div>
       {plan && plan.employees !== null && (
-        <p className="-mt-2 text-xs text-muted-foreground">
+        <p className="-mt-2 text-xs text-muted-foreground tabular-nums">
           {t("plans.employeesOnPlan", { used: employeesUsed, max: plan.employees, plan: t(`plans.name_${plan.id}`) })}
         </p>
       )}
       <UpgradeDialog open={upgrade} onClose={() => setUpgrade(false)} kind="employees" />
       {employees.length === 0 ? (
-        <p className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">{t("employees.empty")}</p>
+        <div className="rounded-lg border bg-card px-4 py-2">
+          <EmptyState
+            title={t("employees.empty")}
+            icon={<Users className="size-5" strokeWidth={1.5} aria-hidden />}
+            actions={
+              <Button size="lg" onClick={addEmployee}><Plus strokeWidth={1.5} /> {t("employees.add")}</Button>
+            }
+          />
+        </div>
       ) : (
         <ul className="divide-y rounded-lg border bg-card">
           {employees.map((e) => (
             <li key={e.id}>
-              <button type="button" onClick={() => setEditing(e)} className="flex w-full items-center gap-3 px-3 py-3 text-start hover:bg-muted/50">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-2 font-medium">
-                    <span className={e.active ? "" : "line-through text-muted-foreground"}>{e.full_name}</span>
-                    {!e.active && <span className="rounded bg-zinc-100 px-1.5 text-xs text-zinc-600">{t("employees.inactive")}</span>}
+              <button type="button" onClick={() => setEditing(e)}
+                className="flex min-h-11 w-full items-center gap-3 px-4 py-3 text-start transition-colors hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset">
+                <span className="grid min-w-0 flex-1 gap-0.5">
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className={e.active ? "font-medium" : "font-medium text-muted-foreground line-through"}><bdi>{e.full_name}</bdi></span>
+                    {!e.active && <Badge variant="neutral" label={t("employees.inactive")} />}
                     {clockedIn[e.id] && (
-                      <span className="rounded bg-emerald-100 px-1.5 text-xs text-emerald-800">{t("employees.onShiftAt", { store: storeName.get(clockedIn[e.id]) ?? "" })}</span>
+                      <Badge variant="success" label={t("employees.onShiftAt", { store: storeName.get(clockedIn[e.id]) ?? "" })} />
                     )}
-                  </div>
-                  <div className="text-xs text-muted-foreground truncate">{e.email}</div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {e.store_ids.length ? e.store_ids.map((id) => storeName.get(id)).join(", ") : t("employees.noStores")}
-                  </div>
-                </div>
-                <div className="text-end text-sm">
-                  <div className="font-semibold">{e.rate_cents != null ? t("common.perHour", { rate: formatMoney(e.rate_cents) }) : t("employees.noRate")}</div>
-                </div>
+                  </span>
+                  <span dir="ltr" className="truncate text-start text-xs text-muted-foreground">{e.email}</span>
+                  <span className="text-xs text-muted-foreground">
+                    {e.store_ids.length
+                      ? e.store_ids.map((id, i) => (
+                        <span key={id}>{i > 0 && ", "}<bdi>{storeName.get(id)}</bdi></span>
+                      ))
+                      : t("employees.noStores")}
+                  </span>
+                </span>
+                <span className="shrink-0 text-end text-sm font-semibold tabular-nums">
+                  {e.rate_cents != null ? t("common.perHour", { rate: formatMoney(e.rate_cents) }) : t("employees.noRate")}
+                </span>
               </button>
             </li>
           ))}

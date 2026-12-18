@@ -1,4 +1,6 @@
+import type { CSSProperties } from "react";
 import { redirect } from "next/navigation";
+import { Banner } from "@astryxdesign/core/Banner";
 import { isPitchDemo } from "@/lib/demo/pitch-flag";
 import { ArSystemsSignature, BrandMark } from "@/components/brand";
 import { supabaseConfigured } from "@/lib/supabase/config";
@@ -9,17 +11,28 @@ export default async function AuthLayout({ children }: { children: React.ReactNo
   if (isPitchDemo) redirect("/try");
   const t = await getT();
   return (
-    <main className="relative min-h-dvh flex flex-col items-center justify-center px-4 py-10 bg-muted/40">
-      <LanguageSwitcher className="absolute end-4 top-4 bg-background" />
-      <BrandMark size="lg" className="mb-7" />
-      {!supabaseConfigured && (
-        <div role="status" className="mb-4 w-full max-w-sm rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-          {t("demo.notConnected")}
+    <main className="flex min-h-dvh flex-col bg-background">
+      {/* Flat deep-green header band; the muted token is lifted so the
+          "by AR Systems" line stays readable on green. */}
+      <header
+        className="relative bg-brand-deep px-4 py-6 text-white"
+        style={{ "--muted-foreground": "#c9d4c9" } as CSSProperties}
+      >
+        <div className="mx-auto flex w-full max-w-sm items-center justify-between gap-3">
+          <BrandMark size="lg" />
+          <LanguageSwitcher className="shrink-0 bg-background" />
         </div>
-      )}
-      <div className="w-full max-w-sm">{children}</div>
-      {/* Quiet parent-brand signature: who builds and stands behind the product. */}
-      <ArSystemsSignature label={t("brand.builtBy")} className="mt-8 text-center" />
+      </header>
+      <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-4 py-8">
+        {!supabaseConfigured && (
+          <div className="mb-4">
+            <Banner status="warning" title={t("demo.notConnected")} />
+          </div>
+        )}
+        {children}
+        {/* Quiet parent-brand signature: who builds and stands behind the product. */}
+        <ArSystemsSignature label={t("brand.builtBy")} className="mt-8 text-center" />
+      </div>
     </main>
   );
 }

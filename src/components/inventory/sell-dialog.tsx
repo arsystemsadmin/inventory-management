@@ -97,13 +97,13 @@ export function SellDialog({
   const noneLabel = allInCart ? t("cart.allInCart") : t("sell.outOfStock");
   const sizes = Array.from(new Set(variants.map((v) => v.size ?? "")));
   const colors = Array.from(new Set(variants.map((v) => v.color ?? "")));
-  const pick = (size: string, color: string) => {
-    const match = variants.find((v) => (v.size ?? "") === size && (v.color ?? "") === color)
-      // Color comes first: keep the color, then try the size.
-      ?? [...variants].sort((x, y) => Number(y.quantity > 0) - Number(x.quantity > 0)).find((v) => (v.color ?? "") === color)
-      ?? variants.find((v) => (v.size ?? "") === size);
-    if (match) { setSelectedId(match.id); setQty(1); }
-  };
+  // Each variation is its own row: tapping one picks exactly that variation.
+  // Out-of-stock rows are disabled with an "Out" badge, so the choice never
+  // silently jumps to a different variation.
+  const pickVariant = (v: Item) => { setSelectedId(v.id); setQty(1); };
+  const variantGroupLabel = colors.some(Boolean) && sizes.some(Boolean)
+    ? t("bulk.colVariation")
+    : colors.some(Boolean) ? t("fields.color") : t("fields.size");
 
   const confirm = (cardApproved = false) => {
     if (!pay.valid) return;
@@ -135,13 +135,6 @@ export function SellDialog({
     });
     onClose();
   };
-
-  const chip = (active: boolean, disabled: boolean) =>
-    cn(
-      "min-h-11 min-w-11 rounded-lg border px-3 text-sm font-medium transition-colors",
-      active ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted",
-      disabled && "opacity-40 line-through",
-    );
 
   return (
     <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>
@@ -177,45 +170,41 @@ export function SellDialog({
             alt={selected.name} className="size-16" />
           <div className="grid gap-1.5">
             <DialogTitle>{t("sell.title", { name: isolate(selected.name) })}</DialogTitle>
-            <DialogDescription>{t("sales.each", { price: formatMoney(selected.price_cents) })}</DialogDescription>
+            <DialogDescription className="tabular-nums">{t("sales.each", { price: formatMoney(selected.price_cents) })}</DialogDescription>
           </div>
         </DialogHeader>
 
-        {colors.some(Boolean) && (
+        {variants.length > 1 && (
           <div className="grid gap-2">
-            <div className="text-sm font-medium">{t("fields.color")}</div>
-            <div className="flex flex-wrap gap-2">
-              {colors.map((c) => {
-                const stock = variants.filter((v) => (v.color ?? "") === c).reduce((n, v) => n + v.quantity, 0);
+            <div className="text-sm font-medium">{variantGroupLabel}</div>
+            <div className="max-h-[40dvh] divide-y overflow-y-auto rounded-lg border bg-card" role="group" aria-label={variantGroupLabel}>
+              {variants.map((v) => {
+                const isSel = v.id === selected.id;
+                const out = v.quantity <= 0;
                 return (
-                  <button key={c || "none"} type="button" className={chip((selected.color ?? "") === c, stock === 0)}
-                    onClick={() => pick(selected.size ?? "", c)}>
-                    <bdi>{names.colorAmong(c, colors) || "—"}</bdi>
+                  <button key={v.id} type="button" disabled={out} aria-pressed={isSel}
+                    onClick={() => pickVariant(v)}
+                    className={cn(
+                      "flex min-h-12 w-full items-center gap-3 px-3 py-2 text-start text-sm transition-colors",
+                      isSel ? "bg-brand-yellow font-semibold text-brand-deep" : out ? "bg-muted/50 text-muted-foreground" : "hover:bg-muted",
+                    )}>
+                    <bdi className="min-w-0 flex-1 break-words">{names.variant(v.size, v.color) || t("common.standard")}</bdi>
+                    {out ? (
+                      <StockBadge status="OUT" />
+                    ) : (
+                      <span className="flex shrink-0 items-center gap-2">
+                        {v.stock_status !== "OK" && <StockBadge status={v.stock_status} />}
+                        <span className="tabular-nums">{t("common.left", { count: v.quantity })}</span>
+                      </span>
+                    )}
                   </button>
                 );
               })}
             </div>
           </div>
         )}
-        {sizes.some(Boolean) && (
-          <div className="grid gap-2">
-            <div className="text-sm font-medium">{t("fields.size")}</div>
-            <div className="flex flex-wrap gap-2">
-              {sizes.map((sz) => {
-                const match = variants.find((v) => (v.color ?? "") === (selected.color ?? "") && (v.size ?? "") === sz);
-                return (
-                  <button key={sz || "none"} type="button"
-                    className={chip((selected.size ?? "") === sz, !match || match.quantity === 0)}
-                    onClick={() => pick(sz, selected.color ?? "")}>
-                    {sz || "—"}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-        <div className="flex items-center justify-between rounded-lg bg-muted/60 px-3 py-2 text-sm">
-          <span><bdi className="font-medium">{names.variant(selected.size, selected.color) || t("common.standard")}</bdi> · <bdi>{t("sell.inStock", { count: max })}</bdi></span>
+        <div className="flex items-center justify-between gap-3 rounded-lg border bg-card px-3 py-2.5 text-sm">
+          <span><bdi className="font-medium">{names.variant(selected.size, selected.color) || t("common.standard")}</bdi> · <bdi className="tabular-nums">{t("sell.inStock", { count: max })}</bdi></span>
           <StockBadge status={selected.stock_status} />
         </div>
 
@@ -223,10 +212,10 @@ export function SellDialog({
           <div className="text-sm font-medium">{t("fields.quantity")}</div>
           <div className="flex items-center gap-3">
             <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.decrease")}
-              disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus /></Button>
+              disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus className="size-5" strokeWidth={1.5} /></Button>
             <input
               inputMode="numeric" aria-label={t("fields.quantity")}
-              className="h-12 w-20 rounded-md border text-center text-xl font-semibold"
+              className="h-12 w-20 rounded-md border bg-card text-center text-2xl font-semibold tabular-nums"
               value={qty}
               onChange={(e) => {
                 const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
@@ -234,12 +223,19 @@ export function SellDialog({
               }}
             />
             <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.increase")}
-              disabled={qty >= max} onClick={() => setQty((q) => Math.min(max, q + 1))}><Plus /></Button>
+              disabled={qty >= max} onClick={() => setQty((q) => Math.min(max, q + 1))}><Plus className="size-5" strokeWidth={1.5} /></Button>
             <div className="ms-auto text-end">
               <div className="text-xs text-muted-foreground">{t("common.total")}</div>
-              <div className="text-xl font-bold">{formatMoney(qty * selected.price_cents)}</div>
+              <div className="text-xl font-semibold tabular-nums">{formatMoney(qty * selected.price_cents)}</div>
             </div>
           </div>
+          {max === 0 ? (
+            <p className="text-sm text-muted-foreground">{noneLabel}</p>
+          ) : qty >= max ? (
+            <p className={cn("text-sm tabular-nums", qty > max ? "font-medium text-destructive" : "text-muted-foreground")}>
+              {t("sell.inStock", { count: max })}
+            </p>
+          ) : null}
         </div>
 
         {mode === "sell" && (
@@ -253,17 +249,17 @@ export function SellDialog({
 
         {mode === "sell" ? (
           <div className="grid gap-2">
-            <Button size="xl" variant="success" disabled={pending || max === 0 || qty > max || !pay.valid} onClick={() => confirm()}>
+            <Button size="lg" variant="success" className="w-full" disabled={pending || max === 0 || qty > max || !pay.valid} onClick={() => confirm()}>
               {max === 0 ? noneLabel : pending ? t("sell.selling")
-                : pay.method === "terminal" ? t("payments.chargeOnTerminal", { amount: formatMoney(qty * selected.price_cents) }) : t("sell.confirm", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })}
+                : pay.method === "terminal" ? t("payments.chargeOnTerminal", { amount: formatMoney(qty * selected.price_cents) }) : `${t("sell.confirm", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })} · ${formatMoney(qty * selected.price_cents)}`}
             </Button>
-            <Button size="lg" variant="outline" disabled={pending || max === 0 || qty > max} onClick={addLine}>
-              <ShoppingCart /> {t("cart.addMore")}
+            <Button size="lg" variant="outline" className="w-full" disabled={pending || max === 0 || qty > max} onClick={addLine}>
+              <ShoppingCart className="size-5" strokeWidth={1.5} /> {t("cart.addMore")}
             </Button>
           </div>
         ) : (
-          <Button size="xl" variant="success" disabled={max === 0 || qty > max} onClick={addLine}>
-            <ShoppingCart /> {max === 0 ? noneLabel : t("cart.addToCart", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })}
+          <Button size="lg" variant="success" className="w-full" disabled={max === 0 || qty > max} onClick={addLine}>
+            <ShoppingCart className="size-5" strokeWidth={1.5} /> {max === 0 ? noneLabel : `${t("cart.addToCart", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })} · ${formatMoney(qty * selected.price_cents)}`}
           </Button>
         )}
         </>)}

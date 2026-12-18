@@ -11,12 +11,12 @@ export const AR_SYSTEMS_URL = "https://arsystems.dev";
 export function BrandMark({ className, size = "md" }: { className?: string; size?: "md" | "lg" }) {
   return (
     <span className={cn("inline-flex items-center gap-2.5", className)}>
-      <span className={cn("grid shrink-0 place-items-center rounded-xl bg-foreground text-background shadow-sm",
+      <span className={cn("grid shrink-0 place-items-center rounded-lg bg-primary text-white",
         size === "lg" ? "size-11" : "size-9")}>
         <Boxes className={size === "lg" ? "size-6" : "size-5"} />
       </span>
       <span className="grid leading-tight">
-        <span className={cn("font-bold tracking-tight", size === "lg" ? "text-2xl" : "text-lg")}>Binventory</span>
+        <span className={cn("font-semibold tracking-tight", size === "lg" ? "text-2xl" : "text-lg")}>Binventory</span>
         <span className="text-[11px] font-medium uppercase tracking-[0.14em] text-muted-foreground">by AR Systems</span>
       </span>
     </span>

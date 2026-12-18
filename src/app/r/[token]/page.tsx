@@ -42,7 +42,7 @@ export default async function ReceiptSlipPage({ params }: { params: Promise<{ to
 
   return (
     <main dir={dirOf(lang)} lang={lang} className="min-h-dvh bg-muted/40 px-4 py-8 print:bg-white print:p-0">
-      <div className="mx-auto max-w-md rounded-xl border bg-white p-6 shadow-sm print:border-0 print:shadow-none">
+      <div className="mx-auto max-w-md rounded-lg border bg-white p-6 print:border-0 print:shadow-none">
         <div className="text-center">
           <h1 className="text-xl font-semibold"><bdi>{d.legal_name || biz?.name}</bdi></h1>
           {(d.tax_id || d.address || d.phone) && (

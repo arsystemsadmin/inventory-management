@@ -1,3 +1,5 @@
+import { Unlink } from "lucide-react";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { previewInvite } from "@/app/actions/invites";
 import { isDemoMode } from "@/lib/mode";
 import { JoinForm } from "./join-form";
@@ -12,13 +14,23 @@ export async function generateMetadata() {
 export default async function JoinPage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
   const t = await getT();
-  if (isDemoMode) return <p className="text-center text-sm text-muted-foreground">{t("invites.notInDemo")}</p>;
+  if (isDemoMode) {
+    return (
+      <div className="rounded-lg border bg-card px-4 py-6">
+        <p className="text-center text-sm text-muted-foreground">{t("invites.notInDemo")}</p>
+      </div>
+    );
+  }
   const invite = await previewInvite(token);
   if (!invite.valid) {
     return (
-      <div className="rounded-lg border bg-background p-6 text-center">
-        <h1 className="text-lg font-semibold">{t("invites.invalidTitle")}</h1>
-        <p className="mt-2 text-sm text-muted-foreground">{t(`invites.reason.${invite.reason ?? "notFound"}`)}</p>
+      <div className="rounded-lg border bg-card px-4 py-2">
+        <EmptyState
+          title={t("invites.invalidTitle")}
+          description={t(`invites.reason.${invite.reason ?? "notFound"}`)}
+          icon={<Unlink className="size-5" strokeWidth={1.5} aria-hidden />}
+          headingLevel={1}
+        />
       </div>
     );
   }

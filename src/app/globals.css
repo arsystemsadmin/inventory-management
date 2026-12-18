@@ -1,5 +1,14 @@
+@layer reset, theme, base, astryx-base, astryx-theme, components, utilities;
+
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+
+/* reset.css makes the page follow the OS light/dark setting; the app's own
+   Kitchen table colors are light, so pin the scheme. */
+:where(html:not([data-theme])) { color-scheme: light; }
+.dark { color-scheme: dark; }
 
 @custom-variant dark (&:is(.dark *));
 
@@ -26,29 +35,38 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-sans: Archivo, Rubik, "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", SFMono-Regular, Menlo, Consolas, monospace;
+  /* Kitchen table brand colors (AR Systems guide) */
+  --color-brand-yellow: #f2ce2f;
+  --color-brand-pale: #fcf1c4;
+  --color-brand-olive: #796407;
+  --color-brand-mint: #e4efe9;
+  --color-brand-deep: #233e28;
+  --color-brand-green-deep: #17573f;
 }
 
+/* Kitchen table theme: cream paper, deep green ink, price-tag yellow. */
 :root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
+  --radius: 0.5rem;
+  --background: #f6f5f0;
+  --foreground: #1c241e;
+  --card: #ffffff;
+  --card-foreground: #1c241e;
+  --popover: #ffffff;
+  --popover-foreground: #1c241e;
+  --primary: #1f6b4f;
+  --primary-foreground: #ffffff;
+  --secondary: #fcf1c4;
+  --secondary-foreground: #54450a;
+  --muted: #efece2;
+  --muted-foreground: #4f5a52;
+  --accent: #f2ce2f;
+  --accent-foreground: #54450a;
   --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --border: #ddd6c2;
+  --input: #d8d0ba;
+  --ring: #1f6b4f;
 }
 
 @layer base {
@@ -56,7 +74,15 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background font-sans text-foreground antialiased;
+    /* Money figures line up everywhere. */
+    font-variant-numeric: tabular-nums;
+    /* A stray wide child scrolls inside its card, never the whole page. */
+    overflow-x: clip;
+  }
+  /* Grid children may shrink below their content instead of widening the page. */
+  main .grid > * {
+    min-width: 0;
   }
   /* Avoid iOS zoom-on-focus: inputs must be >= 16px on phones. */
   input, select, textarea {

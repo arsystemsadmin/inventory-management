@@ -18,6 +18,8 @@ const eslintConfig = [
       "out/**",
       "build/**",
       "next-env.d.ts",
+      "src/themes/**/kitchen-table.d.ts",
+      "src/themes/**/kitchen-table.variants.d.ts",
     ],
   },
 ];

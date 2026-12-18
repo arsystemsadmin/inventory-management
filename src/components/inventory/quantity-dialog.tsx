@@ -51,28 +51,28 @@ export function QuantityDialog({ item, onClose, needsApproval }: { item: Item | 
           <DialogTitle>{item.name} · {label}</DialogTitle>
           <DialogDescription>{t("qty.currently", { count: item.quantity })}</DialogDescription>
         </DialogHeader>
-        <div className="flex items-center justify-center gap-4">
+        <div className="flex items-center justify-center gap-3">
           <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.decrease")} disabled={qty <= 0}
-            onClick={() => setQty((q) => Math.max(0, q - 1))}><Minus /></Button>
+            onClick={() => setQty((q) => Math.max(0, q - 1))}><Minus className="size-5" strokeWidth={1.5} /></Button>
           <input
             inputMode="numeric"
             aria-label={t("qty.newQuantity")}
-            className="h-14 w-24 rounded-md border text-center text-2xl font-bold"
+            className="h-12 w-24 rounded-md border bg-card text-center text-2xl font-semibold tabular-nums"
             value={qty}
             onChange={(e) => {
               const n = parseInt(e.target.value.replace(/\D/g, ""), 10);
               setQty(Number.isFinite(n) ? Math.min(100000, n) : 0);
             }}
           />
-          <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.increase")} onClick={() => setQty((q) => q + 1)}><Plus /></Button>
+          <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.increase")} onClick={() => setQty((q) => q + 1)}><Plus className="size-5" strokeWidth={1.5} /></Button>
         </div>
-        <p className="text-center text-sm text-muted-foreground">
+        <p className="border-y py-2 text-center text-sm tabular-nums text-muted-foreground">
           {delta === 0 ? t("qty.noChange") : delta > 0 ? t("qty.adds", { count: delta }) : `${t("qty.removes", { count: -delta })}${needsApproval ? ` ${t("qty.needsOwnerApproval")}` : ""}`}
         </p>
         {delta < 0 && needsApproval && (
           <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder={t("qty.reasonPlaceholder")} />
         )}
-        <Button size="lg" disabled={pending || delta === 0} onClick={save}>
+        <Button size="lg" className="w-full" disabled={pending || delta === 0} onClick={save}>
           {pending ? t("common.saving") : delta < 0 && needsApproval ? t("common.requestApproval") : t("qty.save")}
         </Button>
       </DialogContent>

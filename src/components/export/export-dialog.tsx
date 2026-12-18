@@ -99,7 +99,7 @@ export function ExportDialog({ open, onOpenChange, title, description, groups, o
           {FORMATS.filter((x) => formats.includes(x.f)).map(({ f, Icon }) => (
             <button key={f} type="button" role="radio" aria-checked={format === f} onClick={() => setFormat(f)}
               className={cn("flex min-h-11 items-center justify-center gap-1.5 rounded-lg border text-sm font-semibold",
-                format === f ? "border-foreground bg-foreground text-background" : "hover:bg-muted")}>
+                format === f ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "hover:bg-muted")}>
               <Icon className="size-4" /> {t(`export.${f}`)}
             </button>
           ))}

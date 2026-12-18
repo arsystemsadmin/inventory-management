@@ -69,22 +69,22 @@ export function PitchBar() {
 
   return (
     <>
-      <div className="flex items-center gap-2 border-b border-violet-200 bg-violet-50 px-3 py-1.5 text-violet-950 dark:border-violet-900 dark:bg-violet-950 dark:text-violet-100" data-testid="pitch-bar">
-        <span className="rounded-full bg-violet-600 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-white">{t("pitch.badge")}</span>
+      <div className="flex items-center gap-2 border-b border-border bg-brand-pale px-3 py-1.5 text-foreground" data-testid="pitch-bar">
+        <span className="rounded-sm bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground">{t("pitch.badge")}</span>
         <span className="hidden min-w-0 flex-1 truncate text-xs sm:block">
           {role === "employee" ? t("pitch.viewingEmployee") : t("pitch.viewingOwner")} · {t("pitch.nothingReal")}
         </span>
         <span className="flex-1 sm:hidden" />
         <button type="button" onClick={() => setTour(true)} data-testid="pitch-tour"
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold hover:bg-violet-100 dark:hover:bg-violet-900">
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold hover:bg-brand-mint">
           <Sparkles className="size-3.5" /> {t("pitch.tour")}
         </button>
         <button type="button" onClick={() => switchTo(other)} data-testid="pitch-switch"
-          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold hover:bg-violet-100 dark:hover:bg-violet-900">
+          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-semibold hover:bg-brand-mint">
           <ArrowLeftRight className="size-3.5" /> {other === "employee" ? t("pitch.asEmployee") : t("pitch.asOwner")}
         </button>
         <button type="button" onClick={restart} aria-label={t("pitch.restart")} title={t("pitch.restart")} data-testid="pitch-restart"
-          className="inline-flex items-center rounded-md p-1 hover:bg-violet-100 dark:hover:bg-violet-900">
+          className="inline-flex items-center rounded-md p-1 hover:bg-brand-mint">
           <RotateCcw className="size-3.5" />
         </button>
       </div>
@@ -100,7 +100,7 @@ export function PitchBar() {
               <li key={f.key}>
                 <button type="button" onClick={() => show(f)} disabled={!f.href} data-testid={`pitch-feature-${f.key}`}
                   className="flex w-full items-start gap-3 rounded-lg p-2 text-start hover:bg-muted disabled:cursor-default disabled:hover:bg-transparent">
-                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-violet-100 text-violet-700 dark:bg-violet-900 dark:text-violet-200">
+                  <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-mint text-primary">
                     <f.Icon className="size-4.5" />
                   </span>
                   <span className="min-w-0 flex-1">
@@ -108,7 +108,7 @@ export function PitchBar() {
                     <span className="block text-xs text-muted-foreground">{t(`pitch.f.${f.key}.text`)}</span>
                   </span>
                   {f.href && (
-                    <span className="shrink-0 self-center text-xs font-semibold text-violet-700 dark:text-violet-300">
+                    <span className="shrink-0 self-center text-xs font-semibold text-primary">
                       {f.role === "employee" ? t("pitch.showEmployee") : t("pitch.show")}
                     </span>
                   )}

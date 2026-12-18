@@ -162,7 +162,7 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
             {row(t("closing.expected"), formatMoney(expected))}
             {diff !== null && (
               <div className={cn("flex items-baseline justify-between py-1.5 font-semibold",
-                diff === 0 ? "text-emerald-700" : diff > 0 ? "text-amber-700" : "text-red-700")}>
+                diff === 0 ? "text-primary" : diff > 0 ? "text-brand-olive" : "text-red-700")}>
                 <span>{diff === 0 ? t("closing.balanced") : diff > 0 ? t("closing.over") : t("closing.short")}</span>
                 <span className="tabular-nums">{formatMoney(diff)}</span>
               </div>
@@ -176,7 +176,7 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
             {existing ? t("closing.update") : t("closing.close")}
           </Button>
           {existing && (
-            <div className="flex flex-wrap items-center gap-2 text-sm text-emerald-700">
+            <div className="flex flex-wrap items-center gap-2 text-sm text-primary">
               <CheckCircle2 className="size-4" />
               <span className="flex-1">{t("closing.closedBy", { name: peopleNames[existing.closed_by ?? ""] ?? "—" })}</span>
               <Button asChild size="sm" className="bg-[#25D366] text-white hover:bg-[#1ebe5b]">
@@ -206,7 +206,7 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
                     </span>
                     <span className="text-end">
                       <span className="block font-semibold tabular-nums">{formatMoney(c.total_cents)}</span>
-                      <span className={cn("block text-xs tabular-nums", c.difference_cents === 0 ? "text-emerald-700" : c.difference_cents > 0 ? "text-amber-700" : "text-red-700")}>
+                      <span className={cn("block text-xs tabular-nums", c.difference_cents === 0 ? "text-primary" : c.difference_cents > 0 ? "text-brand-olive" : "text-red-700")}>
                         {c.difference_cents === 0 ? t("closing.balanced") : formatMoney(c.difference_cents)}
                       </span>
                     </span>

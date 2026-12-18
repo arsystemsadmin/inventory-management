@@ -21,10 +21,10 @@ const NAV = [["why", "#why"], ["how", "#how"], ["features", "#features"], ["pric
 
 function Logo({ t, night = false }: { t: TFunction; night?: boolean }) {
   return (
-    <Link href="/" className="flex min-h-11 items-center gap-2.5">
-      <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${night ? "bg-[var(--yellow)] text-[var(--deep)]" : "bg-[var(--green)] text-white"}`}><Boxes className="size-5" /></span>
+    <Link href="/" aria-label="Binventory" className="flex min-h-11 shrink-0 items-center gap-2.5">
+      <span className={`grid size-8 shrink-0 place-items-center rounded-lg sm:size-9 ${night ? "bg-[var(--yellow)] text-[var(--deep)]" : "bg-[var(--green)] text-white"}`}><Boxes className="size-5" /></span>
       <span className="leading-tight">
-        <span className={`block text-[17px] font-semibold ${night ? "text-white" : ""}`}>Binventory</span>
+        <span className={`hidden text-[17px] font-semibold min-[420px]:block ${night ? "text-white" : ""}`}>Binventory</span>
         <span className={`hidden text-[11px] sm:block ${night ? "text-white/60" : "text-[var(--muted)]"}`}>{t("landing.tagline1")} {t("landing.tagline2")}</span>
       </span>
     </Link>
@@ -35,7 +35,7 @@ function Heading({ eyebrow, title, night = false }: { eyebrow?: React.ReactNode;
   return (
     <div className="max-w-3xl">
       {eyebrow && <div className={`eyebrow mb-3 ${night ? "text-[var(--yellow)]" : "text-[var(--green)]"}`}>{eyebrow}</div>}
-      <h2 className={`text-4xl font-semibold tracking-tight sm:text-5xl ${night ? "text-white" : ""}`}>{title}</h2>
+      <h2 className={`text-3xl font-semibold tracking-tight sm:text-5xl ${night ? "text-white" : ""}`}>{title}</h2>
     </div>
   );
 }
@@ -76,44 +76,44 @@ export default async function LandingPage() {
         href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
 
       <header className="sticky top-0 z-40 border-b border-[var(--line)] bg-[var(--page)]/95 backdrop-blur">
-        <div className="mx-auto flex min-h-16 max-w-6xl flex-wrap items-center gap-x-4 gap-y-1 px-4 py-1">
+        <div className="mx-auto flex min-h-14 max-w-6xl flex-nowrap items-center gap-2 px-3 py-1 sm:min-h-16 sm:gap-x-4 sm:px-4">
           <Logo t={t} />
           <nav className="ms-4 hidden items-center gap-5 text-sm text-[var(--muted)] lg:flex">
             {NAV.map(([k, h]) => <a key={h} href={h} className="inline-flex min-h-11 items-center hover:text-[var(--ink)]">{t(`landing.nav.${k}`)}</a>)}
           </nav>
-          <div className="ms-auto flex items-center gap-1.5">
-            <LanguageSwitcher className="bg-white" />
-            <Link href="/login" className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green-soft)]">{t("landing.logIn")}</Link>
-            <Link href="/signup" className="inline-flex min-h-11 items-center rounded-lg bg-[var(--green)] px-4 text-sm font-semibold text-white hover:bg-[var(--green-deep)]">{t("landing.getStarted")}</Link>
+          <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
+            <LanguageSwitcher className="bg-white [&_button]:min-h-11 [&_button]:min-w-9 [&_button]:px-2" />
+            <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green-soft)] sm:px-3">{t("landing.logIn")}</Link>
+            <Link href="/signup" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-[var(--green)] px-3 text-sm font-semibold text-white hover:bg-[var(--green-deep)] sm:px-4">{t("landing.getStarted")}</Link>
           </div>
         </div>
       </header>
 
       {/* Hero: headline, one line, CTAs — then the proof, big */}
-      <section className="mx-auto max-w-6xl px-4 pt-8 sm:pt-12">
+      <section className="mx-auto max-w-6xl px-4 pt-6 sm:pt-12">
         <div className="max-w-4xl">
           <p className="eyebrow inline-flex items-center gap-2 text-[var(--green)]">
             <span className="rounded bg-[var(--green)] px-1.5 py-0.5 text-[11px] font-semibold text-white">V1</span>
             {t("landing.pill")}
           </p>
-          <h1 className="mt-4 text-5xl font-semibold leading-[1.04] tracking-tight sm:text-7xl">{t("landing.heroTitle")}</h1>
-          <p className="mt-4 text-lg text-[var(--muted)] sm:text-2xl">{t("landing.heroBody")}</p>
-          <div className="mt-6 flex flex-wrap items-center gap-3">
-            <Link href="/signup" className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[var(--green)] px-7 text-base font-semibold text-white hover:bg-[var(--green-deep)]">
+          <h1 className="mt-3 text-[40px] font-semibold leading-[1.08] tracking-tight sm:mt-4 sm:text-7xl sm:leading-[1.04]">{t("landing.heroTitle")}</h1>
+          <p className="mt-3 text-base leading-relaxed text-[var(--muted)] sm:mt-4 sm:text-2xl">{t("landing.heroBody")}</p>
+          <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <Link href="/signup" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--green)] px-7 text-base font-semibold text-white hover:bg-[var(--green-deep)] sm:w-auto">
               {t("landing.getStarted")} <ArrowRight className="size-5 rtl:rotate-180" />
             </Link>
-            <a href="#how" className="inline-flex min-h-12 items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] px-7 text-base font-semibold hover:bg-[var(--pale)]">{t("landing.seeHow")}</a>
+            <a href="#how" className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] px-7 text-base font-semibold hover:bg-[var(--pale)] sm:w-auto">{t("landing.seeHow")}</a>
           </div>
         </div>
 
-        <div className="mt-8">
+        <div className="mt-6 sm:mt-8">
           <HeroProof />
         </div>
 
         <ol className="mt-8 grid gap-0 border-y border-[var(--line)] sm:grid-cols-2 lg:grid-cols-4">
           {STEPS.map((k, i) => (
             <li key={k} className="flex items-center gap-4 border-[var(--line-soft)] py-5 pe-4 max-lg:border-b sm:odd:border-e lg:border-e lg:last:border-e-0">
-              <span className="mono text-5xl font-medium leading-none text-[var(--green)]">{i + 1}</span>
+              <span className="mono text-4xl font-medium sm:text-5xl leading-none text-[var(--green)]">{i + 1}</span>
               <span className="text-base font-semibold leading-snug">{t(`landing.steps.${k}`)}</span>
             </li>
           ))}
@@ -121,7 +121,7 @@ export default async function LandingPage() {
       </section>
 
       {/* Why */}
-      <section id="why" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-16">
+      <section id="why" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-12 sm:pt-16">
         <Heading eyebrow={t("landing.nav.why")} title={t("landing.why.title")} />
         <div className="mt-8 grid gap-x-10 sm:grid-cols-2">
           {WHY.map(([I, k]) => (
@@ -134,7 +134,7 @@ export default async function LandingPage() {
       </section>
 
       {/* How it works */}
-      <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-16">
+      <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-12 sm:pt-16">
         <div className="rounded-2xl bg-[var(--deep)] px-5 py-10 sm:px-10">
           <Heading night eyebrow={t("landing.nav.how")} title={t("landing.how.title")} />
           <ol className="mt-10 grid gap-x-10 gap-y-8 lg:grid-cols-2">
@@ -152,7 +152,7 @@ export default async function LandingPage() {
       </section>
 
       {/* Features */}
-      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-16">
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-12 sm:pt-16">
         <Heading
           eyebrow={<span className="inline-flex items-center gap-2"><span className="rounded bg-[var(--green)] px-1.5 py-0.5 text-[11px] font-semibold text-white">V1</span>{t("landing.features.eyebrow")}</span>}
           title={t("landing.features.title")} />
@@ -167,7 +167,7 @@ export default async function LandingPage() {
       </section>
 
       {/* Pricing */}
-      <section id="pricing" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-16">
+      <section id="pricing" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-12 sm:pt-16">
         <Heading eyebrow={t("landing.nav.pricing")} title={t("landing.pricing.title")} />
 
         <div className="mt-8 flex flex-wrap items-center gap-4 rounded-xl border border-[var(--olive)]/40 bg-[var(--pale)] p-5">
@@ -221,7 +221,7 @@ export default async function LandingPage() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="mx-auto max-w-3xl scroll-mt-20 px-4 pt-16">
+      <section id="faq" className="mx-auto max-w-3xl scroll-mt-20 px-4 pt-12 sm:pt-16">
         <Heading eyebrow={t("landing.nav.faq")} title={t("landing.faq.title")} />
         <div className="mt-8 divide-y divide-[var(--line)] border-y border-[var(--line)]">
           {FAQ.map((k) => (
@@ -237,9 +237,9 @@ export default async function LandingPage() {
       </section>
 
       {/* CTA */}
-      <section className="mx-auto max-w-6xl px-4 pt-16">
+      <section className="mx-auto max-w-6xl px-4 pt-12 sm:pt-16">
         <div className="rounded-2xl bg-[var(--deep)] px-5 py-12 sm:px-10">
-          <h2 className="max-w-2xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">{t("landing.cta.title")}</h2>
+          <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-5xl">{t("landing.cta.title")}</h2>
           <p className="mt-3 text-lg text-white/70">{t("landing.cta.body")}</p>
           <div className="mt-7 flex flex-wrap gap-3">
             <Link href="/signup" className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[var(--yellow)] px-7 text-base font-semibold text-[var(--deep)] hover:bg-[var(--pale)]">

@@ -262,7 +262,7 @@ export function ItemFormDialog({
                 aria-invalid={showErrors && missing.price} />
               {errorFor("price")}
               {suggested > 0 && enteredPrice !== suggested && (
-                <button type="button" className="w-fit text-xs font-medium text-emerald-700 underline"
+                <button type="button" className="w-fit text-xs font-medium text-primary underline"
                   onClick={() => { setConfirmZero(false); setF((s) => ({ ...s, price: centsToInput(suggested) })); }}>
                   {t("form.useUsualPrice", { price: formatMoney(suggested) })}
                 </button>
@@ -307,7 +307,7 @@ export function ItemFormDialog({
             <TagPicker value={tags} onChange={setTags} className="pt-3" />
           </details>
           {confirmZero && (
-            <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900">
+            <p role="alert" className="rounded-md border border-brand-yellow/70 bg-brand-pale p-2.5 text-sm text-brand-olive">
               {t("form.zeroPriceWarning")}
             </p>
           )}

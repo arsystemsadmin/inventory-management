@@ -3,7 +3,9 @@
 import { useStockT } from "@/lib/stock-words";
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Camera, ChevronDown, Loader2, MapPin, Minus, Plus, Printer, RotateCcw } from "lucide-react";
+import { Camera, ChevronDown, MapPin, Minus, Plus, Printer, RotateCcw } from "lucide-react";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Spinner } from "@astryxdesign/core/Spinner";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -113,7 +115,11 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
 
   useEffect(() => { if (!stores.some((s) => s.id === storeId)) setStoreId(stores[0]?.id ?? ""); }, [stores, storeId]);
 
-  if (!stores.length) return <p className="py-10 text-center text-muted-foreground">{t("pieces.noStore")}</p>;
+  if (!stores.length) return (
+    <div className="rounded-lg border bg-card px-4 py-6">
+      <EmptyState title={t("pieces.noStore")} icon={<Camera className="size-8" strokeWidth={1.5} />} />
+    </div>
+  );
 
   const photoUrl = itemImageUrl(photo);
   const example = `${pieceWord(chosenCategory || null, lang)} #…`;
@@ -134,23 +140,23 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
       </div>
 
       {/* Photo first: one big target that opens the camera on phones. */}
-      <label className={cn(
-        "relative grid aspect-[4/3] w-full cursor-pointer place-items-center overflow-hidden rounded-2xl border-2 border-dashed bg-muted/40 active:scale-[0.99] transition-transform",
+      <label aria-busy={uploading} className={cn(
+        "relative grid aspect-[4/3] w-full cursor-pointer place-items-center overflow-hidden rounded-lg border border-dashed bg-card focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background",
         photoUrl && "border-solid",
       )}>
-        {uploading ? <Loader2 className="size-8 animate-spin text-muted-foreground" />
+        {uploading ? <Spinner size="xl" aria-label={t("common.loading")} />
           : photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element -- user photos; no image optimizer on Workers
             <img src={photoUrl} alt="" className="absolute inset-0 size-full object-cover" />
           ) : (
             <span className="grid justify-items-center gap-2 text-muted-foreground">
-              <Camera className="size-10" />
+              <Camera className="size-10" strokeWidth={1.5} />
               <span className="text-base font-medium">{t("pieces.photo")}</span>
             </span>
           )}
         {photoUrl && !uploading && (
-          <span className="absolute bottom-2 end-2 flex items-center gap-1 rounded-full bg-black/60 px-3 py-1.5 text-sm text-white">
-            <RotateCcw className="size-4" /> {t("pieces.retake")}
+          <span className="absolute bottom-2 end-2 flex min-h-11 items-center gap-1 rounded-md bg-black/60 px-3 text-sm text-white">
+            <RotateCcw className="size-5" strokeWidth={1.5} /> {t("pieces.retake")}
           </span>
         )}
         <input type="file" accept="image/*" capture="environment" className="sr-only" onChange={onPhoto} disabled={uploading} data-testid="piece-photo" />
@@ -186,8 +192,8 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
               <button key={c} type="button" role="radio" aria-checked={on}
                 onClick={() => setCategory(on && c !== OTHER ? "" : c)}
                 className={cn(
-                  "min-h-10 rounded-full border px-3.5 text-sm font-medium transition-[background-color,transform] active:scale-95",
-                  on ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted",
+                  "min-h-11 rounded-md border px-3.5 text-sm font-medium transition-colors",
+                  on ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "bg-card hover:bg-muted",
                 )}>
                 {c === OTHER ? t("pieces.otherCategory") : <bdi>{categoryLabel(c, lang)}</bdi>}
               </button>
@@ -208,30 +214,30 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
 
       {mod.tracksLocation && (
         <div className="grid gap-1.5">
-          <Label htmlFor="piece-location" className="flex items-center gap-1.5"><MapPin className="size-4" /> {st("pieces.location")}</Label>
+          <Label htmlFor="piece-location" className="flex items-center gap-1.5"><MapPin className="size-5" strokeWidth={1.5} /> {st("pieces.location")}</Label>
           <Input id="piece-location" value={location} maxLength={40} dir="auto" onChange={(e) => setLocation(e.target.value)}
             placeholder={st("pieces.locationPlaceholder")} />
           {added.length > 0 && location.trim() && <p className="text-xs text-muted-foreground">{st("pieces.locationKept")}</p>}
         </div>
       )}
 
-      <div className="grid gap-3 rounded-xl border p-3">
+      <div className="grid gap-3 rounded-lg border bg-card p-3">
         <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
-          className="flex items-center justify-between text-sm font-medium">
+          className="flex min-h-11 items-center justify-between text-sm font-medium">
           {t("pieces.more")}
-          <ChevronDown className={cn("size-4 transition-transform", more && "rotate-180")} />
+          <ChevronDown className={cn("size-5 transition-transform", more && "rotate-180")} strokeWidth={1.5} />
         </button>
         {more && (
           <div className="grid gap-3">
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <span className="text-sm font-medium">{t("pieces.quantity")}</span>
-                <div className="flex items-center gap-1">
-                  <Button type="button" variant="outline" size="icon" aria-label={t("common.decrease")} disabled={quantity <= 1}
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}><Minus /></Button>
-                  <span className="w-10 text-center font-semibold tabular-nums">{quantity}</span>
-                  <Button type="button" variant="outline" size="icon" aria-label={t("common.increase")}
-                    onClick={() => setQuantity((q) => Math.min(10000, q + 1))}><Plus /></Button>
+                <div className="flex items-center gap-2">
+                  <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.decrease")} disabled={quantity <= 1}
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}><Minus className="size-5" strokeWidth={1.5} /></Button>
+                  <span className="w-12 text-center text-lg font-semibold tabular-nums">{quantity}</span>
+                  <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.increase")}
+                    onClick={() => setQuantity((q) => Math.min(10000, q + 1))}><Plus className="size-5" strokeWidth={1.5} /></Button>
                 </div>
               </div>
               <div className="grid gap-1.5">
@@ -248,10 +254,10 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-sm font-semibold">{t("pieces.sessionCount", { count: added.length })}</h2>
             <Button asChild variant="outline" size="sm">
-              <Link href={labelsHref}><Printer /> {t("pieces.printTags", { count: added.length })}</Link>
+              <Link href={labelsHref}><Printer className="size-5" strokeWidth={1.5} /> {t("pieces.printTags", { count: added.length })}</Link>
             </Button>
           </div>
-          <ul className="grid divide-y rounded-xl border" data-testid="added-pieces">
+          <ul className="grid divide-y rounded-lg border bg-card" data-testid="added-pieces">
             {added.map((a) => (
               <li key={a.id} className="flex items-center gap-3 p-2.5">
                 <ItemThumb path={a.image_path} alt={a.name} className="size-12 shrink-0" />
@@ -267,13 +273,13 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
       )}
 
       {/* Thumb-reachable save, above the phone tab bar. */}
-      <div className="fixed inset-x-0 z-40 border-t bg-background/95 px-4 py-3 backdrop-blur bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-0">
+      <div className="fixed inset-x-0 z-40 border-t bg-card px-4 py-3 bottom-[calc(4.25rem+env(safe-area-inset-bottom))] md:bottom-0">
         <div className="mx-auto flex max-w-xl gap-2">
-          <Button size="xl" variant="success" className="flex-1" disabled={pending || uploading} onClick={save}>
+          <Button size="lg" variant="success" className="flex-1" disabled={pending || uploading} onClick={save} aria-busy={pending || uploading}>
             {pending ? t("pieces.saving") : priceOk ? `${t("pieces.save")} · ${formatMoney(cents)}` : t("pieces.save")}
           </Button>
           {added.length > 0 && (
-            <Button size="xl" variant="outline" asChild>
+            <Button size="lg" variant="outline" asChild>
               <Link href="/inventory">{t("pieces.done")}</Link>
             </Button>
           )}

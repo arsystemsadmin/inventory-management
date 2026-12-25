@@ -25,7 +25,7 @@ export default async function SettingsPage() {
       businessName={business?.name ?? ""}
       signOut={
         <form action={logout}>
-          <Button variant="outline" size="lg"><LogOut /> {t("common.signOut")}</Button>
+          <Button type="submit" variant="outline" size="lg"><LogOut /> {t("common.signOut")}</Button>
         </form>
       }
     />

@@ -60,7 +60,8 @@ const HOW = [
 ] as const;
 const FEATURES = [[Smartphone, "twoTap"], [Shirt, "variants"], [Bell, "alerts"], [ShieldCheck, "approvals"], [Clock, "payroll"], [Store, "stores"]] as const;
 const NEXT = [[ScanBarcode, "barcode"], [WifiOff, "offline"], [CreditCard, "cards"], [Layers, "transfers"], [FileDown, "reports"], [UserCog, "managers"]] as const;
-const FAQ = ["training", "phones", "lastOne", "prices", "pay", "separate", "internet", "start"] as const;
+const FAQ = ["training", "phones", "payment", "founding", "lastOne", "prices", "pay", "separate", "internet", "export", "hebrew", "start"] as const;
+const MOBILE_NAV = [["how", "#how"], ["pricing", "#pricing"], ["faq", "#faq"]] as const;
 
 export default async function LandingPage() {
   if (isPitchDemo) redirect("/try");
@@ -87,6 +88,13 @@ export default async function LandingPage() {
             <Link href="/signup" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-[var(--green)] px-3 text-sm font-semibold text-white hover:bg-[var(--green-deep)] sm:px-4">{t("landing.getStarted")}</Link>
           </div>
         </div>
+        <nav className="border-t border-[var(--line-soft)] lg:hidden" aria-label={t("landing.nav.how")}>
+          <div className="mx-auto flex max-w-6xl items-center justify-center gap-1 px-3">
+            {MOBILE_NAV.map(([k, h]) => (
+              <a key={h} href={h} className="inline-flex min-h-11 flex-1 items-center justify-center px-2 text-sm font-semibold text-[var(--muted)] hover:text-[var(--ink)]">{t(`landing.nav.${k}`)}</a>
+            ))}
+          </div>
+        </nav>
       </header>
 
       {/* Hero: headline, one line, CTAs — then the proof, big */}
@@ -98,6 +106,7 @@ export default async function LandingPage() {
           </p>
           <h1 className="mt-3 text-[40px] font-semibold leading-[1.08] tracking-tight sm:mt-4 sm:text-7xl sm:leading-[1.04]">{t("landing.heroTitle")}</h1>
           <p className="mt-3 text-base leading-relaxed text-[var(--muted)] sm:mt-4 sm:text-2xl">{t("landing.heroBody")}</p>
+          <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] sm:text-base">{t("landing.paymentNote")}</p>
           <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
             <Link href="/signup" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--green)] px-7 text-base font-semibold text-white hover:bg-[var(--green-deep)] sm:w-auto">
               {t("landing.getStarted")} <ArrowRight className="size-5 rtl:rotate-180" />
@@ -121,20 +130,23 @@ export default async function LandingPage() {
       </section>
 
       {/* Why */}
-      <section id="why" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-12 sm:pt-16">
+      <section id="why" className="mx-auto max-w-6xl scroll-mt-28 lg:scroll-mt-20 px-4 pt-12 sm:pt-16">
         <Heading eyebrow={t("landing.nav.why")} title={t("landing.why.title")} />
         <div className="mt-8 grid gap-x-10 sm:grid-cols-2">
           {WHY.map(([I, k]) => (
-            <div key={k} className="flex items-center gap-4 border-t border-[var(--line)] py-5">
+            <div key={k} className="flex items-start gap-4 border-t border-[var(--line)] py-5">
               <IconTile icon={I} big />
-              <h3 className="text-lg font-semibold leading-snug sm:text-xl">{t(`landing.why.cards.${k}`)}</h3>
+              <div className="min-w-0">
+                <h3 className="text-lg font-semibold leading-snug sm:text-xl">{t(`landing.why.cards.${k}`)}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{t(`landing.why.body.${k}`)}</p>
+              </div>
             </div>
           ))}
         </div>
       </section>
 
       {/* How it works */}
-      <section id="how" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-12 sm:pt-16">
+      <section id="how" className="mx-auto max-w-6xl scroll-mt-28 lg:scroll-mt-20 px-4 pt-12 sm:pt-16">
         <div className="rounded-2xl bg-[var(--deep)] px-5 py-10 sm:px-10">
           <Heading night eyebrow={t("landing.nav.how")} title={t("landing.how.title")} />
           <ol className="mt-10 grid gap-x-10 gap-y-8 lg:grid-cols-2">
@@ -152,22 +164,25 @@ export default async function LandingPage() {
       </section>
 
       {/* Features */}
-      <section id="features" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-12 sm:pt-16">
+      <section id="features" className="mx-auto max-w-6xl scroll-mt-28 lg:scroll-mt-20 px-4 pt-12 sm:pt-16">
         <Heading
           eyebrow={<span className="inline-flex items-center gap-2"><span className="rounded bg-[var(--green)] px-1.5 py-0.5 text-[11px] font-semibold text-white">V1</span>{t("landing.features.eyebrow")}</span>}
           title={t("landing.features.title")} />
         <div className="mt-8 grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map(([I, k]) => (
-            <div key={k} className="flex items-center gap-4 border-t border-[var(--line)] py-5">
+            <div key={k} className="flex items-start gap-4 border-t border-[var(--line)] py-5">
               <IconTile icon={I} big />
-              <h3 className="text-base font-semibold leading-snug sm:text-lg">{t(`landing.features.cards.${k}`)}</h3>
+              <div className="min-w-0">
+                <h3 className="text-base font-semibold leading-snug sm:text-lg">{t(`landing.features.cards.${k}`)}</h3>
+                <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{t(`landing.features.body.${k}`)}</p>
+              </div>
             </div>
           ))}
         </div>
       </section>
 
       {/* Pricing */}
-      <section id="pricing" className="mx-auto max-w-6xl scroll-mt-20 px-4 pt-12 sm:pt-16">
+      <section id="pricing" className="mx-auto max-w-6xl scroll-mt-28 lg:scroll-mt-20 px-4 pt-12 sm:pt-16">
         <Heading eyebrow={t("landing.nav.pricing")} title={t("landing.pricing.title")} />
 
         <div className="mt-8 flex flex-wrap items-center gap-4 rounded-xl border border-[var(--olive)]/40 bg-[var(--pale)] p-5">
@@ -177,19 +192,26 @@ export default async function LandingPage() {
             {t("landing.getStarted")} <ArrowRight className="size-4 rtl:rotate-180" />
           </Link>
         </div>
+        <p className="mt-3 text-sm text-[var(--muted)]">{t("landing.pricing.foundingFirst")}</p>
 
         <div className="mt-4 divide-y divide-[var(--line)] rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
           {PLANS.map((p) => (
-            <div key={p.id} className={`grid gap-3 p-5 sm:grid-cols-[1fr_auto] sm:items-center ${p.id === "solo" ? "bg-[var(--pale)]/60" : ""} ${p.id === "standard" ? "bg-[var(--green-soft)]/50" : ""}`}>
+            <div key={p.id} className={`grid gap-3 p-5 sm:grid-cols-[1fr_auto] sm:items-center ${p.id === "solo" ? "bg-[var(--pale)]/60" : ""}`}>
+              <div>
               <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
-                <h3 className="w-28 text-lg font-semibold">{t(`plans.name_${p.id}`)}</h3>
+                <h3 className="flex w-28 flex-wrap items-center gap-2 text-lg font-semibold">
+                  {t(`plans.name_${p.id}`)}
+                  {p.id === "solo" && <span className="mono rounded bg-[var(--yellow)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--deep)]">{t("landing.pricing.startHere")}</span>}
+                </h3>
                 <span className="tnum text-3xl font-semibold sm:text-4xl">₪{p.priceIls}<span className="text-sm font-normal text-[var(--muted)]"> / {t("plans.month")}</span></span>
                 <span className="flex flex-wrap items-center gap-x-5 gap-y-1 text-base text-[var(--muted)]">
-                  <span className="flex items-center gap-1.5"><Store className="size-5 text-[var(--green)]" aria-hidden="true" /><span className="sr-only">{p.stores === null ? t("plans.unlimited_stores") : t("plans.stores", { count: p.stores })}: </span>{p.stores === null ? "∞" : p.stores}</span>
-                  <span className="flex items-center gap-1.5"><Users className="size-5 text-[var(--green)]" aria-hidden="true" /><span className="sr-only">{p.employees === null ? t("plans.unlimited_employees") : t("plans.employees", { count: p.employees })}: </span>{p.employees === null ? "∞" : p.employees}</span>
+                  <span className="flex items-center gap-1.5"><Store className="size-5 shrink-0 text-[var(--green)]" aria-hidden="true" />{p.stores === null ? t("plans.unlimitedStalls") : t("plans.stalls", { count: p.stores })}</span>
+                  <span className="flex items-center gap-1.5"><Users className="size-5 shrink-0 text-[var(--green)]" aria-hidden="true" />{p.employees === null ? t("plans.unlimitedStaff") : t("plans.staff", { count: p.employees })}</span>
                 </span>
               </div>
-              <Link href="/signup" aria-label={`${t("landing.pricing.startWith")} ${t(`plans.name_${p.id}`)}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--green)] px-5 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green)] hover:text-white">
+              <p className="mt-1 text-sm text-[var(--muted)]">{t(`plans.who_${p.id}`)}</p>
+              </div>
+              <Link href={`/signup?plan=${p.id}`} aria-label={`${t("landing.pricing.startWith")} ${t(`plans.name_${p.id}`)}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--green)] px-5 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green)] hover:text-white">
                 {t("landing.pricing.startWith")}
               </Link>
             </div>
@@ -202,7 +224,7 @@ export default async function LandingPage() {
       </section>
 
       {/* Coming next */}
-      <section id="next" className="mt-16 scroll-mt-20 bg-[var(--green-soft)]/60 px-4 py-14">
+      <section id="next" className="mt-16 scroll-mt-28 lg:scroll-mt-20 bg-[var(--green-soft)]/60 px-4 py-14">
         <div className="mx-auto max-w-6xl">
           <Heading
             eyebrow={<span className="inline-flex items-center gap-2"><span className="rounded bg-[var(--ink)] px-1.5 py-0.5 text-[11px] font-semibold text-white">V2</span>{t("landing.next.eyebrow")}</span>}
@@ -221,7 +243,7 @@ export default async function LandingPage() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="mx-auto max-w-3xl scroll-mt-20 px-4 pt-12 sm:pt-16">
+      <section id="faq" className="mx-auto max-w-3xl scroll-mt-28 lg:scroll-mt-20 px-4 pt-12 sm:pt-16">
         <Heading eyebrow={t("landing.nav.faq")} title={t("landing.faq.title")} />
         <div className="mt-8 divide-y divide-[var(--line)] border-y border-[var(--line)]">
           {FAQ.map((k) => (
@@ -256,7 +278,7 @@ export default async function LandingPage() {
             <div className="grid max-w-sm gap-3">
               <Logo t={t} night />
               {/* Parent-brand endorsement: who builds, hosts and supports Binventory. */}
-              <p>{t("landing.brand.about")}</p>
+              <p className="text-white/80">{t("landing.brand.about")}</p>
             </div>
             <div className="grid grid-cols-2 gap-x-10 gap-y-1">
               <span className="py-1 text-xs font-semibold text-white">Binventory</span>

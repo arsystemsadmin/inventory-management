@@ -217,8 +217,10 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
 
   // Quick setup has its own bottom save bar; selling isn't needed there.
   // On rack photos every item sells by tapping it, and the button would cover the rack.
-  const hidden = pathname.startsWith("/inventory/setup") || pathname.startsWith("/inventory/add") || pathname.startsWith("/messages")
-    || pathname.includes("/inventory/racks");
+  // Inventory rows each carry their own Sell button, so the floating one
+  // would only overlap them; it stays on every other screen.
+  const hidden = pathname === "/inventory" || pathname.startsWith("/inventory/setup") || pathname.startsWith("/inventory/add")
+    || pathname.startsWith("/messages") || pathname.includes("/inventory/racks");
 
   return (
     <>

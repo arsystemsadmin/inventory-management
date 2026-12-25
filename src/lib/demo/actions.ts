@@ -100,14 +100,20 @@ const rawDemoActions: AppActions = {
     const r = run(() => commit((s) => L.requestApproval(s, u.id, "edit_item", itemId, reason, diff)), tr("toasts.editRequested"));
     return r.ok ? { ok: true, data: "requested" as const, message: r.message } : r;
   },
-  async saveProductEdit({ storeId, name, changes, reason }) {
+  async saveProductEdit({ storeId, name, changes, reason, photoScope, photoItemId }) {
     const ids = getState().items
       .filter((i) => i.store_id === storeId && !i.archived && i.name.trim().toLowerCase() === name.trim().toLowerCase())
       .map((i) => i.id);
     if (!ids.length) return { ok: false, error: tr("errors.productNotFound") };
+    const all = (changes ?? {}) as Record<string, unknown>;
+    const productPhotoOnly = photoScope === "product" && "image_path" in all
+      && !!photoItemId && ids.includes(photoItemId);
     let requested = false;
     for (const itemId of ids) {
-      const res = await rawDemoActions.saveItemEdit({ itemId, changes, reason });
+      const rest = { ...all }; delete rest.image_path;
+      const itemChanges = productPhotoOnly && itemId !== photoItemId ? rest : all;
+      if (!Object.keys(itemChanges).length) continue;
+      const res = await rawDemoActions.saveItemEdit({ itemId, changes: itemChanges, reason });
       if (!res.ok) return res;
       if (res.data === "requested") requested = true;
     }
@@ -165,6 +171,51 @@ const rawDemoActions: AppActions = {
   async setStoreMembers(storeId, ids) {
     const r = run(() => commit((s) => L.setStoreMembers(s, getUserId(), storeId, ids)), tr("toasts.staffUpdated"));
     return r.ok ? { ok: true, message: r.message } : r;
+  },
+  async listStores() {
+    return { ok: true, data: getState().stores.map((s) => ({ id: s.id, name: s.name })) };
+  },
+  async listStoreItems(storeId) {
+    if (!uuid.safeParse(storeId).success) return { ok: false, error: tr("errors.invalidStore") };
+    const items = getState().items
+      .filter((i) => i.store_id === storeId && !i.archived)
+      .map((i) => L.withStatus(i) as unknown as Record<string, unknown>);
+    return { ok: true, data: items };
+  },
+  async copyInventory(input) {
+    const p = z.object({
+      fromStoreId: uuid, toStoreId: uuid,
+      itemIds: z.array(uuid).min(1).max(2000),
+      includeQuantities: z.boolean().default(false),
+    }).safeParse(input);
+    if (!p.success || p.data.fromStoreId === p.data.toStoreId) {
+      return { ok: false, error: tr("errors.invalidSelection") };
+    }
+    const { fromStoreId, toStoreId, itemIds, includeQuantities } = p.data;
+    return run(() => commit((s) => {
+      const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+      const keyOf = (r: { name: string; size?: string | null; color?: string | null }) =>
+        [norm(r.name), norm(r.size), norm(r.color)].join("|");
+      const target = s.items.filter((i) => i.store_id === toStoreId && !i.archived);
+      const taken = new Set(target.map(keyOf));
+      const takenSkus = new Set(target.map((r) => norm(r.sku)).filter(Boolean));
+      const source = s.items.filter((i) => i.store_id === fromStoreId && !i.archived && itemIds.includes(i.id));
+      const fresh = source.filter((r) => !taken.has(keyOf(r)));
+      for (const r of fresh) {
+        L.createItem(s, getUserId(), {
+          name: r.name, category: r.category, size: r.size, color: r.color,
+          price_cents: r.price_cents, cost_cents: r.cost_cents,
+          low_stock_threshold: r.low_stock_threshold,
+          image_path: r.image_path, variant_image_path: r.variant_image_path,
+          variation_image_path: r.variation_image_path,
+          tags: r.tags, location: r.location, brand: r.brand,
+          sku: r.sku && takenSkus.has(norm(r.sku)) ? null : r.sku,
+          store_id: toStoreId,
+          quantity: includeQuantities ? r.quantity : 0,
+        } as Parameters<typeof L.createItem>[2]);
+      }
+      return { copied: fresh.length, skipped: source.length - fresh.length };
+    }));
   },
 
   // Card terminals need a real backend (provider webhooks): not available in the browser demo.

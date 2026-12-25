@@ -66,6 +66,9 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const [data, setData] = useState<QuickSellData | null>(null);
   const [storeId, setStoreId] = useState("");
   const [q, setQ] = useState("");
+  // While the phone keyboard is up, the results list shrinks so the sheet
+  // (and the Sell button under it) stays visible above the keyboard.
+  const [searchFocused, setSearchFocused] = useState(false);
   const [picking, setPicking] = useState<{ item: Item; variants: Item[] } | null>(null);
   const [pending, startTransition] = useTransition();
   const { activeStoreId } = useActiveStore();
@@ -171,6 +174,8 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
 
   // Picking a product: the dialog steps aside for the variation sheet, then comes back.
   const pick = (p: Product) => {
+    // Hide the phone keyboard before the size/quantity sheet opens.
+    (document.activeElement as HTMLElement | null)?.blur();
     const left = (v: Item) => v.quantity - inCart(cart, v.id);
     const first = [...p.variants].sort((a, b) => Number(left(b) > 0) - Number(left(a) > 0))[0];
     setOpen(false);
@@ -354,9 +359,20 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                     <div className="relative flex-1">
                       <Search className="absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
                       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("quickSell.searchPlaceholder")} className="ps-10"
+                        type="search" enterKeyHint="search" autoComplete="off" autoCorrect="off"
+                        onFocus={(e) => {
+                          setSearchFocused(true);
+                          // Keep the search box and first results above the keyboard.
+                          e.currentTarget.scrollIntoView({ block: "start", behavior: "smooth" });
+                        }}
+                        onBlur={() => setSearchFocused(false)}
                         onKeyDown={(e) => {
+                          if (e.key !== "Enter") return;
                           // A scanner gun typing into the search box: Enter adds the exact code.
-                          if (e.key === "Enter" && q.trim() && addByCode(q, data.items, storeId)) setQ("");
+                          if (q.trim() && addByCode(q, data.items, storeId)) setQ("");
+                          // Either way, Enter hides the keyboard so the results
+                          // and the cart button are fully visible for tapping.
+                          e.currentTarget.blur();
                         }} />
                     </div>
                     <Button type="button" variant={scanning ? "default" : "outline"} onClick={() => setScanning((v) => !v)}>
@@ -369,7 +385,10 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                   {products.length === 0 ? (
                     <EmptyState isCompact title={t("quickSell.noProducts")} icon={<Search className="size-8" strokeWidth={1.5} />} />
                   ) : (
-                    <ul className="max-h-[45dvh] divide-y overflow-y-auto rounded-lg border bg-card">
+                    <ul className={cn(
+                      "divide-y overflow-y-auto rounded-lg border bg-card transition-[max-height] duration-200",
+                      searchFocused ? "max-h-[26dvh]" : "max-h-[45dvh]",
+                    )}>
                       {products.map((p) => {
                         return (
                           <li key={p.key}>

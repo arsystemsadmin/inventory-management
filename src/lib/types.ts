@@ -50,6 +50,8 @@ export type Item = {
   /** Rack / bin where the piece is (migration 28). */
   location?: string | null;
   brand?: string | null;
+  /** Links per-store copies of the same variation (migration 34). */
+  catalog_id?: string | null;
   created_at?: string;
   updated_at: string;
   stock_status: StockStatus;
@@ -126,4 +128,17 @@ export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string
 export type Movement = {
   id: string; item_id: string; delta: number; quantity_after: number;
   reason: "initial" | "restock" | "edit" | "sale" | "void"; actor_id: string | null; created_at: string;
+};
+
+/** One catalog variation a store does not carry yet (Add from catalog). */
+export type CatalogEntry = {
+  sourceItemId: string;
+  catalog_id: string | null;
+  name: string;
+  size: string | null;
+  color: string | null;
+  price_cents: number;
+  image_path: string | null;
+  /** Names of the stores that already carry it. */
+  carriedBy: string[];
 };

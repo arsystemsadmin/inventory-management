@@ -210,6 +210,7 @@ type ItemFields = {
   tags?: string[];
   location?: string | null;
   brand?: string | null;
+  catalog_id?: string | null;
   name: string; sku: string | null; category: string | null; size: string | null; color: string | null;
   price_cents: number; cost_cents: number; low_stock_threshold: number;
 };

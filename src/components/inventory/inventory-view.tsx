@@ -15,6 +15,7 @@ import { groupProducts, sortVariants, type Product } from "@/lib/products";
 import { type Item, type Role, type StockStatus } from "@/lib/types";
 import { SellDialog } from "./sell-dialog";
 import { ItemFormDialog } from "./item-form-dialog";
+import { CatalogDialog } from "./catalog-dialog";
 import { ItemThumb } from "./item-thumb";
 import { QuantityDialog } from "./quantity-dialog";
 import { FiltersSheet, ToolsSheet } from "./inventory-sheets";
@@ -85,6 +86,7 @@ export function InventoryView({
   const [showArchived, setShowArchived] = useState(false);
   const [selling, setSelling] = useState<{ item: Item; variants: Item[] } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [settingQty, setSettingQty] = useState<Item | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -379,6 +381,15 @@ export function InventoryView({
         ))}
       </div>
 
+      {storeId && editableStores.length > 1 && !piecesStore && (
+        <button
+          type="button" onClick={() => setCatalogOpen(true)}
+          className="press min-h-11 w-fit rounded-full border border-primary/40 px-4 text-[0.9375rem] font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("stores.catalogTitle")}
+        </button>
+      )}
+
       <p className="px-1 text-sm tabular-nums text-brand-meta" data-testid="inventory-summary">
         {productCounts.CRITICAL > 0
           ? t("inventory.summaryCritical", { count: totalProducts, out: productCounts.OUT, critical: productCounts.CRITICAL, low: productCounts.LOW, ok: productCounts.OK })
@@ -629,6 +640,11 @@ export function InventoryView({
         needsApproval={needsApproval}
         categories={categoryNames}
         brands={brandList(items)}
+      />
+      <CatalogDialog
+        open={catalogOpen}
+        onClose={() => setCatalogOpen(false)}
+        store={storeId ? { id: storeId, name: storeById.get(storeId)?.name ?? "" } : null}
       />
       <QuantityDialog
         item={settingQty}

@@ -10,7 +10,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { centsToInput, formatMoney, parseMoneyToCents } from "@/lib/format";
 import { usualPrice, type Product } from "@/lib/products";
@@ -52,6 +51,9 @@ export function ItemFormDialog({
   const names = useNames();
   const [f, setF] = useState(empty);
   const [storeId, setStoreId] = useState(defaultStoreId ?? stores[0]?.id ?? "");
+  // New product: which stores carry it, each with its own starting quantity
+  // (per size; empty = the size quantities below). Shared catalog, per-store stock.
+  const [storePicks, setStorePicks] = useState<Record<string, { on: boolean; qty: string }>>({});
   const [reason, setReason] = useState("");
   const [sizes, setSizes] = useState<SizeRow[]>([]);
   const [imagePath, setImagePath] = useState<string | null>(null);
@@ -97,7 +99,9 @@ export function ItemFormDialog({
     } else {
       setF(empty);
       setImagePath(null);
-      setStoreId(defaultStoreId ?? stores[0]?.id ?? "");
+      const first = defaultStoreId ?? stores[0]?.id ?? "";
+      setStoreId(first);
+      setStorePicks(Object.fromEntries(stores.map((st) => [st.id, { on: st.id === first, qty: "" }])));
     }
     // Only reset when the dialog opens or switches target, not when a live
     // refresh hands us new props (that would wipe "Save & add another").
@@ -164,12 +168,27 @@ export function ItemFormDialog({
       };
       const sku = f.sku.trim();
       const skuFor = (size: string) => (sku ? `${sku}-${size.replace(/\s+/g, "").toUpperCase()}`.slice(0, 64) : "");
-      const rows = sizes.length
+      const baseRows = sizes.length
         // A photo picked for a row belongs to that exact variation (this size in this color);
         // rows without one simply show the product photo.
         ? sizes.map((r) => ({ ...shared, size: r.size, sku: skuFor(r.size), quantity: Number(r.qty || 0),
             variation_image_path: r.photo && r.photo !== imagePath ? r.photo : null }))
         : [{ ...shared, size: "", sku, quantity: Number(f.quantity || 0) }];
+      // New product into one, some, or all stores in one go. A store quantity
+      // overrides the per-size quantities for that store only.
+      const picked = mode === "new" && stores.length > 1
+        ? stores.filter((st) => storePicks[st.id]?.on)
+        : [];
+      if (mode === "new" && stores.length > 1 && picked.length === 0) {
+        toast.error(t("stores.addToStores"));
+        return;
+      }
+      const rows = picked.length
+        ? picked.flatMap((st) => baseRows.map((r) => ({
+            ...r, store_id: st.id,
+            quantity: storePicks[st.id].qty.trim() === "" ? r.quantity : Number(storePicks[st.id].qty || 0),
+          })))
+        : baseRows;
       const res = await actions.createItems(rows);
       if (!res.ok) { toast.error(res.error); return; }
       const color = f.color ? ` · ${f.color}` : "";
@@ -210,10 +229,32 @@ export function ItemFormDialog({
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); submit(false); }}>
           {mode === "new" && stores.length > 1 && (
             <div className="grid gap-1.5">
-              <Label htmlFor="store">{t("dashboard.store")}</Label>
-              <NativeSelect id="store" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-                {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </NativeSelect>
+              <Label>{t("stores.addToStores")}</Label>
+              <p className="text-xs text-muted-foreground">{t("stores.addToStoresNote")}</p>
+              <ul className="overflow-hidden rounded-xl border">
+                {stores.map((st) => {
+                  const pick = storePicks[st.id] ?? { on: false, qty: "" };
+                  return (
+                    <li key={st.id} className="flex min-h-12 items-center gap-3 border-b px-3 py-1.5 last:border-b-0">
+                      <input
+                        type="checkbox" checked={pick.on} aria-label={st.name}
+                        className="size-5 shrink-0 accent-primary"
+                        onChange={(e) => {
+                          setStorePicks((p) => ({ ...p, [st.id]: { ...pick, on: e.target.checked } }));
+                          if (e.target.checked) setStoreId(st.id);
+                        }}
+                      />
+                      <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-medium">{st.name}</span>
+                      <Input
+                        inputMode="numeric" value={pick.qty} disabled={!pick.on}
+                        placeholder={t("stores.addToStoresQty")} aria-label={`${st.name} ${t("stores.addToStoresQty")}`}
+                        className="h-10 w-24 shrink-0 text-center"
+                        onChange={(e) => setStorePicks((p) => ({ ...p, [st.id]: { ...pick, qty: e.target.value.replace(/[^0-9]/g, "") } }))}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
           )}
           {mode === "new" && (

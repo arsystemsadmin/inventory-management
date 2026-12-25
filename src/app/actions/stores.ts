@@ -5,7 +5,7 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { requireOwner } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
-import type { ActionResult } from "@/lib/types";
+import type { ActionResult, CatalogEntry } from "@/lib/types";
 
 import { storeSchema, storeToRow as toRow } from "@/lib/validation";
 import { getTr } from "@/i18n/server";
@@ -150,6 +150,12 @@ async function copyInventoryImpl(input: unknown): Promise<ActionResult<{ copied:
   if (!fresh.length) return { ok: true, data: { copied: 0, skipped }, message: tr("stores.copySkipped", { count: skipped }) };
   const rows = fresh.map((r) => {
     const rest = { ...(r as Record<string, unknown>) };
+    // Link the copy to its source in the catalog (migration 34). Rows from
+    // before the backfill get a fresh id, written back to the source too.
+    if ("catalog_id" in rest && !rest.catalog_id) {
+      rest.catalog_id = crypto.randomUUID();
+      void supabase.from("items").update({ catalog_id: rest.catalog_id }).eq("id", r.id);
+    }
     delete rest.id; delete rest.created_at; delete rest.updated_at;
     return {
       ...rest,
@@ -169,6 +175,100 @@ async function copyInventoryImpl(input: unknown): Promise<ActionResult<{ copied:
   return { ok: true, data: { copied: rows.length, skipped } };
 }
 
+const catalogKey = (r: { name: string; size?: string | null; color?: string | null; catalog_id?: string | null }) =>
+  r.catalog_id ?? [r.name, r.size ?? "", r.color ?? ""].map((v) => v.trim().toLowerCase()).join("|");
+
+/**
+ * The shop catalog for one store: variations other stores carry that this
+ * store doesn't yet. One entry per variation, however many stores carry it.
+ */
+async function listCatalogImpl(storeId: string): Promise<ActionResult<CatalogEntry[]>> {
+  const tr = await getTr();
+  if (!z.string().uuid().safeParse(storeId).success) return { ok: false, error: tr("errors.invalidStore") };
+  const supabase = await createClient();
+  const [{ data: items, error }, { data: stores }] = await Promise.all([
+    supabase.from("items").select("*").eq("archived", false).order("name").limit(5000),
+    supabase.from("stores").select("id, name"),
+  ]);
+  if (error) return { ok: false, error: friendlyError(error, tr) };
+  const storeName = new Map((stores ?? []).map((x) => [x.id, x.name]));
+  const rows = (items ?? []) as Record<string, unknown>[];
+  const mine = new Set(rows.filter((r) => r.store_id === storeId)
+    .map((r) => catalogKey(r as never)));
+  const byKey = new Map<string, CatalogEntry>();
+  for (const r of rows) {
+    const k = catalogKey(r as never);
+    if (mine.has(k)) continue;
+    const carried = storeName.get(r.store_id as string) ?? "";
+    const entry = byKey.get(k);
+    if (entry) { if (carried && !entry.carriedBy.includes(carried)) entry.carriedBy.push(carried); continue; }
+    byKey.set(k, {
+      sourceItemId: r.id as string,
+      catalog_id: (r.catalog_id as string | null) ?? null,
+      name: r.name as string, size: (r.size as string | null) ?? null,
+      color: (r.color as string | null) ?? null,
+      price_cents: r.price_cents as number,
+      image_path: (r.image_path as string | null) ?? null,
+      carriedBy: carried ? [carried] : [],
+    });
+  }
+  return { ok: true, data: [...byKey.values()] };
+}
+
+/**
+ * Adds catalog variations into a store, each with its own starting
+ * quantity. The new rows link back via catalog_id, so later product edits
+ * propagate; quantities and sales stay per store.
+ */
+async function addFromCatalogImpl(input: unknown): Promise<ActionResult<{ added: number; skipped: number }>> {
+  const tr = await getTr();
+  const owner = await requireOwner();
+  const parsed = z.object({
+    toStoreId: z.string().uuid(),
+    entries: z.array(z.object({
+      sourceItemId: z.string().uuid(),
+      quantity: z.coerce.number().int().min(0).max(100000),
+    })).min(1).max(500),
+  }).safeParse(input);
+  if (!parsed.success) return { ok: false, error: tr("errors.invalidSelection") };
+  const { toStoreId, entries } = parsed.data;
+  const supabase = await createClient();
+  const [{ data: source }, { data: target }] = await Promise.all([
+    supabase.from("items").select("*").eq("archived", false)
+      .in("id", entries.map((e) => e.sourceItemId)),
+    supabase.from("items").select("*").eq("store_id", toStoreId).eq("archived", false),
+  ]);
+  if (!source?.length) return { ok: false, error: tr("errors.invalidSelection") };
+  const qtyById = new Map(entries.map((e) => [e.sourceItemId, e.quantity]));
+  const mine = new Set((target ?? []).map((r) => catalogKey(r as never)));
+  const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+  const takenSkus = new Set((target ?? []).map((r) => norm(r.sku as string)).filter(Boolean));
+  const fresh = (source as Record<string, unknown>[])
+    .filter((r) => r.store_id !== toStoreId && !mine.has(catalogKey(r as never)));
+  const skipped = entries.length - fresh.length;
+  if (!fresh.length) return { ok: true, data: { added: 0, skipped } };
+  const rows = fresh.map((r) => {
+    const rest = { ...r };
+    delete rest.id; delete rest.created_at; delete rest.updated_at;
+    if ("catalog_id" in rest && !rest.catalog_id) {
+      rest.catalog_id = crypto.randomUUID();
+      void supabase.from("items").update({ catalog_id: rest.catalog_id }).eq("id", r.id as string);
+    }
+    return {
+      ...rest, business_id: owner.business_id, store_id: toStoreId,
+      quantity: qtyById.get(r.id as string) ?? 0,
+      sku: r.sku && takenSkus.has(norm(r.sku as string)) ? null : r.sku,
+      archived: false,
+    };
+  });
+  const { error } = await supabase.from("items").insert(rows);
+  if (error) return { ok: false, error: friendlyError(error, tr) };
+  revalidatePath("/inventory");
+  revalidatePath("/stores", "layout");
+  revalidatePath("/dashboard");
+  return { ok: true, data: { added: rows.length, skipped } };
+}
+
 // Failures are recorded in the developer error log (see src/lib/error-log.ts).
 export const createStore = logged("createStore", createStoreImpl);
 export const updateStore = logged("updateStore", updateStoreImpl);
@@ -178,3 +278,5 @@ export const setStoreMembers = logged("setStoreMembers", setStoreMembersImpl);
 export const listStores = logged("listStores", listStoresImpl);
 export const listStoreItems = logged("listStoreItems", listStoreItemsImpl);
 export const copyInventory = logged("copyInventory", copyInventoryImpl);
+export const listCatalog = logged("listCatalog", listCatalogImpl);
+export const addFromCatalog = logged("addFromCatalog", addFromCatalogImpl);

@@ -104,6 +104,13 @@ export function seedSampleData(s: DemoState, ownerId: string, employeePasswordHa
       bySku.set(sku, it.id);
     }
   }
+  // Shared catalog: same variation across stores shares one catalog_id.
+  const catalogByKey = new Map<string, string>();
+  for (const it of s.items) {
+    const k = [it.name, it.size ?? "", it.color ?? ""].map((v) => v.trim().toLowerCase()).join("|");
+    if (!catalogByKey.has(k)) catalogByKey.set(k, newId());
+    it.catalog_id = catalogByKey.get(k);
+  }
   setSetupLocked(s, ownerId, main.id, true);
   setSetupLocked(s, ownerId, flea.id, true);
 

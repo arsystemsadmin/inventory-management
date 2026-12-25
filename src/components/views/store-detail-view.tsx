@@ -57,7 +57,7 @@ export function StoreDetailView({
       <SetupBanner store={s} isOwner={isOwner} itemCount={items.filter((i) => !i.archived).length} />
       {isOwner && s.status !== "closed" && <AcceptCardsPrompt storeId={s.id} storeName={s.name} />}
 
-      <InventoryView items={items} stores={stores} role={role} fixedStoreId={s.id} />
+      <InventoryView items={items} stores={stores} role={role} fixedStoreId={s.id} showTitle={false} />
 
       <section className="grid gap-2">
         <div className="flex items-center justify-between">

@@ -125,7 +125,6 @@ export function DemoStorePage({ id }: { id: string }) {
 }
 
 export function DemoInventoryPage({ status }: { status?: string }) {
-  const t = useT();
   const { state, user } = useDemoSession();
   const initial = status === "ALERTS" || STOCK_STATUSES.includes(status as StockStatus) ? (status as StockStatus | "ALERTS") : undefined;
   const mod = storeModule(useStoreType());
@@ -137,10 +136,7 @@ export function DemoInventoryPage({ status }: { status?: string }) {
     return <RackView items={visibleItems(state, user)} stores={inventoryStores(state, user)} role={user.role} sold={sold} />;
   }
   return (
-    <div className="grid gap-4">
-      <h1 className="text-2xl font-semibold">{t("nav.inventory")}</h1>
-      <InventoryView items={visibleItems(state, user)} stores={inventoryStores(state, user)} role={user.role} initialStatus={initial} />
-    </div>
+    <InventoryView items={visibleItems(state, user)} stores={inventoryStores(state, user)} role={user.role} initialStatus={initial} />
   );
 }
 

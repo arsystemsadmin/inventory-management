@@ -33,10 +33,9 @@ export default async function InventoryPage({ searchParams }: { searchParams: Pr
 
   const initial = status === "ALERTS" || STOCK_STATUSES.includes(status as StockStatus) ? (status as StockStatus | "ALERTS") : undefined;
   return (
-    <div className="grid gap-4">
-      <h1 className="text-2xl font-semibold">Inventory</h1>
+    <>
       <InventoryView items={items} stores={stores} role={profile.role} initialStatus={initial} />
       <LiveRefresh tables={["items", "stores"]} />
-    </div>
+    </>
   );
 }

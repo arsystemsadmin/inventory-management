@@ -44,6 +44,14 @@
   --color-brand-mint: #e4efe9;
   --color-brand-deep: #233e28;
   --color-brand-green-deep: #17573f;
+  /* Inventory iOS list (approved mockup): deep green ink, sand fills,
+     dark-yellow low-stock dot, muted section/meta ink. */
+  --color-brand-ink: #133f2e;
+  --color-brand-sand: #eae6d8;
+  --color-brand-amber: #d9a400;
+  --color-brand-red: #d64545;
+  --color-brand-section: #5c6b60;
+  --color-brand-meta: #6d7268;
 }
 
 /* Kitchen table theme: cream paper, deep green ink, price-tag yellow. */
@@ -90,6 +98,21 @@
   }
   @media (min-width: 768px) {
     input, select, textarea { font-size: 14px; }
+  }
+}
+
+@layer components {
+  /* Apple-style press feedback: respond on pointer-down, settle fast.
+     Transform only, so it never triggers layout. */
+  .press {
+    transition: transform 100ms ease-out;
+  }
+  .press:active {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .press { transition: none; }
+    .press:active { transform: none; }
   }
 }
 

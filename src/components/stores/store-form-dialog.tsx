@@ -14,7 +14,11 @@ import { isoToDateInput } from "@/lib/format";
 import type { Store } from "@/lib/types";
 import { useT } from "@/i18n/client";
 
-export function StoreFormDialog({ open, onClose, store }: { open: boolean; onClose: () => void; store?: Store }) {
+export function StoreFormDialog({ open, onClose, store, onCreated }: {
+  open: boolean; onClose: () => void; store?: Store;
+  /** Called with the new store when another store exists to copy items from. */
+  onCreated?: (id: string, name: string) => void;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const actions = useActions();
@@ -49,7 +53,17 @@ export function StoreFormDialog({ open, onClose, store }: { open: boolean; onClo
       if (!res.ok) { toast.error(res.error); return; }
       toast.success(res.message);
       onClose();
-      if (!store && res.data) router.push(`/stores/${res.data}`);
+      if (!store && res.data) {
+        const newId = res.data as string;
+        // Another store to copy from? Offer the item picker before landing
+        // on the empty store page.
+        const list = await actions.listStores();
+        if (onCreated && list.ok && (list.data ?? []).some((s) => s.id !== newId)) {
+          onCreated(newId, f.name.trim());
+        } else {
+          router.push(`/stores/${newId}`);
+        }
+      }
     });
   };
 

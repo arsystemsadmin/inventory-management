@@ -95,9 +95,86 @@ async function setStoreMembersImpl(storeId: string, profileIds: string[]): Promi
   return { ok: true, message: tr("toasts.staffUpdated") };
 }
 
+/** Stores the signed-in user can see, for the copy-inventory picker. */
+async function listStoresImpl(): Promise<ActionResult<{ id: string; name: string }[]>> {
+  const tr = await getTr();
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("stores").select("id, name").order("created_at");
+  if (error) return { ok: false, error: friendlyError(error, tr) };
+  return { ok: true, data: data ?? [] };
+}
+
+/** Items of one store, for the copy-inventory picker. RLS scopes the read. */
+async function listStoreItemsImpl(storeId: string): Promise<ActionResult<Record<string, unknown>[]>> {
+  const tr = await getTr();
+  if (!z.string().uuid().safeParse(storeId).success) return { ok: false, error: tr("errors.invalidStore") };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("items_with_status").select("*")
+    .eq("store_id", storeId).eq("archived", false).order("name");
+  if (error) return { ok: false, error: friendlyError(error, tr) };
+  return { ok: true, data: (data ?? []) as Record<string, unknown>[] };
+}
+
+/**
+ * Copies selected items from one store into another (the shop's main
+ * inventory into a new store). Prices, photos and details come along;
+ * quantities start at 0 unless includeQuantities. Items already in the
+ * target store (same name + size + color) are skipped, never duplicated.
+ */
+async function copyInventoryImpl(input: unknown): Promise<ActionResult<{ copied: number; skipped: number }>> {
+  const tr = await getTr();
+  const owner = await requireOwner();
+  const parsed = z.object({
+    fromStoreId: z.string().uuid(),
+    toStoreId: z.string().uuid(),
+    itemIds: z.array(z.string().uuid()).min(1).max(2000),
+    includeQuantities: z.boolean().default(false),
+  }).safeParse(input);
+  if (!parsed.success || parsed.data.fromStoreId === parsed.data.toStoreId) {
+    return { ok: false, error: tr("errors.invalidSelection") };
+  }
+  const { fromStoreId, toStoreId, itemIds, includeQuantities } = parsed.data;
+  const supabase = await createClient();
+  const [{ data: source }, { data: target }] = await Promise.all([
+    supabase.from("items").select("*").eq("store_id", fromStoreId).eq("archived", false).in("id", itemIds),
+    supabase.from("items").select("name, size, color, sku").eq("store_id", toStoreId).eq("archived", false),
+  ]);
+  if (!source?.length) return { ok: false, error: tr("errors.invalidSelection") };
+  const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+  const keyOf = (r: { name: string; size?: string | null; color?: string | null }) =>
+    [norm(r.name), norm(r.size), norm(r.color)].join("|");
+  const taken = new Set((target ?? []).map(keyOf));
+  const takenSkus = new Set((target ?? []).map((r) => norm(r.sku)).filter(Boolean));
+  const fresh = source.filter((r) => !taken.has(keyOf(r)));
+  const skipped = source.length - fresh.length;
+  if (!fresh.length) return { ok: true, data: { copied: 0, skipped }, message: tr("stores.copySkipped", { count: skipped }) };
+  const rows = fresh.map((r) => {
+    const rest = { ...(r as Record<string, unknown>) };
+    delete rest.id; delete rest.created_at; delete rest.updated_at;
+    return {
+      ...rest,
+      business_id: owner.business_id,
+      store_id: toStoreId,
+      quantity: includeQuantities ? (r.quantity as number) : 0,
+      // A code already used in the target store would clash; leave it blank.
+      sku: r.sku && takenSkus.has(norm(r.sku as string)) ? null : r.sku,
+      archived: false,
+    };
+  });
+  const { error } = await supabase.from("items").insert(rows);
+  if (error) return { ok: false, error: friendlyError(error, tr) };
+  revalidatePath("/inventory");
+  revalidatePath("/stores", "layout");
+  revalidatePath("/dashboard");
+  return { ok: true, data: { copied: rows.length, skipped } };
+}
+
 // Failures are recorded in the developer error log (see src/lib/error-log.ts).
 export const createStore = logged("createStore", createStoreImpl);
 export const updateStore = logged("updateStore", updateStoreImpl);
 export const finishSetup = logged("finishSetup", finishSetupImpl);
 export const reopenSetup = logged("reopenSetup", reopenSetupImpl);
 export const setStoreMembers = logged("setStoreMembers", setStoreMembersImpl);
+export const listStores = logged("listStores", listStoresImpl);
+export const listStoreItems = logged("listStoreItems", listStoreItemsImpl);
+export const copyInventory = logged("copyInventory", copyInventoryImpl);

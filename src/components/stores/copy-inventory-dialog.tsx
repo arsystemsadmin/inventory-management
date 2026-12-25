@@ -69,7 +69,6 @@ export function CopyInventoryDialog({
     if (!open) return;
     setQ("");
     setIncludeQuantities(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, target?.id]);
 
   // Default source: the first (main) store, once the list has loaded.

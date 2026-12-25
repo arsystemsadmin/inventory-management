@@ -95,6 +95,7 @@ const en = {
     addToStores: "Add to stores",
     addToStoresNote: "Same product in every store you pick, each with its own stock. Quantity is per size; leave empty to use the size quantities below.",
     addToStoresQty: "Qty each",
+    storesLabel: "Stores", currentStore: "current", notAdded: "not added",
   },
   setup: {
     lockedNote: "Inventory locked. Employees can sell and add stock; edits and removals need your approval.",

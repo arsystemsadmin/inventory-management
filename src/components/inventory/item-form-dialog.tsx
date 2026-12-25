@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Minus, Plus } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { TagPicker } from "./tag-picker";
 import { tagKey } from "@/lib/tags";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -54,6 +55,8 @@ export function ItemFormDialog({
   // New product: which stores carry it, each with its own starting quantity
   // (per size; empty = the size quantities below). Shared catalog, per-store stock.
   const [storePicks, setStorePicks] = useState<Record<string, { on: boolean; qty: string }>>({});
+  // Store picker starts collapsed to one summary row; tap to expand.
+  const [storesOpen, setStoresOpen] = useState(false);
   const [reason, setReason] = useState("");
   const [sizes, setSizes] = useState<SizeRow[]>([]);
   const [imagePath, setImagePath] = useState<string | null>(null);
@@ -75,6 +78,7 @@ export function ItemFormDialog({
     setSizes([]);
     setShowErrors(false);
     setConfirmZero(false);
+    setStoresOpen(false);
     setTags(item?.tags ?? []);
     if (item) {
       setStoreId(item.store_id);
@@ -180,6 +184,7 @@ export function ItemFormDialog({
         ? stores.filter((st) => storePicks[st.id]?.on)
         : [];
       if (mode === "new" && stores.length > 1 && picked.length === 0) {
+        setStoresOpen(true);
         toast.error(t("stores.addToStores"));
         return;
       }
@@ -209,6 +214,28 @@ export function ItemFormDialog({
     });
   };
 
+  // Collapsed store-picker summary: "Dizengoff (current) — 5" for the active
+  // store alone, "Dizengoff · Jaffa — 5 + 2" once more stores are picked.
+  // Numbers are total starting units per store (per-size qty × sizes, or the
+  // size quantities when no store quantity is set).
+  const activeStoreId = defaultStoreId ?? stores[0]?.id ?? "";
+  const pickedStores = stores.filter((st) => storePicks[st.id]?.on);
+  const storeUnits = (st: StoreOpt) => {
+    const qty = storePicks[st.id]?.qty.trim();
+    if (qty) return Number(qty) * Math.max(sizes.length, 1);
+    return sizes.reduce((sum, r) => sum + Number(r.qty || 0), 0);
+  };
+  const storesSummary = pickedStores.length === 0
+    ? t("stores.addToStores")
+    : pickedStores.map((st) =>
+        pickedStores.length === 1 && st.id === activeStoreId
+          ? `${st.name} (${t("stores.currentStore")})`
+          : st.name,
+      ).join(" · ")
+      + (sizes.length || pickedStores.some((st) => storePicks[st.id]?.qty.trim())
+        ? ` — ${pickedStores.map(storeUnits).join(" + ")}`
+        : "");
+
   const title = mode === "edit"
     ? t("form.editTitle", { name: `${item!.name}${names.variant(item!.size, item!.color) ? ` · ${names.variant(item!.size, item!.color)}` : ""}` })
     : mode === "variations" ? t("form.addVariationsTitle", { name: product!.name }) : t("inventory.addProduct");
@@ -228,33 +255,87 @@ export function ItemFormDialog({
         </DialogHeader>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); submit(false); }}>
           {mode === "new" && stores.length > 1 && (
-            <div className="grid gap-1.5">
-              <Label>{t("stores.addToStores")}</Label>
-              <p className="text-xs text-muted-foreground">{t("stores.addToStoresNote")}</p>
-              <ul className="overflow-hidden rounded-xl border">
-                {stores.map((st) => {
-                  const pick = storePicks[st.id] ?? { on: false, qty: "" };
-                  return (
-                    <li key={st.id} className="flex min-h-12 items-center gap-3 border-b px-3 py-1.5 last:border-b-0">
-                      <input
-                        type="checkbox" checked={pick.on} aria-label={st.name}
-                        className="size-5 shrink-0 accent-primary"
-                        onChange={(e) => {
-                          setStorePicks((p) => ({ ...p, [st.id]: { ...pick, on: e.target.checked } }));
-                          if (e.target.checked) setStoreId(st.id);
-                        }}
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-medium">{st.name}</span>
-                      <Input
-                        inputMode="numeric" value={pick.qty} disabled={!pick.on}
-                        placeholder={t("stores.addToStoresQty")} aria-label={`${st.name} ${t("stores.addToStoresQty")}`}
-                        className="h-10 w-24 shrink-0 text-center"
-                        onChange={(e) => setStorePicks((p) => ({ ...p, [st.id]: { ...pick, qty: e.target.value.replace(/[^0-9]/g, "") } }))}
-                      />
-                    </li>
-                  );
-                })}
-              </ul>
+            <div className="overflow-hidden rounded-xl border bg-card">
+              <button
+                type="button" aria-expanded={storesOpen}
+                className="flex min-h-12 w-full items-center gap-2.5 px-3.5 py-3 text-start"
+                onClick={() => setStoresOpen((o) => !o)}
+              >
+                <span className="shrink-0 text-xs font-bold tracking-wide text-brand-olive uppercase">
+                  {t("stores.storesLabel")}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-[0.9375rem] font-semibold">{storesSummary}</span>
+                <ChevronDown aria-hidden strokeWidth={1.5}
+                  className={cn("size-5 shrink-0 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none",
+                    storesOpen && "rotate-180")} />
+              </button>
+              <div aria-hidden={!storesOpen}
+                className={cn("grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
+                  storesOpen ? "[grid-template-rows:1fr]" : "[grid-template-rows:0fr]")}>
+                <div className="min-h-0 overflow-hidden" inert={!storesOpen}>
+                  <div className="border-t px-3.5 pt-2 pb-1.5">
+                    <p className="pb-1 text-xs text-muted-foreground">{t("stores.addToStoresNote")}</p>
+                    <ul>
+                      {stores.map((st) => {
+                        const pick = storePicks[st.id] ?? { on: false, qty: "" };
+                        const setQty = (qty: string) =>
+                          setStorePicks((p) => ({ ...p, [st.id]: { ...pick, qty } }));
+                        const step = (delta: number) => {
+                          const base = pick.qty.trim() !== ""
+                            ? Number(pick.qty)
+                            : sizes.length === 1 ? Number(sizes[0].qty || 0) : 0;
+                          setQty(String(Math.max(0, base + delta)));
+                        };
+                        return (
+                          <li key={st.id} className="flex min-h-12 items-center gap-2.5 border-b py-1.5 last:border-b-0">
+                            <input
+                              type="checkbox" checked={pick.on} aria-label={st.name}
+                              className="size-6 shrink-0 accent-brand-green-deep"
+                              onChange={(e) => {
+                                setStorePicks((p) => ({ ...p, [st.id]: { ...pick, on: e.target.checked } }));
+                                if (e.target.checked) setStoreId(st.id);
+                              }}
+                            />
+                            <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                              <span className="truncate text-[0.9375rem] font-medium">{st.name}</span>
+                              {st.id === activeStoreId && (
+                                <span className="shrink-0 rounded-full bg-brand-mint px-2 py-0.5 text-[0.6875rem] font-bold text-brand-green-deep">
+                                  {t("stores.currentStore")}
+                                </span>
+                              )}
+                            </span>
+                            {pick.on ? (
+                              <span className="flex shrink-0 items-center gap-0.5 rounded-[0.625rem] bg-brand-sand/60 p-[3px]">
+                                <button type="button" aria-label={`${st.name} −`}
+                                  className="flex size-[30px] items-center justify-center rounded-lg bg-card font-bold text-brand-green-deep"
+                                  onClick={() => step(-1)}>
+                                  <Minus className="size-4" strokeWidth={2} />
+                                </button>
+                                <input
+                                  inputMode="numeric" value={pick.qty}
+                                  placeholder={sizes.length === 1 && sizes[0].qty ? sizes[0].qty : t("stores.catalogQty")}
+                                  aria-label={`${st.name} ${t("stores.addToStoresQty")}`}
+                                  className="h-[30px] w-11 bg-transparent text-center text-[0.9375rem] font-bold tabular-nums outline-none placeholder:text-[0.6875rem] placeholder:font-medium placeholder:text-muted-foreground"
+                                  onChange={(e) => setQty(e.target.value.replace(/[^0-9]/g, ""))}
+                                />
+                                <button type="button" aria-label={`${st.name} +`}
+                                  className="flex size-[30px] items-center justify-center rounded-lg bg-card font-bold text-brand-green-deep"
+                                  onClick={() => step(1)}>
+                                  <Plus className="size-4" strokeWidth={2} />
+                                </button>
+                              </span>
+                            ) : (
+                              <span className="shrink-0 pe-1.5 text-[0.8125rem] text-muted-foreground">
+                                {t("stores.notAdded")}
+                              </span>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </div>
+                </div>
+              </div>
             </div>
           )}
           {mode === "new" && (

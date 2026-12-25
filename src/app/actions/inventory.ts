@@ -244,8 +244,15 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
  * Edits a whole product: applies the same changes (name, category, photo,
  * price…) to every variation. Each variation goes through saveItemEdit, so
  * setup-lock approval rules apply exactly as for single edits.
+ *
+ * Photo scope: with photoScope "product" the new product photo is saved on
+ * the one variation the product photo is read from (photoItemId), so each
+ * variation keeps its own photo. "all" (the default) writes it everywhere.
  */
-async function saveProductEditImpl(input: { storeId: string; name: string; changes: unknown; reason?: string }): Promise<ActionResult> {
+async function saveProductEditImpl(input: {
+  storeId: string; name: string; changes: unknown; reason?: string;
+  photoScope?: "product" | "all"; photoItemId?: string;
+}): Promise<ActionResult> {
   const tr = await getTr();
   const parsed = z.object({ storeId: uuid, name: z.string().trim().min(1).max(200) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: tr("errors.invalidProduct") };
@@ -253,9 +260,16 @@ async function saveProductEditImpl(input: { storeId: string; name: string; chang
   const { data } = await supabase.from("items").select("id, name").eq("store_id", parsed.data.storeId).eq("archived", false);
   const ids = (data ?? []).filter((r) => r.name.trim().toLowerCase() === parsed.data.name.toLowerCase()).map((r) => r.id);
   if (!ids.length) return { ok: false, error: tr("errors.productNotFound") };
+  const changes = (input.changes ?? {}) as Record<string, unknown>;
+  const productPhotoOnly = input.photoScope === "product" && "image_path" in changes
+    && !!input.photoItemId && ids.includes(input.photoItemId);
   let requested = false;
   for (const itemId of ids) {
-    const res = await saveItemEditImpl({ itemId, changes: input.changes, reason: input.reason });
+    // Product-photo-only: every other variation keeps its own photo.
+    const rest = { ...changes }; delete rest.image_path;
+    const itemChanges = productPhotoOnly && itemId !== input.photoItemId ? rest : changes;
+    if (!Object.keys(itemChanges).length) continue;
+    const res = await saveItemEditImpl({ itemId, changes: itemChanges, reason: input.reason });
     if (!res.ok) return res;
     if (res.data === "requested") requested = true;
   }

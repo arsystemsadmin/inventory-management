@@ -125,6 +125,8 @@ export function HeroProof() {
     }`;
 
   return (
+    <div>
+      <p className="mono mb-2 text-sm font-medium text-[var(--green)]">{t("landing.sample.tryIt")}</p>
     <div className="grid gap-4 lg:grid-cols-2">
       {/* Sell card */}
       <div className="overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--surface)]">
@@ -191,12 +193,20 @@ export function HeroProof() {
         {capped && <p className="mt-2 text-sm font-medium text-[var(--olive)]">{t("landing.sample.onlyLeft", { count: left })}</p>}
 
         <button type="button" onClick={confirm} disabled={left === 0}
-          className="mt-5 min-h-12 w-full rounded-lg bg-[var(--green)] px-4 text-base font-semibold text-white transition-colors hover:bg-[var(--green-deep)] disabled:cursor-not-allowed disabled:bg-[var(--line)] disabled:text-[var(--muted)]">
+          className="mt-5 min-h-12 w-full rounded-lg bg-[var(--ink)] px-4 text-base font-semibold text-white transition-colors hover:bg-[var(--deep)] disabled:cursor-not-allowed disabled:bg-[var(--line)] disabled:text-[var(--muted)]">
           {left === 0 ? t("landing.sample.out") : t("landing.sample.confirm", { label: `${qty} × ${label}` })}
         </button>
 
         <div aria-live="polite">
           {message && <p className="mt-3 rounded-lg bg-[var(--green-soft)] px-4 py-3 text-base font-medium text-[var(--deep)]">{message}</p>}
+        </div>
+
+        {/* Mobile payoff strip: the ledger sits below the fold on phones, so
+            mirror Today + last sale inside the sell card below lg. */}
+        <div aria-live="polite" className="mt-3 flex flex-wrap items-baseline gap-x-3 gap-y-1 rounded-lg bg-[var(--deep)] px-4 py-3 text-white lg:hidden">
+          <span className="text-sm text-white/70">{t("landing.ledger.today")}</span>
+          <span className="tnum text-xl font-semibold">{fmt(today)}</span>
+          <span className="text-sm text-white/70">{t("landing.sample.lastSale")}: {feed[0].label} · <span className="tnum">{fmt(feed[0].amount)}</span></span>
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-3">
@@ -211,7 +221,7 @@ export function HeroProof() {
       {/* Owner ledger */}
       <div className="rounded-lg bg-[var(--deep)] p-6 text-white sm:p-8">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 className="text-3xl font-semibold">{t("landing.ledger.title")}</h3>
+          <h3 className="text-3xl font-semibold text-white">{t("landing.ledger.title")}</h3>
           <span className="mono inline-flex items-center gap-1.5 text-sm text-white/70">
             <span className="size-2.5 rounded-full bg-[var(--yellow)]" /> {t("landing.ledger.live")}
           </span>
@@ -232,7 +242,7 @@ export function HeroProof() {
         </dl>
         <p className="mt-3 text-sm text-white/70">{t("landing.ledger.wages")}: <span className="tnum text-lg font-semibold text-white">{fmt(1240)}</span></p>
 
-        <h4 className="mt-6 text-base font-semibold">{t("dashboard.salesByStore")}</h4>
+        <h4 className="mt-6 text-base font-semibold text-white">{t("dashboard.salesByStore")}</h4>
         <ul className="mt-2 grid gap-2">
           {stores.map((s) => (
             <li key={s.name}>
@@ -249,7 +259,7 @@ export function HeroProof() {
 
         <div className="mt-6 grid gap-6 sm:grid-cols-2">
           <div>
-            <h4 className="text-base font-semibold">{t("landing.ledger.feed")}</h4>
+            <h4 className="text-base font-semibold text-white">{t("landing.ledger.feed")}</h4>
             <ul className="mt-2 divide-y divide-white/15 border-y border-white/15">
               {feed.map((f, i) => (
                 <li key={`${f.label}-${i}`} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
@@ -260,7 +270,7 @@ export function HeroProof() {
             </ul>
           </div>
           <div>
-            <h4 className="text-base font-semibold">{t("landing.ledger.restock")}</h4>
+            <h4 className="text-base font-semibold text-white">{t("landing.ledger.restock")}</h4>
             <ul className="mt-2 divide-y divide-white/15 border-y border-white/15">
               {restock.slice(0, 5).map((r) => (
                 <li key={r.name} className="flex items-baseline justify-between gap-3 py-2.5 text-sm">
@@ -274,6 +284,7 @@ export function HeroProof() {
           </div>
         </div>
       </div>
+    </div>
     </div>
   );
 }

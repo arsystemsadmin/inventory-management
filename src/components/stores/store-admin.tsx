@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { Lock, LockOpen, Pencil, Users } from "lucide-react";
+import { CopyPlus, Lock, LockOpen, Pencil, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AlertDialog } from "@astryxdesign/core/AlertDialog";
 import { Banner } from "@astryxdesign/core/Banner";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { StoreFormDialog } from "./store-form-dialog";
+import { CopyInventoryDialog } from "./copy-inventory-dialog";
 import { SetupToggle } from "./setup-toggle";
 import type { Store } from "@/lib/types";
 import { useT } from "@/i18n/client";
@@ -82,6 +83,7 @@ export function StoreOwnerActions({
   memberIds: string[];
 }) {
   const [editOpen, setEditOpen] = useState(false);
+  const [copyOpen, setCopyOpen] = useState(false);
   const [staffOpen, setStaffOpen] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set(memberIds));
   const [pending, startTransition] = useTransition();
@@ -97,6 +99,15 @@ export function StoreOwnerActions({
   return (
     <div className="flex flex-wrap gap-2">
       <Button variant="outline" onClick={() => setEditOpen(true)}><Pencil strokeWidth={1.5} /> {t("common.edit")}</Button>
+      <Button variant="outline" onClick={() => setCopyOpen(true)}>
+        <CopyPlus strokeWidth={1.5} /> {t("stores.copyInventory")}
+      </Button>
+      <CopyInventoryDialog
+        open={copyOpen}
+        onClose={() => setCopyOpen(false)}
+        target={{ id: store.id, name: store.name }}
+        stores={[]}
+      />
       <Button variant="outline" onClick={() => { setSelected(new Set(memberIds)); setStaffOpen(true); }}>
         <Users strokeWidth={1.5} /> {t("stores.staff", { count: memberIds.length })}
       </Button>

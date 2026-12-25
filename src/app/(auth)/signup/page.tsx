@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { Suspense, useActionState, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { planById } from "@/lib/plans";
 import { Banner } from "@astryxdesign/core/Banner";
 import { Building2, Lock, Mail, User } from "lucide-react";
 import { signup } from "@/app/actions/auth";
@@ -17,6 +18,24 @@ import { isDemoMode } from "@/lib/mode";
 import { useT } from "@/i18n/client";
 
 type Fields = { business_name: string; full_name: string; email: string; password: string };
+
+function ChosenPlan() {
+  const t = useT();
+  const plan = planById(useSearchParams().get("plan"));
+  if (!plan || plan.id === "test") return null;
+  const limits = [
+    plan.stores === null ? t("plans.unlimitedStalls") : t("plans.stalls", { count: plan.stores }),
+    plan.employees === null ? t("plans.unlimitedStaff") : t("plans.staff", { count: plan.employees }),
+  ].join(" · ");
+  return (
+    <p className="mt-3 rounded-lg border border-brand-olive/40 bg-brand-pale px-4 py-3 text-sm">
+      <span className="font-semibold">{t("auth.yourPlan")}: {t(`plans.name_${plan.id}`)}</span>
+      <span className="tnum"> · ₪{plan.priceIls} / {t("plans.month")}</span>
+      <span className="block text-muted-foreground">{limits}</span>
+      <span className="mt-1 block text-muted-foreground">{t("auth.foundingEcho")}</span>
+    </p>
+  );
+}
 
 export default function SignupPage() {
   const router = useRouter();
@@ -52,6 +71,9 @@ export default function SignupPage() {
   return (
     <div>
       <h1 className="text-[26px] leading-[1.1] font-semibold tracking-[-0.02em]">{t("auth.createBusiness")}</h1>
+      <Suspense fallback={null}>
+        <ChosenPlan />
+      </Suspense>
       <form action={action} onSubmit={guard} className="mt-2">
         {state?.error && (
           <div className="mt-4">

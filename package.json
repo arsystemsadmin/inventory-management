@@ -20,7 +20,8 @@
     "cf:deploy:wip": "opennextjs-cloudflare deploy --env wip",
     "pages:build:wip": "bash scripts/build-pages-wip.sh",
     "pages:build:demo": "bash scripts/build-pages-demo.sh",
-    "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs"
+    "astryx": "node node_modules/@astryxdesign/cli/clients/cli/bin/astryx.mjs",
+    "pages:build": "bash scripts/build-pages-prod.sh"
   },
   "dependencies": {
     "@astryxdesign/core": "^0.7.28",

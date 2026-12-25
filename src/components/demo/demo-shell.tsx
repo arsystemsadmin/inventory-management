@@ -115,7 +115,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
             />
           }
           banner={isPitchDemo ? <PitchBar /> : (
-            <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs text-amber-900">
+            <div className="border-b border-brand-yellow/50 bg-brand-pale px-4 py-1.5 text-center text-xs text-brand-olive">
               {tClient("demo.banner")}
             </div>
           )}

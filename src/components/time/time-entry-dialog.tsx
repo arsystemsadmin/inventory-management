@@ -148,7 +148,7 @@ export function PayrollEntries({
                 <div className="min-w-0 flex-1">
                   <div className="font-medium">
                     {personName.get(e.profile_id)} <span className="font-normal text-muted-foreground">· {storeName.get(e.store_id)}</span>
-                    {e.is_open && <span className="ms-2 rounded bg-amber-100 px-1.5 text-xs font-semibold text-amber-800">{t("time.open")}</span>}
+                    {e.is_open && <span className="ms-2 rounded bg-brand-pale px-1.5 text-xs font-semibold text-brand-olive">{t("time.open")}</span>}
                   </div>
                   <div className="text-xs text-muted-foreground" suppressHydrationWarning>
                     {fmt(e.clock_in)} – {e.clock_out ? fmt(e.clock_out) : t("time.stillClockedIn")}

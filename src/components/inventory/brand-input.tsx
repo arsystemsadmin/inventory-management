@@ -30,8 +30,8 @@ export function BrandInput({ id, value, onChange, brands, placeholder, className
             const on = value.trim().toLowerCase() === b.toLowerCase();
             return (
               <button key={b} type="button" aria-pressed={on} onClick={() => onChange(on ? "" : b)}
-                className={cn("min-h-9 rounded-full border px-3 text-sm active:scale-95",
-                  on ? "border-foreground bg-foreground text-background" : "bg-background hover:bg-muted")}>
+                className={cn("min-h-11 rounded-md border px-3 text-sm font-medium",
+                  on ? "border-brand-olive/50 bg-brand-yellow text-brand-deep" : "bg-card hover:bg-muted")}>
                 <bdi>{b}</bdi>
               </button>
             );

@@ -2,6 +2,7 @@
 
 import { useActiveStore } from "@/lib/active-store";
 import { useState, useTransition } from "react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
@@ -20,11 +21,18 @@ export function ClockControls({ isOpen, stores }: { isOpen: boolean; stores: { i
       if (res.ok) toast.success(res.message); else toast.error(res.error);
     });
 
+  // The label stays put while pending: a spinner joins it instead of
+  // replacing it, so the button keeps its accessible name.
+  const spinner = <Loader2 className="size-5 animate-spin" strokeWidth={1.5} aria-hidden />;
+
   if (isOpen) {
     return (
-      <Button size="xl" variant="destructive" className="w-full" disabled={pending} onClick={() => run(actions.clockOut)}>
-        {pending ? "…" : t("time.clockOut")}
-      </Button>
+      <div aria-busy={pending || undefined}>
+        <Button size="xl" variant="destructive" className="w-full" disabled={pending} onClick={() => run(actions.clockOut)}>
+          {pending ? spinner : null}
+          {t("time.clockOut")}
+        </Button>
+      </div>
     );
   }
   if (stores.length === 0) return <p className="text-sm text-muted-foreground">{t("clock.noStores")}</p>;
@@ -35,9 +43,12 @@ export function ClockControls({ isOpen, stores }: { isOpen: boolean; stores: { i
           {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </NativeSelect>
       )}
-      <Button size="xl" variant="success" className="w-full" disabled={pending || !storeId} onClick={() => run(() => actions.clockIn(storeId))}>
-        {pending ? "…" : stores.length === 1 ? t("clock.clockInAt", { store: stores[0].name }) : t("time.clockIn")}
-      </Button>
+      <div aria-busy={pending || undefined}>
+        <Button size="xl" variant="success" className="w-full" disabled={pending || !storeId} onClick={() => run(() => actions.clockIn(storeId))}>
+          {pending ? spinner : null}
+          {stores.length === 1 ? t("clock.clockInAt", { store: stores[0].name }) : t("time.clockIn")}
+        </Button>
+      </div>
     </div>
   );
 }

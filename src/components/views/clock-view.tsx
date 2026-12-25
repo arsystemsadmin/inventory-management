@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ShiftReceiptDialog } from "@/components/time/shift-receipt-dialog";
 import { LocalTime } from "@/components/local-time";
 import { ClockControls } from "@/components/time/clock-controls";
@@ -44,54 +43,55 @@ export function ClockView({
   const weekMinutes = list.reduce((n, s) => n + Number(s.worked_minutes), 0);
   const weekCents = list.reduce((n, s) => n + Number(s.amount_cents), 0);
 
+  const stat = (label: string, value: string) => (
+    <div className="min-w-0 px-2 py-3">
+      <div className="text-xs break-words text-muted-foreground">{label}</div>
+      <div className="font-semibold break-words tabular-nums">{value}</div>
+    </div>
+  );
+
   return (
     <div className="mx-auto grid w-full max-w-md gap-4">
       <h1 className="text-2xl font-semibold">{t("nav.clock")}</h1>
-      <Card className={open ? "border-emerald-300 bg-emerald-50/50" : ""}>
-        <CardHeader>
-          <CardTitle>{open ? t("clock.onShiftAt", { store: storeName.get(open.store_id) ?? "" }) : t("clock.clockedOut")}</CardTitle>
-        </CardHeader>
-        <CardContent className="grid gap-4">
-          {open && (
-            <div className="grid grid-cols-2 gap-3 text-center">
-              <div className="rounded-lg bg-background p-3 border">
-                <div className="text-xs text-muted-foreground">{t("clock.timeOnShift")}</div>
-                <div className="text-xl font-semibold">{formatMinutes(Number(open.worked_minutes))}</div>
-                <div className="text-xs text-muted-foreground">{t("clock.since")} <LocalTime iso={open.clock_in} mode="time" /></div>
-              </div>
-              <div className="rounded-lg bg-background p-3 border">
-                <div className="text-xs text-muted-foreground">{t("clock.earnedThisShift")}</div>
-                <div className="text-xl font-semibold">{formatMoney(Number(open.amount_cents))}</div>
-                <div className="text-xs text-muted-foreground">{t("clock.atRate", { rate: formatMoney(open.hourly_rate_cents_snapshot) })}</div>
-              </div>
+      <section className="grid gap-4 rounded-lg border border-border bg-card px-4 py-4">
+        <h2 className="text-lg font-semibold break-words">
+          {open ? t("clock.onShiftAt", { store: storeName.get(open.store_id) ?? "" }) : t("clock.clockedOut")}
+        </h2>
+        {open && (
+          <div className="grid gap-1 text-center">
+            <div className="text-sm text-muted-foreground">{t("clock.earnedThisShift")}</div>
+            <div className="text-4xl font-semibold tabular-nums">{formatMoney(Number(open.amount_cents))}</div>
+            <div className="text-sm tabular-nums">
+              {formatMinutes(Number(open.worked_minutes))} · {t("clock.since")} <LocalTime iso={open.clock_in} mode="time" />
             </div>
-          )}
-          <ClockControls isOpen={!!open} stores={stores} />
-          <p className="text-center text-xs text-muted-foreground">
-            {t("clock.updated")} <LocalTime iso={asOf} mode="time" /> · {t("clock.refreshNote")}
-          </p>
-        </CardContent>
-      </Card>
+            <div className="text-sm text-muted-foreground tabular-nums">{t("clock.atRate", { rate: formatMoney(open.hourly_rate_cents_snapshot) })}</div>
+          </div>
+        )}
+        <ClockControls isOpen={!!open} stores={stores} />
+        <p className="text-center text-sm text-muted-foreground">
+          {t("clock.updated")} <LocalTime iso={asOf} mode="time" /> · {t("clock.refreshNote")}
+        </p>
+      </section>
 
-      <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">{t("clock.myRate")}</div><div className="font-semibold">{rateCents != null ? t("common.perHour", { rate: formatMoney(rateCents) }) : "—"}</div></div>
-        <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">{month ? t("clock.hoursIn") : t("clock.hoursThisWeek")}</div><div className="font-semibold">{formatMinutes(weekMinutes)}</div></div>
-        <div className="rounded-lg border p-3"><div className="text-xs text-muted-foreground">{month ? t("clock.earnedIn") : t("clock.earnedThisWeek")}</div><div className="font-semibold">{formatMoney(weekCents)}</div></div>
+      <div className="grid grid-cols-3 divide-x divide-border rounded-lg border border-border bg-card text-center">
+        {stat(t("clock.myRate"), rateCents != null ? t("common.perHour", { rate: formatMoney(rateCents) }) : "—")}
+        {stat(month ? t("clock.hoursIn") : t("clock.hoursThisWeek"), formatMinutes(weekMinutes))}
+        {stat(month ? t("clock.earnedIn") : t("clock.earnedThisWeek"), formatMoney(weekCents))}
       </div>
 
       <section className="grid gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-semibold">{month ? t("clock.shiftsIn", { month: monthLabel(month) }) : t("clock.thisWeeksShifts")}</h2>
+          <h2 className="text-base font-semibold">{month ? t("clock.shiftsIn", { month: monthLabel(month) }) : t("clock.thisWeeksShifts")}</h2>
           {month ? (
             <div className="flex items-center gap-1">
               <Button asChild variant="ghost" size="icon" aria-label={monthLabel(nextYm(month, -1))}>
-                <Link href={`/clock?month=${nextYm(month, -1)}`}><ChevronLeft className="rtl:rotate-180" /></Link>
+                <Link href={`/clock?month=${nextYm(month, -1)}`}><ChevronLeft className="size-5 rtl:rotate-180" strokeWidth={1.5} /></Link>
               </Button>
               {month < currentMonth ? (
                 <Button asChild variant="ghost" size="icon" aria-label={monthLabel(nextYm(month))}>
-                  <Link href={`/clock?month=${nextYm(month)}`}><ChevronRight className="rtl:rotate-180" /></Link>
+                  <Link href={`/clock?month=${nextYm(month)}`}><ChevronRight className="size-5 rtl:rotate-180" strokeWidth={1.5} /></Link>
                 </Button>
-              ) : <span className="size-9" />}
+              ) : <span className="size-11" />}
             </div>
           ) : (
             <Button asChild variant="link" size="sm" className="px-0">
@@ -100,38 +100,38 @@ export function ClockView({
           )}
         </div>
         {month && (
-          <Link href="/clock" className="text-sm text-primary underline-offset-4 hover:underline">{t("clock.backToWeek")}</Link>
+          <Link href="/clock" className="inline-flex min-h-11 w-fit items-center text-sm font-medium text-primary underline-offset-4 hover:underline">{t("clock.backToWeek")}</Link>
         )}
         {list.length === 0 ? <p className="text-sm text-muted-foreground">{month ? t("clock.noShiftsMonth") : t("clock.noShifts")}</p> : (
           <>
-            {closed.length > 0 && <p className="text-xs text-muted-foreground">{t("clock.tapForReceipt")}</p>}
-            <ul className="divide-y rounded-lg border text-sm">
+            {closed.length > 0 && <p className="text-sm text-muted-foreground">{t("clock.tapForReceipt")}</p>}
+            <ul className="divide-y divide-border rounded-lg border border-border bg-card text-sm">
               {list.map((s) => {
                 const body = (
                   <>
                     <div className="min-w-0">
-                      <div className="font-medium"><LocalTime iso={s.clock_in} mode="date" /> · {storeName.get(s.store_id) ?? ""}</div>
-                      <div className="text-xs text-muted-foreground">
-                        <LocalTime iso={s.clock_in} mode="time" /> – {s.clock_out ? <LocalTime iso={s.clock_out} mode="time" /> : <span className="text-emerald-700 font-medium">{t("clock.now")}</span>}
+                      <div className="font-medium break-words"><LocalTime iso={s.clock_in} mode="date" /> · <bdi>{storeName.get(s.store_id) ?? ""}</bdi></div>
+                      <div className="text-sm text-muted-foreground tabular-nums">
+                        <LocalTime iso={s.clock_in} mode="time" /> – {s.clock_out ? <LocalTime iso={s.clock_out} mode="time" /> : <span className="font-medium text-primary">{t("clock.now")}</span>}
                       </div>
                     </div>
-                    <div className="flex items-center gap-3">
+                    <div className="flex shrink-0 items-center gap-3">
                       <div className="text-end">
-                        <div className="font-semibold">{formatMoney(Number(s.amount_cents))}</div>
-                        <div className="text-xs text-muted-foreground">{formatMinutes(Number(s.worked_minutes))}</div>
+                        <div className="font-semibold tabular-nums">{formatMoney(Number(s.amount_cents))}</div>
+                        <div className="text-sm text-muted-foreground tabular-nums">{formatMinutes(Number(s.worked_minutes))}</div>
                       </div>
-                      {!s.is_open && <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
+                      {!s.is_open && <FileText className="size-5 shrink-0 text-muted-foreground" strokeWidth={1.5} aria-hidden />}
                     </div>
                   </>
                 );
                 return (
                   <li key={s.id}>
                     {s.is_open ? (
-                      <div className="flex items-center justify-between gap-2 px-3 py-2">{body}</div>
+                      <div className="flex min-h-11 items-center justify-between gap-2 px-4 py-2.5">{body}</div>
                     ) : (
                       <button type="button" onClick={() => openReceipt([s.id])}
                         aria-label={`${t("shiftReceipt.receipt")}: ${new Date(s.clock_in).toLocaleDateString(locale)}`}
-                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-start hover:bg-muted/50">
+                        className="flex min-h-11 w-full items-center justify-between gap-2 px-4 py-2.5 text-start outline-none transition-colors hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset">
                         {body}
                       </button>
                     )}
@@ -140,8 +140,8 @@ export function ClockView({
               })}
             </ul>
             {closed.length > 1 && (
-              <Button variant="outline" onClick={() => openReceipt()}>
-                <FileText /> {t("shiftReceipt.allShifts", { count: closed.length })}
+              <Button variant="outline" size="lg" onClick={() => openReceipt()}>
+                <FileText className="size-5" strokeWidth={1.5} aria-hidden /> {t("shiftReceipt.allShifts", { count: closed.length })}
               </Button>
             )}
           </>

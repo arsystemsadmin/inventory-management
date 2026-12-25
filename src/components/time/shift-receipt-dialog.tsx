@@ -94,7 +94,7 @@ export function ShiftReceiptDialog({ data, onClose }: { data: ShiftReceiptData |
         <div className="flex min-h-48 items-center justify-center rounded-lg border bg-muted/40 p-2">
           {preview
             // eslint-disable-next-line @next/next/no-img-element -- local blob URL of the drawn receipt
-            ? <img src={preview} alt={t("shiftReceipt.title")} className="w-full rounded bg-white shadow-sm" />
+            ? <img src={preview} alt={t("shiftReceipt.title")} className="w-full rounded-md border bg-white" />
             : <span className="text-sm text-muted-foreground">{t("common.loading")}</span>}
         </div>
       </DialogContent>

@@ -30,6 +30,9 @@ export function ProductEditDialog({
   const [uploading, setUploading] = useState(false);
   const [f, setF] = useState({ name: "", category: "", price: "", cost: "", threshold: "" });
   const [imagePath, setImagePath] = useState<string | null>(null);
+  // Default: a new photo changes the product photo only, so each variation
+  // keeps its own picture. "all" writes the photo to every variation.
+  const [photoScope, setPhotoScope] = useState<"product" | "all">("product");
   const [reason, setReason] = useState("");
   const [confirmZero, setConfirmZero] = useState(false);
   const t = useT();
@@ -46,6 +49,7 @@ export function ProductEditDialog({
       threshold: product.variants.every((v) => v.low_stock_threshold === base.low_stock_threshold) ? String(base.low_stock_threshold) : "",
     });
     setImagePath(product.image_path);
+    setPhotoScope("product");
     setReason("");
     setConfirmZero(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,7 +86,10 @@ export function ProductEditDialog({
     }
     if (!Object.keys(changes).length) { toast.error(t("errors.NO_CHANGES")); return; }
     startTransition(async () => {
-      const res = await actions.saveProductEdit({ storeId: product.store_id, name: product.name, changes, reason });
+      const res = await actions.saveProductEdit({
+        storeId: product.store_id, name: product.name, changes, reason,
+        photoScope, photoItemId: base.id,
+      });
       if (!res.ok) { toast.error(res.error); return; }
       toast.success(res.message);
       onClose();
@@ -105,6 +112,25 @@ export function ProductEditDialog({
             <Input id="p-name" value={f.name} onChange={set("name")} required maxLength={200} />
           </div>
           <PhotoField value={imagePath} onChange={setImagePath} businessId={base.business_id} storeId={product.store_id} onUploadingChange={setUploading} />
+          {product.variants.length > 1 && imagePath !== product.image_path && (
+            <fieldset className="grid gap-1.5">
+              <legend className="text-sm font-medium">{t("productEdit.photoScopeLabel")}</legend>
+              {([
+                ["product", t("productEdit.photoScopeProduct")],
+                ["all", t("productEdit.photoScopeAll")],
+              ] as const).map(([value, label]) => (
+                <label key={value} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-md border px-3 text-sm has-checked:border-primary has-checked:bg-brand-mint/40">
+                  <input
+                    type="radio" name="photo-scope" value={value}
+                    checked={photoScope === value}
+                    onChange={() => setPhotoScope(value)}
+                    className="size-4 shrink-0 accent-primary"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </fieldset>
+          )}
           <div className="grid gap-1.5">
             <Label htmlFor="p-category">{t("fields.category")}</Label>
             <Input id="p-category" list="p-category-options" value={f.category} onChange={set("category")} maxLength={100} />
@@ -126,7 +152,7 @@ export function ProductEditDialog({
           </div>
           <p className="text-xs text-muted-foreground">{t("productEdit.note")}</p>
           {confirmZero && (
-            <p role="alert" className="rounded-md border border-amber-300 bg-amber-50 p-2.5 text-sm text-amber-900">
+            <p role="alert" className="rounded-md border border-brand-yellow/70 bg-brand-pale p-2.5 text-sm text-brand-olive">
               {t("form.zeroPriceWarningAll")}
             </p>
           )}

@@ -2,8 +2,11 @@
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeftRight, Minus, Plus, Search, Trash2, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeftRight, Loader2, Minus, Plus, Search, Trash2, Undo2 } from "lucide-react";
 import { toast } from "sonner";
+import { Banner } from "@astryxdesign/core/Banner";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { Spinner } from "@astryxdesign/core/Spinner";
 import { useActions } from "@/lib/actions-context";
 import { formatMoney } from "@/lib/format";
 import { refundSplit, type MoneyMethod, type SaleChangeData, type StoreItemOption } from "@/lib/sale-change";
@@ -28,6 +31,8 @@ const nameOf = (
   return { name: i.name ?? i.item_name ?? "", variant: v };
 };
 
+const spinnerIcon = <Loader2 className="size-5 animate-spin" strokeWidth={1.5} aria-hidden />;
+
 /** "Change" on a sale row: swap the items, or refund some of them. */
 export function SaleChangeButton({ saleRef, isOwner }: { saleRef: string; isOwner: boolean }) {
   const t = useT();
@@ -49,7 +54,7 @@ export function SaleChangeButton({ saleRef, isOwner }: { saleRef: string; isOwne
   return (
     <>
       <Button size="sm" variant="outline" onClick={show} aria-label={t("saleChange.button")}>
-        <ArrowLeftRight className="size-4" /><span className="hidden sm:inline">{t("saleChange.button")}</span>
+        <ArrowLeftRight className="size-5" strokeWidth={1.5} aria-hidden /><span className="hidden sm:inline">{t("saleChange.button")}</span>
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg">
@@ -58,7 +63,9 @@ export function SaleChangeButton({ saleRef, isOwner }: { saleRef: string; isOwne
             <DialogDescription>{t("saleChange.intro")}</DialogDescription>
           </DialogHeader>
           {loading || !data ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">{t("common.loading")}</p>
+            <div className="grid place-items-center py-6">
+              <Spinner size="md" aria-label={t("common.loading")} label={t("common.loading")} />
+            </div>
           ) : (
             <ChangeBody data={data} isOwner={isOwner} onDone={() => setOpen(false)} />
           )}
@@ -74,7 +81,7 @@ function MethodPicker({ method, setMethod, other, setOther, id }: {
   const t = useT();
   return (
     <div className="grid gap-2 sm:grid-cols-2">
-      <NativeSelect id={id} value={method} onChange={(e) => setMethod(e.target.value as MoneyMethod)} aria-label={t("saleChange.method")}>
+      <NativeSelect id={id} value={method} onChange={(e) => setMethod(e.target.value as MoneyMethod)} aria-label={t("saleChange.method")} className="h-12">
         <option value="cash">{t("payment.cash")}</option>
         <option value="credit">{t("payment.credit")}</option>
         <option value="other">{t("payment.other")}</option>
@@ -92,17 +99,18 @@ function ChangeBody({ data, isOwner, onDone }: { data: SaleChangeData; isOwner: 
   const [tab, setTab] = useState<Tab>("change");
   return (
     <div className="grid gap-3">
-      <div className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
-        {(["change", "refund"] as Tab[]).map((k) => (
-          <button key={k} type="button" onClick={() => setTab(k)} aria-pressed={tab === k}
-            className={cn("flex h-9 items-center justify-center gap-1.5 rounded-md text-sm font-medium", tab === k ? "bg-background shadow-sm" : "text-muted-foreground")}>
-            {k === "change" ? <ArrowLeftRight className="size-4" /> : <Undo2 className="size-4" />}
-            {t(`saleChange.tab_${k}`)}
-          </button>
-        ))}
-      </div>
+      <SegmentedControl
+        size="lg"
+        layout="fill"
+        label={t("saleChange.title")}
+        value={tab}
+        onChange={(v) => setTab(v as Tab)}
+      >
+        <SegmentedControlItem value="change" label={t("saleChange.tab_change")} icon={<ArrowLeftRight className="size-5" strokeWidth={1.5} aria-hidden />} />
+        <SegmentedControlItem value="refund" label={t("saleChange.tab_refund")} icon={<Undo2 className="size-5" strokeWidth={1.5} aria-hidden />} />
+      </SegmentedControl>
       {tab === "change"
-        ? (hasRefunds ? <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{t("errors.SALE_HAS_REFUNDS")}</p>
+        ? (hasRefunds ? <Banner status="warning" container="card" elevation="none" title={t("errors.SALE_HAS_REFUNDS")} />
           : <ExchangeTab data={data} isOwner={isOwner} onDone={onDone} />)
         : <RefundTab data={data} onDone={onDone} />}
     </div>
@@ -182,25 +190,25 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
   if (confirming) {
     return (
       <div className="grid gap-3">
-        <div className={cn("grid gap-1 rounded-xl border-2 p-4 text-center",
-          diff > 0 ? "border-amber-400 bg-amber-50 text-amber-950" : diff < 0 ? "border-sky-400 bg-sky-50 text-sky-950" : "border-border")}>
+        <div className="grid gap-1 rounded-lg border border-border bg-background p-4 text-center">
           {diff > 0 && <>
-            <AlertTriangle className="mx-auto size-7 text-amber-600" />
-            <div className="text-sm">{t("saleChange.collectTitle")}</div>
-            <div className="text-3xl font-bold tabular-nums">{formatMoney(diff)}</div>
+            <AlertTriangle className="mx-auto size-5 text-brand-olive" strokeWidth={1.5} aria-hidden />
+            <div className="text-sm text-muted-foreground">{t("saleChange.collectTitle")}</div>
+            <div className="text-3xl font-semibold tabular-nums">{formatMoney(diff)}</div>
             <div className="text-sm">{t("saleChange.collectBody", { method: method === "other" ? other.trim() : t(`payment.${method}`) })}</div>
           </>}
           {diff < 0 && !needsApproval && <>
-            <div className="text-sm">{t("saleChange.giveBackTitle")}</div>
-            <div className="text-3xl font-bold tabular-nums">{formatMoney(-diff)}</div>
-            <div className="text-sm">{backText}</div>
+            <div className="text-sm text-muted-foreground">{t("saleChange.giveBackTitle")}</div>
+            <div className="text-3xl font-semibold tabular-nums">{formatMoney(-diff)}</div>
+            <div className="text-sm tabular-nums">{backText}</div>
           </>}
-          {diff < 0 && needsApproval && <div className="text-sm">{t("saleChange.approvalBody", { amount: formatMoney(-diff) })}</div>}
+          {diff < 0 && needsApproval && <div className="text-sm tabular-nums">{t("saleChange.approvalBody", { amount: formatMoney(-diff) })}</div>}
           {diff === 0 && <div className="text-sm">{t("saleChange.sameTotal")}</div>}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>{t("common.back")}</Button>
-          <Button onClick={submit} disabled={pending}>
+        <div className="grid grid-cols-2 gap-2" aria-busy={pending || undefined}>
+          <Button size="lg" variant="outline" onClick={() => setConfirming(false)} disabled={pending}>{t("common.back")}</Button>
+          <Button size="lg" onClick={submit} disabled={pending}>
+            {pending ? spinnerIcon : null}
             {needsApproval ? t("saleChange.sendRequest") : diff > 0 ? t("saleChange.collectedSave") : diff < 0 ? t("saleChange.gaveBackSave") : t("saleChange.save")}
           </Button>
         </div>
@@ -210,37 +218,37 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
 
   return (
     <div className="grid gap-3">
-      <ul className="grid divide-y rounded-lg border">
+      <ul className="grid divide-y divide-border rounded-lg border border-border">
         {lines.length === 0 && <li className="p-3 text-center text-sm text-muted-foreground">{t("saleChange.empty")}</li>}
         {lines.map((l) => (
           <li key={l.itemId} className="flex items-center gap-2 p-2">
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium">{l.name}{l.variant && <span className="text-muted-foreground"> ({l.variant})</span>}</div>
-              <div className="text-xs text-muted-foreground tabular-nums">{formatMoney(priceOf(l))}</div>
+              <div className="text-sm font-medium break-words"><bdi>{l.name}</bdi>{l.variant && <span className="text-muted-foreground"> ({l.variant})</span>}</div>
+              <div className="text-sm text-muted-foreground tabular-nums">{formatMoney(priceOf(l))}</div>
             </div>
-            <Button size="icon" variant="outline" className="size-8" onClick={() => setQty(l.itemId, l.qty - 1)} aria-label={t("saleChange.less")}><Minus className="size-3.5" /></Button>
-            <span className="w-6 text-center tabular-nums">{l.qty}</span>
-            <Button size="icon" variant="outline" className="size-8" onClick={() => setQty(l.itemId, l.qty + 1)} disabled={l.qty >= available(l.itemId)} aria-label={t("saleChange.more")}><Plus className="size-3.5" /></Button>
-            <Button size="icon" variant="ghost" className="size-8" onClick={() => setQty(l.itemId, 0)} aria-label={t("saleChange.remove")}><Trash2 className="size-4" /></Button>
+            <Button size="icon" variant="outline" onClick={() => setQty(l.itemId, l.qty - 1)} aria-label={t("saleChange.less")}><Minus className="size-5" strokeWidth={1.5} aria-hidden /></Button>
+            <span className="w-8 text-center tabular-nums">{l.qty}</span>
+            <Button size="icon" variant="outline" onClick={() => setQty(l.itemId, l.qty + 1)} disabled={l.qty >= available(l.itemId)} aria-label={t("saleChange.more")}><Plus className="size-5" strokeWidth={1.5} aria-hidden /></Button>
+            <Button size="icon" variant="ghost" onClick={() => setQty(l.itemId, 0)} aria-label={t("saleChange.remove")}><Trash2 className="size-5" strokeWidth={1.5} aria-hidden /></Button>
           </li>
         ))}
       </ul>
 
       <div className="relative">
-        <Search className="pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("saleChange.addPlaceholder")} className="ps-8" />
+        <Search className="pointer-events-none absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} aria-hidden />
+        <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t("saleChange.addPlaceholder")} className="ps-10" />
         {matches.length > 0 && (
-          <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 overflow-y-auto rounded-lg border bg-popover shadow-lg">
+          <ul className="absolute inset-x-0 top-full z-10 mt-1 max-h-64 divide-y divide-border overflow-y-auto rounded-lg border border-border bg-popover">
             {matches.map((i) => {
               const n = nameOf(i, names.variant);
               const left = available(i.id) - (lines.find((l) => l.itemId === i.id)?.qty ?? 0);
               return (
                 <li key={i.id}>
                   <button type="button" onClick={() => add(i)} disabled={left < 1}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-muted disabled:opacity-50">
-                    <span className="min-w-0 flex-1 truncate">{n.name}{n.variant && <span className="text-muted-foreground"> ({n.variant})</span>}</span>
-                    <span className="text-xs text-muted-foreground">{t("saleChange.inStock", { count: left })}</span>
-                    <span className="tabular-nums">{formatMoney(i.price_cents)}</span>
+                    className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-start text-sm outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:opacity-50">
+                    <span className="min-w-0 flex-1 break-words"><bdi>{n.name}</bdi>{n.variant && <span className="text-muted-foreground"> ({n.variant})</span>}</span>
+                    <span className="shrink-0 text-sm text-muted-foreground tabular-nums">{t("saleChange.inStock", { count: left })}</span>
+                    <span className="shrink-0 tabular-nums">{formatMoney(i.price_cents)}</span>
                   </button>
                 </li>
               );
@@ -249,11 +257,11 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
         )}
       </div>
 
-      <div className="grid gap-1 rounded-lg bg-muted/60 p-3 text-sm">
+      <div className="grid gap-1 rounded-lg border border-border bg-background p-3 text-sm">
         <div className="flex justify-between"><span>{t("saleChange.was")}</span><span className="tabular-nums">{formatMoney(oldTotal)}</span></div>
         <div className="flex justify-between font-medium"><span>{t("saleChange.now")}</span><span className="tabular-nums">{formatMoney(newTotal)}</span></div>
         {diff !== 0 && (
-          <div className={cn("flex justify-between font-semibold", diff > 0 ? "text-amber-700 dark:text-amber-400" : "text-sky-700 dark:text-sky-400")}>
+          <div className={cn("flex justify-between font-semibold", diff > 0 && "text-brand-olive")}>
             <span>{diff > 0 ? t("saleChange.customerPays") : t("saleChange.customerGetsBack")}</span>
             <span className="tabular-nums">{formatMoney(Math.abs(diff))}</span>
           </div>
@@ -273,11 +281,12 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
         </div>
       )}
       {needsApproval && (
-        <div className="grid gap-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          <p>{t("saleChange.needsApproval")}</p>
-          <MethodPicker id="xchg-method" method={method} setMethod={setMethod} other={other} setOther={setOther} />
-          <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder={t("saleChange.reasonPlaceholder")} className="bg-background" />
-        </div>
+        <Banner status="warning" container="card" elevation="none" collapsible={false} title={t("saleChange.needsApproval")}>
+          <div className="grid gap-2">
+            <MethodPicker id="xchg-method" method={method} setMethod={setMethod} other={other} setOther={setOther} />
+            <Textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} placeholder={t("saleChange.reasonPlaceholder")} />
+          </div>
+        </Banner>
       )}
 
       <Button size="lg" disabled={unchanged || lines.length === 0 || !otherOk} onClick={() => setConfirming(true)}>
@@ -327,15 +336,18 @@ function RefundTab({ data, onDone }: { data: SaleChangeData; onDone: () => void 
   if (confirming) {
     return (
       <div className="grid gap-3">
-        <div className="grid gap-1 rounded-xl border-2 border-sky-400 bg-sky-50 p-4 text-center text-sky-950">
-          <div className="text-sm">{t("saleChange.giveBackTitle")}</div>
-          <div className="text-3xl font-bold tabular-nums">{formatMoney(amount)}</div>
+        <div className="grid gap-1 rounded-lg border border-border bg-background p-4 text-center">
+          <div className="text-sm text-muted-foreground">{t("saleChange.giveBackTitle")}</div>
+          <div className="text-3xl font-semibold tabular-nums">{formatMoney(amount)}</div>
           <div className="text-sm">{method === "other" ? other.trim() : t(`payment.${method}`)}</div>
-          <div className="text-xs">{t("saleChange.backToStock")}</div>
+          <div className="text-sm text-muted-foreground">{t("saleChange.backToStock")}</div>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" onClick={() => setConfirming(false)} disabled={pending}>{t("common.back")}</Button>
-          <Button onClick={submit} disabled={pending}>{t("saleChange.refundNow")}</Button>
+        <div className="grid grid-cols-2 gap-2" aria-busy={pending || undefined}>
+          <Button size="lg" variant="outline" onClick={() => setConfirming(false)} disabled={pending}>{t("common.back")}</Button>
+          <Button size="lg" onClick={submit} disabled={pending}>
+            {pending ? spinnerIcon : null}
+            {t("saleChange.refundNow")}
+          </Button>
         </div>
       </div>
     );
@@ -343,7 +355,7 @@ function RefundTab({ data, onDone }: { data: SaleChangeData; onDone: () => void 
 
   return (
     <div className="grid gap-3">
-      <ul className="grid divide-y rounded-lg border">
+      <ul className="grid divide-y divide-border rounded-lg border border-border">
         {data.lines.map((l) => {
           const n = nameOf(l, names.variant);
           const max = left(l.id);
@@ -351,20 +363,20 @@ function RefundTab({ data, onDone }: { data: SaleChangeData; onDone: () => void 
           return (
             <li key={l.id} className={cn("flex items-center gap-2 p-2", max <= 0 && "opacity-50")}>
               <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium">{n.name}{n.variant && <span className="text-muted-foreground"> ({n.variant})</span>}</div>
-                <div className="text-xs text-muted-foreground tabular-nums">
+                <div className="text-sm font-medium break-words"><bdi>{n.name}</bdi>{n.variant && <span className="text-muted-foreground"> ({n.variant})</span>}</div>
+                <div className="text-sm text-muted-foreground tabular-nums">
                   {formatMoney(l.unit_price_cents)} · {t("saleChange.soldQty", { count: l.quantity })}
                   {l.refunded_qty > 0 && ` · ${t("saleChange.refundedQty", { count: l.refunded_qty })}`}
                 </div>
               </div>
-              <Button size="icon" variant="outline" className="size-8" disabled={q <= 0} onClick={() => setQty((s) => ({ ...s, [l.id]: q - 1 }))} aria-label={t("saleChange.less")}><Minus className="size-3.5" /></Button>
-              <span className="w-6 text-center tabular-nums">{q}</span>
-              <Button size="icon" variant="outline" className="size-8" disabled={q >= max} onClick={() => setQty((s) => ({ ...s, [l.id]: q + 1 }))} aria-label={t("saleChange.more")}><Plus className="size-3.5" /></Button>
+              <Button size="icon" variant="outline" disabled={q <= 0} onClick={() => setQty((s) => ({ ...s, [l.id]: q - 1 }))} aria-label={t("saleChange.less")}><Minus className="size-5" strokeWidth={1.5} aria-hidden /></Button>
+              <span className="w-8 text-center tabular-nums">{q}</span>
+              <Button size="icon" variant="outline" disabled={q >= max} onClick={() => setQty((s) => ({ ...s, [l.id]: q + 1 }))} aria-label={t("saleChange.more")}><Plus className="size-5" strokeWidth={1.5} aria-hidden /></Button>
             </li>
           );
         })}
       </ul>
-      <div className="flex justify-between rounded-lg bg-muted/60 p-3 text-sm font-semibold">
+      <div className="flex justify-between rounded-lg border border-border bg-background p-3 text-sm font-semibold">
         <span>{t("saleChange.refundAmount")}</span><span className="tabular-nums">{formatMoney(amount)}</span>
       </div>
       <div className="grid gap-1.5">

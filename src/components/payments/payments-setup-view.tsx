@@ -49,7 +49,7 @@ export function PaymentsSetupView({ connections, terminals, stores, simulator, w
       </div>
       {!demo && !notMigrated && <QuickAdd stores={stores} terminals={terminals} />}
       {(demo || notMigrated) && (
-        <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">{demo ? t("payments.notInDemo") : t("payments.notMigrated")}</p>
+        <p className="rounded-lg border border-brand-yellow/70 bg-brand-pale p-3 text-sm text-brand-olive">{demo ? t("payments.notInDemo") : t("payments.notMigrated")}</p>
       )}
 
       {!demo && (
@@ -69,7 +69,7 @@ export function PaymentsSetupView({ connections, terminals, stores, simulator, w
             <div key={p.id} className="flex items-center gap-3 rounded-lg border px-3 py-2.5">
               <span className="grid size-9 place-items-center rounded-lg bg-muted"><Nfc className="size-4" /></span>
               <span className="flex-1 font-medium">{p.name}</span>
-              <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t("payments.comingSoon")}</span>
+              <span className="rounded-sm bg-muted px-2 py-0.5 text-xs text-muted-foreground">{t("payments.comingSoon")}</span>
               <Button size="sm" variant="ghost" asChild>
                 <a href={`mailto:info@arsystems.dev?subject=${encodeURIComponent(`Connect ${p.name} to Binventory`)}`}><Mail /> {t("payments.askUs")}</a>
               </Button>
@@ -82,7 +82,7 @@ export function PaymentsSetupView({ connections, terminals, stores, simulator, w
                 <span className="font-medium">{t("payments.simulator")}</span>
                 <span className="text-xs text-violet-800">{t("payments.simulatorNote")}</span>
               </span>
-              {sim ? <span className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700"><Check className="size-4" /> {t("payments.connectedTag")}</span>
+              {sim ? <span className="inline-flex items-center gap-1 text-sm font-medium text-primary"><Check className="size-4" /> {t("payments.connectedTag")}</span>
                 : <Button size="sm" disabled={pending || notMigrated} onClick={() => run(() => actions.connectProvider("simulator"))}>{t("payments.connect")}</Button>}
             </div>
           )}
@@ -186,7 +186,7 @@ function QuickAdd({ stores, terminals }: { stores: StoreOpt[]; terminals: Paymen
         {(without.length ? without : stores).map((s) => (
           <button key={s.id} type="button" onClick={() => setStore(s)}
             className="flex items-center gap-3 rounded-xl border border-dashed px-3 py-3 text-start hover:bg-muted/50">
-            <span className="grid size-9 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><Plus className="size-5" /></span>
+            <span className="grid size-9 place-items-center rounded-lg bg-brand-mint text-primary"><Plus className="size-5" /></span>
             <span className="grid min-w-0"><span className="font-medium">{t("payments.wizardTitle")}</span>
               <span className="truncate text-xs text-muted-foreground">{s.name}</span></span>
           </button>

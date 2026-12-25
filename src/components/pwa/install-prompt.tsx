@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Download, PlusSquare, Share, Smartphone, X } from "lucide-react";
+import { Download, PlusSquare, Share, Smartphone } from "lucide-react";
+import { Banner } from "@astryxdesign/core/Banner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useT } from "@/i18n/client";
@@ -20,22 +21,22 @@ function IosSteps({ open, onClose, notSafari }: { open: boolean; onClose: () => 
           <DialogDescription>{t("install.iosNote")}</DialogDescription>
         </DialogHeader>
         <ol className="grid gap-3 text-sm">
-          <li className="flex items-center gap-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted font-semibold">1</span>
+          <li className="flex min-h-12 items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted font-semibold">1</span>
             <span className="flex-1">{t("install.iosStep1")}</span>
-            <Share className="size-5 shrink-0 text-sky-600" />
+            <Share className="size-5 shrink-0 text-primary" strokeWidth={1.5} aria-hidden />
           </li>
-          <li className="flex items-center gap-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted font-semibold">2</span>
+          <li className="flex min-h-12 items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted font-semibold">2</span>
             <span className="flex-1">{t("install.iosStep2")}</span>
-            <PlusSquare className="size-5 shrink-0" />
+            <PlusSquare className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />
           </li>
-          <li className="flex items-center gap-3">
-            <span className="grid size-8 shrink-0 place-items-center rounded-full bg-muted font-semibold">3</span>
+          <li className="flex min-h-12 items-center gap-3">
+            <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted font-semibold">3</span>
             <span className="flex-1">{t("install.iosStep3")}</span>
           </li>
         </ol>
-        {notSafari && <p className="rounded-md bg-amber-50 p-2 text-xs text-amber-900">{t("install.iosUseSafari")}</p>}
+        {notSafari && <p className="rounded-md border border-border bg-brand-pale p-3 text-xs text-brand-olive">{t("install.iosUseSafari")}</p>}
         <Button onClick={onClose}>{t("install.gotIt")}</Button>
       </DialogContent>
     </Dialog>
@@ -61,18 +62,21 @@ export function InstallBanner() {
 
   return (
     <>
-      <div className="border-b bg-emerald-50 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-50">
-        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2 text-sm">
-          <Smartphone className="size-5 shrink-0" />
-          <span className="flex-1">{t("install.bannerText")}</span>
+      <Banner
+        status="info"
+        container="section"
+        elevation="none"
+        isDismissable
+        onDismiss={dismiss}
+        dismissLabel={t("install.dismiss")}
+        icon={<Smartphone className="size-5" strokeWidth={1.5} aria-hidden />}
+        title={t("install.bannerText")}
+        endContent={
           <Button size="sm" onClick={() => (canPrompt ? promptInstall() : setSteps(true))}>
             <Download /> {t("install.install")}
           </Button>
-          <button type="button" onClick={dismiss} aria-label={t("install.dismiss")} className="rounded p-1 opacity-70 hover:opacity-100">
-            <X className="size-4" />
-          </button>
-        </div>
-      </div>
+        }
+      />
       <IosSteps open={steps} onClose={() => setSteps(false)} notSafari={iosNotSafari} />
     </>
   );

@@ -115,19 +115,19 @@ export function ChatThread({
           return (
             <div key={m.id} className="contents">
               {newDay && (
-                <div className="my-2 self-center rounded-full bg-muted px-3 py-0.5 text-xs text-muted-foreground" suppressHydrationWarning>
+                <div className="my-2 self-center rounded-md bg-muted px-3 py-0.5 text-xs text-muted-foreground" suppressHydrationWarning>
                   {dayLabel(m.created_at)}
                 </div>
               )}
               <div
                 className={cn(
-                  "max-w-[85%] rounded-2xl px-3 py-2 text-[15px] shadow-xs",
+                  "max-w-[85%] rounded-lg px-3 py-2 text-[15px]",
                   mine ? "self-end rounded-ee-sm bg-primary text-primary-foreground" : "self-start rounded-es-sm border bg-card",
                 )}
                 aria-label={mine ? undefined : otherName}
               >
                 <p dir="auto" className="whitespace-pre-wrap break-words">{m.body}</p>
-                <div className={cn("mt-0.5 flex items-center justify-end gap-1 text-[11px]", mine ? "text-primary-foreground/70" : "text-muted-foreground")}>
+                <div className={cn("mt-0.5 flex items-center justify-end gap-1 text-xs", mine ? "text-primary-foreground/70" : "text-muted-foreground")}>
                   <span suppressHydrationWarning>{time(m.created_at)}</span>
                   {mine && (m.read_at
                     ? <CheckCheck className="size-3.5" aria-label={t("chat.seen")} />
@@ -135,7 +135,7 @@ export function ChatThread({
                 </div>
               </div>
               {mine && m.id === lastMine?.id && m.read_at && (
-                <span className="self-end text-[11px] text-muted-foreground" suppressHydrationWarning>
+                <span className="self-end text-xs text-muted-foreground" suppressHydrationWarning>
                   {t("chat.seenAt", { time: time(m.read_at) })}
                 </span>
               )}
@@ -144,15 +144,15 @@ export function ChatThread({
         })}
         {pending.map((p) => (
           <div key={p.key} className="flex max-w-[85%] flex-col items-end self-end">
-            <div className={cn("rounded-2xl rounded-ee-sm px-3 py-2 text-[15px]", p.failed ? "border border-destructive bg-destructive/5" : "bg-primary/60 text-primary-foreground")}>
+            <div className={cn("rounded-lg rounded-ee-sm px-3 py-2 text-[15px]", p.failed ? "border border-destructive bg-destructive/5" : "bg-primary/60 text-primary-foreground")}>
               <p dir="auto" className="whitespace-pre-wrap break-words">{p.body}</p>
             </div>
             {p.failed ? (
-              <span className="mt-0.5 text-[11px] text-destructive">
+              <span className="mt-0.5 text-xs text-destructive">
                 {p.failed}{" "}
                 <button type="button" className="font-medium underline" onClick={() => void submit(p.body, p.key)}>{t("chat.retry")}</button>
               </span>
-            ) : <span className="mt-0.5 text-[11px] text-muted-foreground">{t("chat.sending")}</span>}
+            ) : <span className="mt-0.5 text-xs text-muted-foreground">{t("chat.sending")}</span>}
           </div>
         ))}
         <div ref={end} />
@@ -160,7 +160,7 @@ export function ChatThread({
 
       {canSend ? (
         <form
-          className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-end gap-2 rounded-2xl border bg-background p-2 shadow-sm md:bottom-4"
+          className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 flex items-end gap-2 rounded-lg border bg-card p-2 md:bottom-4"
           onSubmit={(e) => { e.preventDefault(); onSend(); }}
         >
           <label htmlFor="chat-message" className="sr-only">{t("chat.placeholder")}</label>

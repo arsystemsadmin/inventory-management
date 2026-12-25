@@ -90,15 +90,15 @@ export function QuickSetupTable({
     if (next) document.getElementById(col === "color" ? `tcolor-${next.c.key}` : `cell-${next.c.key}-${col}`)?.focus();
   };
 
-  const cell = "h-9 rounded-md border border-input bg-background px-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/40";
+  const cell = "h-11 rounded-md border border-input bg-card px-2 text-sm outline-none focus:border-ring focus:ring-2 focus:ring-ring/40";
   let rowIndex = -1;
   return (
     <div className="grid gap-3">
       <p className="text-xs text-muted-foreground">{t("bulk.tableHelp")}</p>
-      <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <div className="-mx-4 overflow-x-auto rounded-lg border bg-card px-4 py-2 sm:mx-0 sm:px-2">
         <table className="w-max min-w-full border-separate border-spacing-0 text-sm">
           <thead>
-            <tr className="text-xs text-muted-foreground">
+            <tr className="text-xs text-muted-foreground [&>th]:border-b">
               <th className="px-1 pb-1.5 text-start font-medium">{t("bulk.colProduct")}</th>
               <th className="px-1 pb-1.5 text-start font-medium">{t("bulk.colVariation")}</th>
               <th className="px-1 pb-1.5 text-start font-medium">{t("bulk.price")} ₪</th>
@@ -110,7 +110,7 @@ export function QuickSetupTable({
                     placeholder={t("picker.otherSize")} className={cn(cell, "w-24 font-normal")} maxLength={40} />
                 ) : (
                   <button type="button" onClick={() => setAddingSize(true)} aria-label={t("bulk.addSizeColumn")}
-                    className="grid h-7 w-9 place-items-center rounded-md border border-dashed hover:bg-muted"><Plus className="size-3.5" /></button>
+                    className="grid size-11 place-items-center rounded-md border border-dashed bg-card hover:bg-muted"><Plus className="size-5" strokeWidth={1.5} /></button>
                 )}
               </th>
               <th className="px-1 pb-1.5 font-medium">{t("bulk.colPhoto")}</th>
@@ -156,7 +156,7 @@ export function QuickSetupTable({
                               onChange={(e) => setQty(p, c, s, e.target.value)} onKeyDown={(e) => onEnter(e, r, s)}
                               onFocus={(e) => e.target.select()}
                               aria-label={t("bulk.qtyCell", { size: s, row: c.color || p.name || r + 1 })}
-                              className={cn(cell, "w-11 px-0 text-center font-semibold tabular-nums", s in c.qty && "border-foreground/60")} />
+                              className={cn(cell, "w-12 px-0 text-center text-base font-semibold tabular-nums", s in c.qty && "border-brand-olive/50 bg-brand-pale")} />
                           </td>
                         ))}
                         <td />
@@ -168,12 +168,12 @@ export function QuickSetupTable({
                             businessId={businessId}
                             storeId={storeId}
                             onChange={(photo) => setColor(p.key, c.key, { photo })}
-                            className="size-9"
+                            className="size-11"
                           />
                         </td>
                         <td className="px-0.5 py-0.5">
                           <button type="button" onClick={() => removeRow(p, c)} aria-label={t("bulk.removeRow")}
-                            className="grid size-9 place-items-center rounded-md text-muted-foreground hover:bg-muted"><X className="size-4" /></button>
+                            className="grid size-11 place-items-center rounded-md text-muted-foreground hover:bg-muted"><X className="size-5" strokeWidth={1.5} /></button>
                         </td>
                       </tr>
                     );
@@ -192,8 +192,8 @@ export function QuickSetupTable({
         </table>
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <Button type="button" variant="outline" size="lg" onClick={addVariation}><Plus /> {t("bulk.addVariation")}</Button>
-        <Button type="button" variant="outline" size="lg" onClick={newProduct}><Plus /> {t("bulk.newProduct")}</Button>
+        <Button type="button" variant="outline" size="lg" className="w-full" onClick={addVariation}><Plus className="size-5" strokeWidth={1.5} /> {t("bulk.addVariation")}</Button>
+        <Button type="button" variant="outline" size="lg" className="w-full" onClick={newProduct}><Plus className="size-5" strokeWidth={1.5} /> {t("bulk.newProduct")}</Button>
       </div>
     </div>
   );

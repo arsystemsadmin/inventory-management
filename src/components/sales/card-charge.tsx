@@ -37,7 +37,7 @@ export function CardCharge({ parts, cashCents = 0, pending, onApproved, onBack }
 
   return (
     <div className="grid gap-4" data-testid="card-charge">
-      <div className="grid justify-items-center gap-2 rounded-2xl bg-foreground px-4 py-7 text-background" title={t("cardCharge.typeOnTerminal")}>
+      <div className="grid justify-items-center gap-2 rounded-lg bg-foreground px-4 py-7 text-background" title={t("cardCharge.typeOnTerminal")}>
         <div className="flex items-center gap-2">
           <CreditCard className="size-7 opacity-70" aria-hidden />
           {parts.length > 1 && (
@@ -49,7 +49,7 @@ export function CardCharge({ parts, cashCents = 0, pending, onApproved, onBack }
           )}
         </div>
         {/* Digits as they're typed on the terminal's keypad: always left to right. */}
-        <div dir="ltr" className="flex items-baseline font-bold tabular-nums leading-none" aria-label={formatMoney(cardCents)}>
+        <div dir="ltr" className="flex items-baseline font-semibold tabular-nums leading-none" aria-label={formatMoney(cardCents)}>
           <span className="me-1 text-3xl opacity-70">₪</span>
           <span className="text-7xl tracking-tight sm:text-8xl">{whole}</span>
           {fraction && fraction !== "00" && <span className="text-4xl">.{fraction}</span>}
@@ -57,9 +57,9 @@ export function CardCharge({ parts, cashCents = 0, pending, onApproved, onBack }
       </div>
 
       {cashCents > 0 && step === 0 && (
-        <div className="flex items-center justify-center gap-2 rounded-xl border px-3 py-3 text-2xl font-semibold tabular-nums"
+        <div className="flex items-center justify-center gap-2 rounded-lg border px-3 py-3 text-2xl font-semibold tabular-nums"
           aria-label={`${t("cardCharge.plusCash")} ${formatMoney(cashCents)}`}>
-          <Plus className="size-5 text-muted-foreground" aria-hidden /><Banknote className="size-6 text-emerald-600" aria-hidden />
+          <Plus className="size-5 text-muted-foreground" aria-hidden /><Banknote className="size-6 text-primary" aria-hidden />
           <span dir="ltr">{formatMoney(cashCents)}</span>
         </div>
       )}

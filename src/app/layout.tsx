@@ -8,6 +8,7 @@ import { I18nProvider } from "@/i18n/client";
 import { getLang, getT } from "@/i18n/server";
 import { dirOf } from "@/i18n/settings";
 import "./globals.css";
+import { Providers } from "./providers";
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getT();
@@ -33,21 +34,29 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#ffffff",
+  themeColor: "#f6f5f0",
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const lang = await getLang();
   return (
     <html lang={lang} dir={dirOf(lang)}>
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        {/* eslint-disable-next-line @next/next/no-page-custom-font -- app-wide brand font */}
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Rubik:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" />
+      </head>
       <body>
-        <I18nProvider lang={lang}>
-          <Suspense fallback={null}><NavProgress /></Suspense>
-          {children}
-          <Toaster />
-          <ErrorNet />
-          <RegisterServiceWorker />
-        </I18nProvider>
+        <Providers>
+          <I18nProvider lang={lang}>
+            <Suspense fallback={null}><NavProgress /></Suspense>
+            {children}
+            <Toaster />
+            <ErrorNet />
+            <RegisterServiceWorker />
+          </I18nProvider>
+        </Providers>
       </body>
     </html>
   );

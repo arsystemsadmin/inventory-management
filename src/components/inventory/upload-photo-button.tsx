@@ -21,8 +21,8 @@ export function UploadPhotoButton({ onChange, disabled, short, size = "default",
 }) {
   const t = useT();
   return (
-    <label className={cn(buttonVariants({ variant: "outline", size }), "cursor-pointer", disabled && "pointer-events-none opacity-50", className)}>
-      <ImageUp className="size-4" /> {short ? t("photo.uploadShort") : t("photo.upload")}
+    <label className={cn(buttonVariants({ variant: "outline", size }), "min-h-11 cursor-pointer focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 focus-within:ring-offset-background", disabled && "pointer-events-none opacity-50", className)}>
+      <ImageUp className="size-5" strokeWidth={1.5} /> {short ? t("photo.uploadShort") : t("photo.upload")}
       <input type="file" accept="image/*" className="sr-only" onChange={onChange} disabled={disabled} data-testid={testId} />
     </label>
   );

@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ClipboardPaste, LayoutList, Loader2, Plus, Sheet, Trash2, X } from "lucide-react";
+import { ArrowLeft, ClipboardPaste, LayoutList, Plus, Sheet, Trash2, X } from "lucide-react";
+import { EmptyState } from "@astryxdesign/core/EmptyState";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -163,14 +166,18 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
   };
 
   if (!editable.length) {
-    return <p className="rounded-lg border border-dashed p-10 text-center text-sm text-muted-foreground">{t("bulk.noStores")}</p>;
+    return (
+      <div className="rounded-lg border bg-card px-4 py-6">
+        <EmptyState title={t("bulk.noStores")} icon={<Sheet className="size-8" strokeWidth={1.5} />} />
+      </div>
+    );
   }
 
   return (
     <div className="mx-auto grid w-full max-w-2xl gap-4 pb-24">
       <ColorSuggestions />
-      <Link href="/inventory" className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
-        <ArrowLeft className="size-4 rtl:rotate-180" /> {t("nav.inventory")}
+      <Link href="/inventory" className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+        <ArrowLeft className="size-5 rtl:rotate-180" strokeWidth={1.5} /> {t("nav.inventory")}
       </Link>
       <div>
         <h1 className="text-2xl font-semibold">{t("bulk.title")}</h1>
@@ -183,16 +190,11 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
         </NativeSelect>
       )}
 
-      <div role="tablist" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
-        {(["table", "cards", "paste"] as const).map((m) => (
-          <button key={m} type="button" role="tab" aria-selected={mode === m} onClick={() => setMode(m)}
-            className={cn("flex items-center justify-center gap-2 rounded-md px-3 py-2 text-sm font-medium",
-              mode === m ? "bg-background shadow-sm" : "text-muted-foreground")}>
-            {m === "table" ? <Sheet className="size-4" /> : m === "cards" ? <LayoutList className="size-4" /> : <ClipboardPaste className="size-4" />}
-            {m === "table" ? t("bulk.tableTab") : m === "cards" ? t("bulk.cardsTab") : t("bulk.pasteTab")}
-          </button>
-        ))}
-      </div>
+      <TabList value={mode} onChange={(v) => setMode(v as "table" | "cards" | "paste")} size="lg" layout="fill" hasDivider>
+        <Tab value="table" label={t("bulk.tableTab")} icon={<Sheet className="size-5" strokeWidth={1.5} />} />
+        <Tab value="cards" label={t("bulk.cardsTab")} icon={<LayoutList className="size-5" strokeWidth={1.5} />} />
+        <Tab value="paste" label={t("bulk.pasteTab")} icon={<ClipboardPaste className="size-5" strokeWidth={1.5} />} />
+      </TabList>
 
       {mode === "table" ? (
         <QuickSetupTable
@@ -211,13 +213,13 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
             value={pasteText}
             onChange={(e) => setPasteText(e.target.value)}
             placeholder={t("bulk.pastePlaceholder")}
-            className="min-h-40 w-full rounded-lg border bg-background p-3 font-mono text-sm leading-relaxed"
+            className="min-h-40 w-full rounded-lg border bg-card p-3 font-mono text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
           />
           {parsed.length > 0 && (
             <>
-              <div className="overflow-x-auto rounded-lg border">
+              <div className="overflow-x-auto rounded-lg border bg-card">
                 <table className="w-full text-sm">
-                  <thead className="bg-muted text-xs text-muted-foreground">
+                  <thead className="border-b text-xs text-muted-foreground">
                     <tr>
                       <th className="p-2 text-start font-medium">{t("bulk.colProduct")}</th>
                       <th className="p-2 text-start font-medium">{t("fields.color")}</th>
@@ -235,8 +237,8 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                         <td className="p-2 text-xs">{l.sizes.map((s) => `${s.size} ${s.qty}`).join(" · ") || "—"}</td>
                         <td className="p-2 text-xs font-semibold">
                           {l.warnings.length === 0
-                            ? <span className="text-emerald-700">✓</span>
-                            : <span className="text-amber-700">{l.warnings.map((w) => t(`bulk.warn_${w}`)).join(", ")}</span>}
+                            ? <span className="text-primary">✓</span>
+                            : <span className="text-brand-olive">{l.warnings.map((w) => t(`bulk.warn_${w}`)).join(", ")}</span>}
                         </td>
                       </tr>
                     ))}
@@ -244,7 +246,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                 </table>
               </div>
               <p className="text-xs text-muted-foreground">{t("bulk.pasteReview")}</p>
-              <Button size="lg" onClick={usePasted}><LayoutList /> {t("bulk.pasteToCards", { count: parsed.filter((l) => l.name).length })}</Button>
+              <Button size="lg" className="w-full" onClick={usePasted}><LayoutList className="size-5" strokeWidth={1.5} /> {t("bulk.pasteToCards", { count: parsed.filter((l) => l.name).length })}</Button>
             </>
           )}
         </div>
@@ -255,7 +257,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
             {draft.map((p, pi) => {
               const issues = showErrors && !isBlank(p) ? problems(p) : [];
               return (
-                <li key={p.key} className={cn("rounded-xl border bg-card p-3", (issues.length || p.error) && "border-destructive/60")}>
+                <li key={p.key} className={cn("rounded-lg border bg-card p-3", (issues.length || p.error) && "border-destructive/60")}>
                   <div className="flex items-start gap-2">
                     <SizePhotoButton
                       value={p.photo}
@@ -263,7 +265,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                       businessId={store?.business_id}
                       storeId={storeId}
                       onChange={(photo) => updateProduct(p.key, { photo })}
-                      className="size-10"
+                      className="size-11"
                     />
                     <div className="grid min-w-0 flex-1 gap-2">
                       <div className="flex gap-2">
@@ -272,7 +274,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                           aria-invalid={showErrors && !p.name.trim()} className="min-w-0 flex-1 font-medium" />
                         <Button type="button" variant="ghost" size="icon" aria-label={t("bulk.removeProduct", { name: p.name || pi + 1 })}
                           onClick={() => setDraft((d) => (d.length > 1 ? d.filter((x) => x.key !== p.key) : [emptyProduct()]))}>
-                          <Trash2 className="text-muted-foreground" />
+                          <Trash2 className="size-5 text-muted-foreground" strokeWidth={1.5} />
                         </Button>
                       </div>
                     </div>
@@ -288,7 +290,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
 
                   <div className="mt-2 grid gap-2">
                     {p.colors.map((c) => (
-                      <div key={c.key} className="rounded-lg bg-muted/50 p-2">
+                      <div key={c.key} className="rounded-lg border bg-card p-2">
                         <div className="flex items-center gap-2">
                           <SizePhotoButton
                             value={c.photo}
@@ -297,25 +299,25 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                             businessId={store?.business_id}
                             storeId={storeId}
                             onChange={(photo) => updateColor(p.key, c.key, { photo })}
-                            className="size-10"
+                            className="size-11"
                           />
                           <Input id={`color-${c.key}`} value={c.color} onChange={(e) => updateColor(p.key, c.key, { color: e.target.value })}
                             placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
-                            className="h-10 min-w-0 flex-1 bg-background font-medium" />
-                          <span className="shrink-0 text-xs text-muted-foreground">{t("bulk.pcs", { count: colorUnits(c) })}</span>
+                            className="min-w-0 flex-1 font-medium" />
+                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("bulk.pcs", { count: colorUnits(c) })}</span>
                           <Button type="button" variant="ghost" size="icon" aria-label={t("bulk.removeColor", { color: c.color || "—" })}
                             onClick={() => updateProduct(p.key, { colors: p.colors.filter((x) => x.key !== c.key) })}>
-                            <X className="text-muted-foreground" />
+                            <X className="size-5 text-muted-foreground" strokeWidth={1.5} />
                           </Button>
                         </div>
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           {p.sizes.map((size) => {
                             const on = size in c.qty;
                             return (
-                              <div key={size} className={cn("flex w-14 flex-col overflow-hidden rounded-lg border",
-                                on ? "border-foreground" : "bg-background")}>
+                              <div key={size} className={cn("flex w-14 flex-col overflow-hidden rounded-md border",
+                                on ? "border-brand-olive/50" : "bg-card")}>
                                 <button type="button" aria-pressed={on} onClick={() => toggleSize(p, c, size)}
-                                  className={cn("truncate px-1 py-1.5 text-xs font-bold", on ? "bg-foreground text-background" : "hover:bg-muted")}>
+                                  className={cn("min-h-11 truncate px-1 text-sm font-semibold", on ? "bg-brand-yellow text-brand-deep" : "hover:bg-muted")}>
                                   {size}
                                 </button>
                                 {on && (
@@ -323,7 +325,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                                     aria-label={t("picker.quantityFor", { size })}
                                     onFocus={(e) => e.target.select()}
                                     onChange={(e) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: e.target.value.replace(/\D/g, "").slice(0, 5) } })}
-                                    className="h-8 w-full bg-background text-center text-sm font-semibold outline-none" />
+                                    className="h-11 w-full border-t bg-card text-center text-base font-semibold tabular-nums outline-none" />
                                 )}
                               </div>
                             );
@@ -333,7 +335,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                       </div>
                     ))}
                     <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => addColor(p)}>
-                      <Plus /> {p.colors.length ? t("bulk.addColorCopy") : t("product.addColor")}
+                      <Plus className="size-5" strokeWidth={1.5} /> {p.colors.length ? t("bulk.addColorCopy") : t("product.addColor")}
                     </Button>
                   </div>
 
@@ -344,21 +346,21 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
               );
             })}
           </ul>
-          <Button variant="outline" size="lg" onClick={addProduct}><Plus /> {t("bulk.addProduct")}</Button>
+          <Button variant="outline" size="lg" className="w-full" onClick={addProduct}><Plus className="size-5" strokeWidth={1.5} /> {t("bulk.addProduct")}</Button>
         </>
       )}
 
       {/* Save bar: pinned above the phone tab bar, compact so it hides as little as possible. */}
-      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 -mx-4 border-t bg-background/95 px-4 py-2 backdrop-blur md:bottom-0 md:mx-0 md:rounded-xl md:border">
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 -mx-4 border-t bg-card px-4 py-2 md:bottom-0 md:mx-0 md:rounded-lg md:border">
         <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1 text-xs text-muted-foreground">
+          <div className="min-w-0 flex-1 text-xs tabular-nums text-muted-foreground">
             <div className="font-medium text-foreground">
               {t("bulk.summaryProducts", { count: totals.products })} · {t("bulk.summaryVariations", { count: totals.variations })}
             </div>
             <div className="truncate">{t("bulk.pcs", { count: totals.units })} · {t("bulk.draftShort")}</div>
           </div>
-          <Button size="lg" variant="success" className="shrink-0" disabled={saving || totals.variations === 0} onClick={saveAll}>
-            {saving ? <Loader2 className="animate-spin" /> : null} {saving ? t("common.saving") : t("bulk.save")}
+          <Button size="lg" variant="success" className="shrink-0" disabled={saving || totals.variations === 0} onClick={saveAll} aria-busy={saving}>
+            {saving ? <Spinner size="sm" shade="inherit" aria-label={t("common.saving")} /> : null} {saving ? t("common.saving") : t("bulk.save")}
           </Button>
         </div>
       </div>
@@ -374,8 +376,8 @@ function AddSize({ onAdd }: { onAdd: (size: string) => void }) {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} aria-label={t("picker.customSize")}
-        className="grid h-[2.1rem] w-14 place-items-center rounded-lg border border-dashed text-muted-foreground hover:bg-muted">
-        <Plus className="size-4" />
+        className="grid min-h-11 w-14 place-items-center rounded-md border border-dashed bg-card text-muted-foreground hover:bg-muted">
+        <Plus className="size-5" strokeWidth={1.5} />
       </button>
     );
   }
@@ -384,7 +386,7 @@ function AddSize({ onAdd }: { onAdd: (size: string) => void }) {
     <input autoFocus value={v} onChange={(e) => setV(e.target.value)} onBlur={done}
       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); done(); } if (e.key === "Escape") setOpen(false); }}
       placeholder={t("picker.otherSize")} maxLength={40}
-      className="h-[2.1rem] w-28 rounded-lg border bg-background px-2 text-sm" />
+      className="h-11 w-28 rounded-md border bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40" />
   );
 }
 

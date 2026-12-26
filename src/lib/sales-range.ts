@@ -2,7 +2,7 @@ export const SALES_RANGES = { today: 1, "7d": 7, "30d": 30, "90d": 90, "12m": 36
 export type SalesRange = keyof typeof SALES_RANGES;
 
 export function parseSalesRange(r?: string): SalesRange {
-  return (r && r in SALES_RANGES ? r : "7d") as SalesRange;
+  return (r && r in SALES_RANGES ? r : "today") as SalesRange;
 }
 /** Local midnight at the start of the range. */
 export function salesRangeStart(range: SalesRange, now = new Date()) {

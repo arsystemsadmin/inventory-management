@@ -184,7 +184,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const donePicking = () => { setPicking(null); setOpen(true); };
 
   const checkout = (cardApproved = false) => {
-    if (!cart.length || !pay.valid) return;
+    if (!cart.length || !pay.valid || !pay.method) return;
     const method = pay.method;
     if (pay.cardCents > 0 && !cardApproved) { setCharging(true); return; }
     startTransition(async () => {
@@ -219,7 +219,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   // On rack photos every item sells by tapping it, and the button would cover the rack.
   // Inventory rows each carry their own Sell button, so the floating one
   // would only overlap them; it stays on every other screen.
-  const hidden = pathname === "/sales" || pathname === "/inventory" || pathname.startsWith("/inventory/setup") || pathname.startsWith("/inventory/add")
+  const hidden = true || pathname === "/sales" || pathname === "/inventory" || pathname.startsWith("/inventory/setup") || pathname.startsWith("/inventory/add")
     || pathname.startsWith("/messages") || pathname.includes("/inventory/racks");
 
   return (
@@ -324,7 +324,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
               <div className="grid gap-2">
                 {cart.length > 0 && (
                   <Button size="lg" variant="success" className="w-full" disabled={pending || !pay.valid} onClick={() => checkout()}>
-                    {pending ? t("sell.selling") : pay.method === "terminal"
+                    {pending ? t("sell.selling") : !pay.method ? t("payment.select") : pay.method === "terminal"
                       ? t("payments.chargeOnTerminal", { amount: formatMoney(total) }) : t("cart.checkout", { total: formatMoney(total) })}
                   </Button>
                 )}

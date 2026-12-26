@@ -43,14 +43,14 @@ const RETAIL: StoreModule = {
   cardGroups: [],
   filterGroups: [],
   mobileTabs: {
-    owner: ["/dashboard", "/inventory", "/sales", "/approvals"],
-    employee: ["/inventory", "/sales", "/clock", "/messages"],
+    owner: ["/inventory", "/sales", "/sell", "/clock"],
+    employee: ["/inventory", "/sales", "/sell", "/clock"],
   },
 };
 
 const PIECES_TABS = {
-  owner: ["/dashboard", "/inventory", "/inventory/add", "/sales"],
-  employee: ["/inventory", "/inventory/add", "/sales", "/clock"],
+  owner: ["/inventory", "/sales", "/sell", "/clock"],
+  employee: ["/inventory", "/sales", "/sell", "/clock"],
 };
 
 export const STORE_MODULES: Record<StoreType, StoreModule> = {

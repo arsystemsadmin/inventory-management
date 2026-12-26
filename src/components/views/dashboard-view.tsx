@@ -7,7 +7,6 @@ import { LocalTime } from "@/components/local-time";
 import { StockBadge } from "@/components/stock-badge";
 import { PaymentBadge } from "@/components/sales/payment-badge";
 import { StoreStatusBadge } from "@/components/stores/store-badges";
-import { openSell } from "@/lib/cart";
 import { formatMinutes, formatMoney, STOCK_ORDER } from "@/lib/format";
 import type { ShiftWithPay } from "@/lib/time";
 import type { Item, Sale, Store } from "@/lib/types";
@@ -78,9 +77,8 @@ export function DashboardView({
             {t("dashboard.live")} <LocalTime iso={asOf} mode="time" />{t("dashboard.refreshNote")}
           </p>
         </div>
-        <Button size="lg" onClick={() => openSell()}>
-          <ShoppingBag /> {t("quickSell.button")}
-        </Button>
+        <Button size="lg" asChild><Link href="/sell">
+          <ShoppingBag /> {t("quickSell.button")}</Link></Button>
       </div>
 
       {/* Sales band: today's figure leads, the week sits beside it. */}

@@ -219,7 +219,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   // On rack photos every item sells by tapping it, and the button would cover the rack.
   // Inventory rows each carry their own Sell button, so the floating one
   // would only overlap them; it stays on every other screen.
-  const hidden = pathname === "/inventory" || pathname.startsWith("/inventory/setup") || pathname.startsWith("/inventory/add")
+  const hidden = pathname === "/sales" || pathname === "/inventory" || pathname.startsWith("/inventory/setup") || pathname.startsWith("/inventory/add")
     || pathname.startsWith("/messages") || pathname.includes("/inventory/racks");
 
   return (

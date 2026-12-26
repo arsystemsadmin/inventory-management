@@ -1,12 +1,11 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useLoadingWhile } from "@/lib/nav-progress";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { FileUp, PackagePlus, Search, X } from "lucide-react";
+import { Check, ChevronDown, FileUp, PackagePlus, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
 import { LocalTime } from "@/components/local-time";
 import { SaleRowActions } from "@/components/sales/sale-row-actions";
 import { PaymentBadge } from "@/components/sales/payment-badge";
@@ -22,19 +21,21 @@ import type { SaleRefund } from "@/lib/sale-change";
 import type { ReceiptInfo } from "@/lib/receipts/types";
 import type { PaymentEvent } from "@/lib/payments/types";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { formatMoney } from "@/lib/format";
 import { PAYMENT_METHODS, type PaymentMethod, type Sale } from "@/lib/types";
 import { SALES_RANGES, type SalesRange } from "@/lib/sales-range";
 import { useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
+import { openSell } from "@/lib/cart";
+import { cn } from "@/lib/utils";
 
 type Status = "active" | "voided" | "all";
 type Sort = "newest" | "oldest" | "highest" | "lowest";
 const PAGE = 15;
-const ALL_STORES = "__all";
+/** Filter choices stick on this device: leaving and coming back keeps them. */
+const FILTER_KEY = "binventory-sales-filters";
+type SavedFilters = { range?: SalesRange; store?: string; seller?: string; payment?: PaymentMethod | ""; status?: Status; sort?: Sort; q?: string };
 
 const cashOf = (s: Sale) => s.cash_cents ?? (s.payment_method === "credit" || s.payment_method === "other" ? 0 : s.total_cents);
 const creditOf = (s: Sale) => s.credit_cents ?? (s.payment_method === "credit" ? s.total_cents : 0);
@@ -76,6 +77,41 @@ export function SalesView({
   const [status, setStatus] = useState<Status>("active");
   const [sort, setSort] = useState<Sort>("newest");
   const [limit, setLimit] = useState(PAGE);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const searchParams = useSearchParams();
+  const restored = useRef(false);
+
+  // Restore saved filters once. Explicit link params win over saved choices;
+  // a bare /sales visit reopens exactly where Rob left it (first time: Today).
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    let saved: SavedFilters = {};
+    try { saved = JSON.parse(window.localStorage.getItem(FILTER_KEY) ?? "{}") as SavedFilters; } catch { /* ignore */ }
+    if (saved.q) setQ(saved.q);
+    if (saved.seller) setSeller(saved.seller);
+    if (saved.payment) setPayment(saved.payment);
+    if (saved.status) setStatus(saved.status);
+    if (saved.sort) setSort(saved.sort);
+    const linkHasChoice = searchParams.has("range") || searchParams.has("store");
+    if (!linkHasChoice && ((saved.range && saved.range !== range) || (saved.store !== undefined && saved.store !== (store ?? "")))) {
+      const p = new URLSearchParams();
+      p.set("store", saved.store ?? store ?? "");
+      p.set("range", saved.range ?? range);
+      router.replace(`/sales?${p}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Persist every choice (period/store included) for the next visit.
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      window.localStorage.setItem(FILTER_KEY, JSON.stringify({
+        range: shownRange, store: shownStore, seller, payment, status, sort, q,
+      } satisfies SavedFilters));
+    } catch { /* ignore */ }
+  }, [shownRange, shownStore, seller, payment, status, sort, q]);
 
   const sellers = useMemo(
     () => Array.from(new Set(sales.map((s) => s.sold_by)))
@@ -128,7 +164,19 @@ export function SalesView({
     startReload(() => router.push(`/sales?${p}`));
   };
   const filtersOn = q || seller || payment || status !== "active";
-  const clear = () => { setQ(""); setSeller(""); setPayment(""); setStatus("active"); };
+  // Non-default choices, shown as removable chips; the badge counts these.
+  const deviations: { key: string; label: string; clear: () => void }[] = [
+    ...(shownRange !== "today" ? [{ key: "range", label: t(`sales.range_${shownRange}`), clear: () => go({ range: "today" }) }] : []),
+    ...(seller ? [{ key: "seller", label: peopleNames[seller] ?? "—", clear: () => setSeller("") }] : []),
+    ...(payment ? [{ key: "payment", label: t(`payment.${payment}`), clear: () => setPayment("") }] : []),
+    ...(status !== "active" ? [{ key: "status", label: t(`sales.status_${status}`), clear: () => setStatus("active") }] : []),
+    ...(sort !== "newest" ? [{ key: "sort", label: t(`sales.sort_${sort}`), clear: () => setSort("newest") }] : []),
+  ];
+  const resetFilters = () => {
+    setQ(""); setSeller(""); setPayment(""); setStatus("active"); setSort("newest");
+    if (shownRange !== "today") go({ range: "today" });
+  };
+  const clear = resetFilters;
 
   const tile = (label: string, value: string, sub?: string) => (
     <div className="rounded-lg border border-border bg-background p-3">
@@ -138,93 +186,171 @@ export function SalesView({
     </div>
   );
 
+  const pickRow = (selected: boolean, label: React.ReactNode, onPick: () => void, testId?: string) => (
+    <button key={testId ?? String(label)} type="button" onClick={onPick} aria-pressed={selected} data-testid={testId}
+      className="press flex min-h-11 w-full items-center gap-3 border-b border-brand-sand/70 px-3 py-2 text-start text-base last:border-b-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="grid w-5 shrink-0 place-items-center text-primary">{selected && <Check className="size-5" strokeWidth={2.5} aria-hidden />}</span>
+      <span className={cn("min-w-0 flex-1 break-words", selected && "font-semibold text-brand-ink")}>{label}</span>
+    </button>
+  );
+  const menuGroup = (title: string, children: React.ReactNode) => (
+    <div>
+      <h2 className="px-1 pb-1.5 pt-3 text-[0.8125rem] font-semibold uppercase tracking-wide text-brand-section">{title}</h2>
+      <div className="overflow-hidden rounded-xl bg-background">{children}</div>
+    </div>
+  );
+
   return (
-    <div aria-busy={reloading || undefined} className="grid grid-cols-1 gap-4">
-      <h1 className="text-2xl font-semibold">{t("nav.sales")}</h1>
-
-      {/* Period + store (reloads) */}
-      <div className="grid gap-2">
-        {stores.length > 1 && (
-          <div className="-mx-1 min-w-0 max-w-full overflow-x-auto px-1 pb-1">
-            <div className="w-max">
-            <SegmentedControl
-              size="lg"
-              label={t("dashboard.store")}
-              value={shownStore || ALL_STORES}
-              onChange={(v) => go({ store: v === ALL_STORES ? "" : v })}
-            >
-              <SegmentedControlItem value={ALL_STORES} label={t("common.allStores")} />
-              {stores.map((s) => <SegmentedControlItem key={s.id} value={s.id} label={s.name} />)}
-            </SegmentedControl>
-            </div>
-          </div>
-        )}
-        <div className="-mx-1 min-w-0 max-w-full overflow-x-auto px-1 pb-1">
-          <div className="w-max">
-          <SegmentedControl
-            size="lg"
-            label={t("salesChart.period")}
-            value={shownRange}
-            onChange={(v) => go({ range: v as SalesRange })}
-          >
-            {(Object.keys(SALES_RANGES) as SalesRange[]).map((r) => (
-              <SegmentedControlItem key={r} value={r} label={t(`sales.range_${r}`)} />
-            ))}
-          </SegmentedControl>
-          </div>
-        </div>
-      </div>
-
-      {/* Refine (instant) */}
-      <div className="grid grid-cols-2 gap-2 lg:grid-cols-[1fr_auto_auto_auto_auto] lg:items-center">
-        <div className="relative col-span-2 lg:col-span-1">
-          <Search className="absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} aria-hidden />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("sales.searchPlaceholder")} className="ps-10" />
-        </div>
-        <NativeSelect value={seller} onChange={(e) => setSeller(e.target.value)} aria-label={t("sales.seller")} className="h-12">
-          <option value="">{t("sales.allSellers")}</option>
-          {sellers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </NativeSelect>
-        <NativeSelect value={payment} onChange={(e) => setPayment(e.target.value as PaymentMethod | "")} aria-label={t("sales.paymentFilter")} className="h-12">
-          <option value="">{t("sales.allPayments")}</option>
-          {PAYMENT_METHODS.map((m) => <option key={m} value={m}>{t(`payment.${m}`)}</option>)}
-        </NativeSelect>
-        <NativeSelect value={status} onChange={(e) => setStatus(e.target.value as Status)} aria-label={t("sales.statusFilter")} className="h-12">
-          <option value="active">{t("sales.status_active")}</option>
-          <option value="voided">{t("sales.status_voided")}</option>
-          <option value="all">{t("sales.status_all")}</option>
-        </NativeSelect>
-        <NativeSelect value={sort} onChange={(e) => setSort(e.target.value as Sort)} aria-label={t("sales.sort")} className="h-12">
-          <option value="newest">{t("sales.sort_newest")}</option>
-          <option value="oldest">{t("sales.sort_oldest")}</option>
-          <option value="highest">{t("sales.sort_highest")}</option>
-          <option value="lowest">{t("sales.sort_lowest")}</option>
-        </NativeSelect>
-      </div>
-
-      {/* Everything below the filters dims while a period/store reload lands. */}
-      <div className={`grid gap-4 transition-opacity ${reloading ? "pointer-events-none opacity-50" : ""}`}>
-        <div className="flex flex-wrap items-center gap-3">
-          <Button asChild variant="outline" size="sm">
-            <Link href={`/sales/restock?${new URLSearchParams({ store: shownStore, period: shownRange })}`} data-testid="sold-restock-link">
-              <PackagePlus className="size-5" strokeWidth={1.5} aria-hidden /> {t("soldRestock.button")}
-            </Link>
-          </Button>
-          <SalesExport rows={list} storeNames={storeName} peopleNames={peopleNames}
-            scope={`${shownStore ? storeName.get(shownStore) ?? "" : t("common.allStores")} · ${t(`sales.range_${shownRange}`)}`}
-            filters={[
-              ...(q.trim() ? [`“${q.trim()}”`] : []),
-              ...(seller ? [`${t("sales.seller")}: ${peopleNames[seller] ?? "—"}`] : []),
-              ...(payment ? [t(`payment.${payment}`)] : []),
-              ...(status !== "active" ? [t(`sales.status_${status}`)] : []),
-            ]} />
-          {filtersOn && (
-            <Button variant="ghost" size="sm" onClick={clear}>
-              <X className="size-5" strokeWidth={1.5} aria-hidden /> {t("sales.clearFilters")}
-            </Button>
+    <div aria-busy={reloading || undefined} className="grid grid-cols-1 gap-3">
+      {/* Header: title, store, Sell pill (replaces the floating button here) */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-[2.125rem] font-bold leading-tight tracking-tight text-brand-ink">{t("nav.sales")}</h1>
+          {stores.length > 1 ? (
+            <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen}
+              className="press flex min-h-8 w-fit max-w-full items-center gap-0.5 rounded-md text-[0.9375rem] font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <span className="truncate"><bdi>{shownStore ? storeName.get(shownStore) : t("common.allStores")}</bdi></span>
+              <ChevronDown className="size-4 shrink-0 rtl:-scale-x-100" strokeWidth={2} aria-hidden />
+            </button>
+          ) : (
+            <p className="truncate text-[0.9375rem] font-semibold text-primary"><bdi>{shownStore ? storeName.get(shownStore) : stores[0]?.name}</bdi></p>
           )}
         </div>
+        <button type="button" onClick={() => openSell()} data-testid="sales-sell-pill"
+          className="press mt-1 flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-brand-yellow px-4 text-[0.9375rem] font-bold text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <Plus className="size-4" strokeWidth={2.5} aria-hidden /> {t("quickSell.button")}
+        </button>
+      </div>
 
+      {/* Big summary: always matches the filtered list below */}
+      <div className={reloading ? "opacity-50 transition-opacity" : "transition-opacity"}>
+        <p className="text-[2.5rem] font-extrabold leading-none tracking-tight text-brand-ink tabular-nums" data-testid="sales-big-total">{formatMoney(total)}</p>
+        <p className="mt-1.5 text-[0.9375rem] tabular-nums text-brand-meta" data-testid="sales-big-sub">
+          {t(`sales.range_${shownRange}`)} · {t("sales.countSales", { count: valid.length })} · {t("sales.avgShort", { amount: formatMoney(avg) })}
+        </p>
+      </div>
+
+      {/* Slim toolbar: period pill, search, filter button with badge */}
+      <div className="flex items-center gap-2">
+        <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} data-testid="sales-period-pill"
+          className="press flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-base font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          {t(`sales.range_${shownRange}`)}
+          <ChevronDown className={cn("size-4 transition-transform", menuOpen && "rotate-180")} strokeWidth={2.5} aria-hidden />
+        </button>
+        <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-brand-sand px-3">
+          <Search className="size-5 shrink-0 text-brand-meta" strokeWidth={1.75} aria-hidden />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("sales.searchPlaceholder")}
+            aria-label={t("sales.searchPlaceholder")} data-testid="sales-search"
+            className="min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-brand-meta" />
+          {q && (
+            <button type="button" onClick={() => setQ("")} aria-label={t("sales.clearFilters")}
+              className="press grid size-8 shrink-0 place-items-center rounded-full text-brand-meta focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <X className="size-4" strokeWidth={2} aria-hidden />
+            </button>
+          )}
+        </div>
+        <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen}
+          aria-label={t("sales.filters")} data-testid="sales-filter-button"
+          className="press relative grid size-11 shrink-0 place-items-center rounded-full bg-brand-yellow text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <SlidersHorizontal className="size-5" strokeWidth={2} aria-hidden />
+          {deviations.length > 0 && (
+            <span data-testid="sales-filter-badge"
+              className="absolute -end-1 -top-1 grid size-5 place-items-center rounded-full bg-brand-ink text-xs font-extrabold tabular-nums text-brand-yellow">
+              {deviations.length}
+            </span>
+          )}
+        </button>
+      </div>
+
+      {/* Active filters as removable chips + reset */}
+      {deviations.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="sales-active-chips">
+          {deviations.map((d) => (
+            <button key={d.key} type="button" onClick={d.clear} data-testid={`sales-chip-${d.key}`}
+              aria-label={`${t("sales.clearFilters")}: ${d.label}`}
+              className="press flex min-h-9 items-center gap-1.5 rounded-full bg-brand-ink px-3 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <bdi>{d.label}</bdi>
+              <X className="size-3.5 text-brand-yellow" strokeWidth={2.5} aria-hidden />
+            </button>
+          ))}
+          <button type="button" onClick={resetFilters} data-testid="sales-reset-chips"
+            className="press min-h-9 rounded-full px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {t("sales.resetFilters")}
+          </button>
+        </div>
+      )}
+
+      {/* Hidden filter menu */}
+      {menuOpen && (
+        <div className="rounded-2xl bg-card p-3 shadow-[0_10px_30px_rgba(19,63,46,0.16)]" data-testid="sales-filter-menu">
+          <h2 className="px-1 pb-1.5 text-[0.8125rem] font-semibold uppercase tracking-wide text-brand-section">{t("salesChart.period")}</h2>
+          <div className="flex rounded-xl bg-brand-sand p-[0.1875rem]" role="group" aria-label={t("salesChart.period")}>
+            {(Object.keys(SALES_RANGES) as SalesRange[]).map((r) => (
+              <button key={r} type="button" onClick={() => go({ range: r })} aria-pressed={shownRange === r}
+                data-testid={`sales-period-${r}`}
+                className={cn("press min-h-10 min-w-0 flex-1 truncate rounded-[0.625rem] px-1 text-[0.8125rem] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  shownRange === r ? "bg-card text-brand-ink shadow-sm" : "text-brand-section")}>
+                {r === "12m" ? t("sales.rangeShort_12m") : t(`sales.range_${r}`)}
+              </button>
+            ))}
+          </div>
+
+          {stores.length > 1 && menuGroup(t("dashboard.store"), <>
+            {pickRow(!shownStore, t("common.allStores"), () => go({ store: "" }))}
+            {stores.map((s) => pickRow(shownStore === s.id, <bdi>{s.name}</bdi>, () => go({ store: s.id }), `sales-store-${s.id}`))}
+          </>)}
+
+          {menuGroup(t("sales.paymentFilter"), <>
+            {pickRow(!payment, t("sales.allPayments"), () => setPayment(""))}
+            {PAYMENT_METHODS.map((m) => pickRow(payment === m, t(`payment.${m}`), () => setPayment(m), `sales-payment-${m}`))}
+          </>)}
+
+          {menuGroup(t("sales.seller"), (
+            <div className="max-h-56 overflow-y-auto">
+              {pickRow(!seller, t("sales.allSellers"), () => setSeller(""))}
+              {sellers.map((s) => pickRow(seller === s.id, <bdi>{s.name}</bdi>, () => setSeller(s.id), `sales-seller-${s.id}`))}
+            </div>
+          ))}
+
+          {menuGroup(t("sales.statusFilter"), <>
+            {(["active", "voided", "all"] as Status[]).map((st) =>
+              pickRow(status === st, t(`sales.status_${st}`), () => setStatus(st), `sales-status-${st}`))}
+          </>)}
+
+          {menuGroup(t("sales.sort"), <>
+            {(["newest", "oldest", "highest", "lowest"] as Sort[]).map((so) =>
+              pickRow(sort === so, t(`sales.sort_${so}`), () => setSort(so), `sales-sort-${so}`))}
+          </>)}
+
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <Button asChild variant="secondary" className="min-h-11">
+              <Link href={`/sales/restock?${new URLSearchParams({ store: shownStore, period: shownRange })}`} data-testid="sold-restock-link">
+                <PackagePlus className="size-5" strokeWidth={1.5} aria-hidden /> {t("soldRestock.button")}
+              </Link>
+            </Button>
+            <div className="[&>button]:min-h-11 [&>button]:w-full"><SalesExport rows={list} storeNames={storeName} peopleNames={peopleNames}
+              scope={`${shownStore ? storeName.get(shownStore) ?? "" : t("common.allStores")} · ${t(`sales.range_${shownRange}`)}`}
+              filters={[
+                ...(q.trim() ? [`“${q.trim()}”`] : []),
+                ...(seller ? [`${t("sales.seller")}: ${peopleNames[seller] ?? "—"}`] : []),
+                ...(payment ? [t(`payment.${payment}`)] : []),
+                ...(status !== "active" ? [t(`sales.status_${status}`)] : []),
+              ]} /></div>
+          </div>
+
+          <button type="button" onClick={resetFilters} data-testid="sales-reset-menu"
+            className="press mt-2 min-h-11 w-full rounded-xl text-base font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {t("sales.resetFilters")}
+          </button>
+          <button type="button" onClick={() => setMenuOpen(false)} data-testid="sales-menu-done"
+            className="press min-h-12 w-full rounded-xl bg-primary text-base font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {t("sales.showCount", { count: list.length })}
+          </button>
+        </div>
+      )}
+
+      {/* Everything below dims while a period/store reload lands. */}
+      <div className={`grid gap-4 transition-opacity ${reloading ? "pointer-events-none opacity-50" : ""}`}>
         <UnmatchedPayments events={unmatched} terminalNames={terminalNames} />
         {isOwner && (
           <Link href="/sales/import" className="inline-flex min-h-11 w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground underline-offset-4 hover:underline">
@@ -233,13 +359,13 @@ export function SalesView({
         )}
 
         {/* The list comes first; the rest folds away. */}
-        <CollapsibleSection
-          storageKey="sales-list"
-          title={t("sales.allSales")}
-          summary={`${formatMoney(total)} · ${t("sales.countSales", { count: valid.length })}`}
-        >
+        <section className="min-w-0 overflow-hidden rounded-2xl bg-card" data-testid="sales-list">
+          <h2 className="flex flex-wrap items-center gap-x-2 px-4 pb-1 pt-3">
+            <span className="font-semibold text-brand-ink">{t("sales.allSales")}</span>
+            <span className="ms-auto text-sm tabular-nums text-brand-meta">{formatMoney(total)} · {t("sales.countSales", { count: valid.length })}</span>
+          </h2>
           {list.length === 0 ? (
-            <EmptyState
+            <div className="px-4 pb-4"><EmptyState
               isCompact
               title={sales.length === 0 ? t("sales.empty") : t("inventory.noMatch")}
               icon={<Search className="size-5" strokeWidth={1.5} aria-hidden />}
@@ -248,10 +374,10 @@ export function SalesView({
                   <X className="size-5" strokeWidth={1.5} aria-hidden /> {t("sales.clearFilters")}
                 </Button>
               ) : undefined}
-            />
+            /></div>
           ) : (
             <>
-              <ul className="-mx-4 -my-3 divide-y divide-border">
+              <ul className="divide-y divide-brand-sand/70">
                 {list.slice(0, limit).map((s) => {
                   const v = names.variant(s.size, s.color);
                   const label = `${s.quantity} × ${s.item_name}${v ? ` (${v})` : ""}`;
@@ -293,7 +419,7 @@ export function SalesView({
                   );
                 })}
               </ul>
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-brand-sand/70 px-4 py-3">
                 <span className="text-sm tabular-nums text-muted-foreground">{t("sales.showingOf", { shown: Math.min(limit, list.length), count: list.length })}</span>
                 {list.length > limit && (
                   <Button variant="outline" size="sm" onClick={() => setLimit((n) => n + PAGE)}>{t("sales.showMore")}</Button>
@@ -301,7 +427,7 @@ export function SalesView({
               </div>
             </>
           )}
-        </CollapsibleSection>
+        </section>
 
         {shownRefunds.length > 0 && (
           <CollapsibleSection

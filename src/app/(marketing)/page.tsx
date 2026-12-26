@@ -2,8 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { isPitchDemo } from "@/lib/demo/pitch-flag";
 import {
-  ArrowRight, Bell, Boxes, Clock, Coffee, CreditCard, Eye, FileDown, Layers, Lock, Plus, ScanBarcode, ShieldCheck, Shirt,
-  Smartphone, Store, Truck, UserCog, Users, WifiOff,
+  ArrowRight, Bell, Boxes, Clock, CreditCard, FileDown, Layers, Lock, Plus, ScanBarcode, ShieldCheck, Shirt,
+  Smartphone, Store, UserCog, Users, WifiOff,
 } from "lucide-react";
 import { HeroProof } from "@/components/landing/hero-proof";
 import { PLANS } from "@/lib/plans";
@@ -17,7 +17,7 @@ export async function generateMetadata() {
   return { title: t("landing.metaTitle"), description: t("landing.metaDescription") };
 }
 
-const NAV = [["why", "#why"], ["how", "#how"], ["features", "#features"], ["pricing", "#pricing"], ["next", "#next"], ["faq", "#faq"]] as const;
+const NAV = [["how", "#how"], ["features", "#features"], ["pricing", "#pricing"], ["next", "#next"], ["faq", "#faq"]] as const;
 
 function Logo({ t, night = false }: { t: TFunction; night?: boolean }) {
   return (
@@ -48,8 +48,6 @@ function IconTile({ icon: Icon, muted = false, big = false }: { icon: typeof Sto
   );
 }
 
-const STEPS = ["setup", "sell", "low", "live"] as const;
-const WHY = [[Users, "serve"], [Eye, "twoMarkets"], [Truck, "rightStock"], [Coffee, "closeDay"]] as const;
 const HOW = [
   { n: 1, k: "create", ui: () => <span className="rounded-md bg-white/10 px-4 py-2.5 text-sm text-white">Riverside Flea Market · Nov 17–22</span> },
   { n: 2, k: "addStock", ui: (t: TFunction) => <span className="rounded-md bg-white px-4 py-2.5 text-sm text-[var(--ink)]">Linen Shirt · M · Navy · {t("sell.inStock", { count: 4 })}</span> },
@@ -60,7 +58,7 @@ const HOW = [
 ] as const;
 const FEATURES = [[Smartphone, "twoTap"], [Shirt, "variants"], [Bell, "alerts"], [ShieldCheck, "approvals"], [Clock, "payroll"], [Store, "stores"]] as const;
 const NEXT = [[ScanBarcode, "barcode"], [WifiOff, "offline"], [CreditCard, "cards"], [Layers, "transfers"], [FileDown, "reports"], [UserCog, "managers"]] as const;
-const FAQ = ["training", "phones", "payment", "founding", "lastOne", "prices", "pay", "separate", "internet", "export", "hebrew", "start"] as const;
+const FAQ = ["training", "payment", "founding", "lastOne", "prices", "pay", "separate", "internet", "export", "hebrew"] as const;
 const MOBILE_NAV = [["how", "#how"], ["pricing", "#pricing"], ["faq", "#faq"]] as const;
 
 export default async function LandingPage() {
@@ -100,11 +98,7 @@ export default async function LandingPage() {
       {/* Hero: headline, one line, CTAs — then the proof, big */}
       <section className="mx-auto max-w-6xl px-4 pt-6 sm:pt-12">
         <div className="max-w-4xl">
-          <p className="eyebrow inline-flex items-center gap-2 text-[var(--green)]">
-            <span className="rounded bg-[var(--green)] px-1.5 py-0.5 text-[11px] font-semibold text-white">V1</span>
-            {t("landing.pill")}
-          </p>
-          <h1 className="mt-3 text-[40px] font-semibold leading-[1.08] tracking-tight sm:mt-4 sm:text-7xl sm:leading-[1.04]">{t("landing.heroTitle")}</h1>
+          <h1 className=" text-[40px] font-semibold leading-[1.08] tracking-tight sm:mt-4 sm:text-7xl sm:leading-[1.04]">{t("landing.heroTitle")}</h1>
           <p className="mt-3 text-base leading-relaxed text-[var(--muted)] sm:mt-4 sm:text-2xl">{t("landing.heroBody")}</p>
           <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] sm:text-base">{t("landing.paymentNote")}</p>
           <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
@@ -119,30 +113,6 @@ export default async function LandingPage() {
           <HeroProof />
         </div>
 
-        <ol className="mt-8 grid gap-0 border-y border-[var(--line)] sm:grid-cols-2 lg:grid-cols-4">
-          {STEPS.map((k, i) => (
-            <li key={k} className="flex items-center gap-4 border-[var(--line-soft)] py-5 pe-4 max-lg:border-b sm:odd:border-e lg:border-e lg:last:border-e-0">
-              <span className="mono text-4xl font-medium sm:text-5xl leading-none text-[var(--green)]">{i + 1}</span>
-              <span className="text-base font-semibold leading-snug">{t(`landing.steps.${k}`)}</span>
-            </li>
-          ))}
-        </ol>
-      </section>
-
-      {/* Why */}
-      <section id="why" className="mx-auto max-w-6xl scroll-mt-28 lg:scroll-mt-20 px-4 pt-12 sm:pt-16">
-        <Heading eyebrow={t("landing.nav.why")} title={t("landing.why.title")} />
-        <div className="mt-8 grid gap-x-10 sm:grid-cols-2">
-          {WHY.map(([I, k]) => (
-            <div key={k} className="flex items-start gap-4 border-t border-[var(--line)] py-5">
-              <IconTile icon={I} big />
-              <div className="min-w-0">
-                <h3 className="text-lg font-semibold leading-snug sm:text-xl">{t(`landing.why.cards.${k}`)}</h3>
-                <p className="mt-1 text-sm leading-relaxed text-[var(--muted)]">{t(`landing.why.body.${k}`)}</p>
-              </div>
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* How it works */}
@@ -192,7 +162,6 @@ export default async function LandingPage() {
             {t("landing.getStarted")} <ArrowRight className="size-4 rtl:rotate-180" />
           </Link>
         </div>
-        <p className="mt-3 text-sm text-[var(--muted)]">{t("landing.pricing.foundingFirst")}</p>
 
         <div className="mt-4 divide-y divide-[var(--line)] rounded-2xl border border-[var(--line)] bg-[var(--surface)]">
           {PLANS.map((p) => (
@@ -218,7 +187,6 @@ export default async function LandingPage() {
           ))}
         </div>
         <p className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-[var(--muted)]">
-          <span className="font-medium text-[var(--green)]">{t("landing.pricing.everything")}</span>
           <span>{t("landing.pricing.note")}</span>
         </p>
       </section>
@@ -277,8 +245,6 @@ export default async function LandingPage() {
           <div className="flex flex-col gap-8 sm:flex-row sm:items-start sm:justify-between">
             <div className="grid max-w-sm gap-3">
               <Logo t={t} night />
-              {/* Parent-brand endorsement: who builds, hosts and supports Binventory. */}
-              <p className="text-white/80">{t("landing.brand.about")}</p>
             </div>
             <div className="grid grid-cols-2 gap-x-10 gap-y-1">
               <span className="py-1 text-xs font-semibold text-white">Binventory</span>

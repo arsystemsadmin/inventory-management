@@ -472,6 +472,7 @@ export function SalesView({
           </CollapsibleSection>
         )}
 
+        {valid.length > 0 && (<>
         <CollapsibleSection storageKey="sales-summary" title={t("sales.summary")}>
           <div className="grid gap-3">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -505,6 +506,7 @@ export function SalesView({
         <CollapsibleSection storageKey="sales-breakdowns" title={t("sales.breakdowns")} defaultOpen={false}>
           <PieBreakdown sales={valid} peopleNames={peopleNames} storeNames={storeName} showStores={!store && stores.length > 1} />
         </CollapsibleSection>
+        </>)}
       </div>
     </div>
   );

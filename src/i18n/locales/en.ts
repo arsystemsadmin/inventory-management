@@ -747,7 +747,7 @@ const en = {
     needsOwnerApproval: "(needs owner approval)", reasonPlaceholder: "Reason (e.g. damaged, miscounted)", save: "Save quantity",
   },
   sales: {
-    range_today: "Today", range_7d: "7 days", range_30d: "30 days", range_90d: "90 days", range_12m: "12 months",
+    range_today: "Today", yesterday: "Yesterday", dates: "Dates", datesNote: "Pick a preset or two dates.", from: "From", to: "To", showSales: "Show sales", prevMonth: "Previous month", nextMonth: "Next month", range_7d: "7 days", range_30d: "30 days", range_90d: "90 days", range_12m: "12 months",
     revenue: "Revenue", units: "Units", avgSale: "Average sale",
     searchPlaceholder: "Search product, size, color…", seller: "Seller", allSellers: "All sellers",
     paymentFilter: "Payment", allPayments: "All payments", statusFilter: "Status",

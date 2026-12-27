@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useLoadingWhile } from "@/lib/nav-progress";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { Check, ChevronDown, FileUp, PackagePlus, Plus, Search, SlidersHorizontal, X } from "lucide-react";
+import { CalendarDays, Check, ChevronDown, FileUp, PackagePlus, Plus, Search, SlidersHorizontal, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { LocalTime } from "@/components/local-time";
 import { SaleRowActions } from "@/components/sales/sale-row-actions";
@@ -23,8 +23,9 @@ import type { PaymentEvent } from "@/lib/payments/types";
 import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { PAYMENT_METHODS, type PaymentMethod, type Sale } from "@/lib/types";
-import { SALES_RANGES, type SalesRange } from "@/lib/sales-range";
-import { useT } from "@/i18n/client";
+import type { SalesRange } from "@/lib/sales-range";
+import { clientLang, useT } from "@/i18n/client";
+import { DateRangeSheet, type DateChoice } from "@/components/sales/date-range-sheet";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
 import { cn } from "@/lib/utils";
@@ -34,18 +35,18 @@ type Sort = "newest" | "oldest" | "highest" | "lowest";
 const PAGE = 15;
 /** Filter choices stick on this device: leaving and coming back keeps them. */
 const FILTER_KEY = "binventory-sales-filters";
-type SavedFilters = { range?: SalesRange; store?: string; seller?: string; payment?: PaymentMethod | ""; status?: Status; sort?: Sort; q?: string };
+type SavedFilters = { range?: SalesRange; from?: string; to?: string; store?: string; seller?: string; payment?: PaymentMethod | ""; status?: Status; sort?: Sort; q?: string };
 
 const cashOf = (s: Sale) => s.cash_cents ?? (s.payment_method === "credit" || s.payment_method === "other" ? 0 : s.total_cents);
 const creditOf = (s: Sale) => s.credit_cents ?? (s.payment_method === "credit" ? s.total_cents : 0);
 const otherOf = (s: Sale) => s.other_cents ?? (s.payment_method === "other" ? s.total_cents : 0);
 
 export function SalesView({
-  sales, stores, peopleNames, pendingVoidIds, isOwner, range, store, asOf, unmatched = [], terminalNames = {},
+  sales, stores, peopleNames, pendingVoidIds, isOwner, range, from, to, store, asOf, unmatched = [], terminalNames = {},
   receipts = {}, receiptsOn = false, refunds = [],
 }: {
   sales: Sale[]; stores: { id: string; name: string }[]; peopleNames: Record<string, string>;
-  pendingVoidIds: string[]; isOwner: boolean; range: SalesRange; store?: string; asOf: string;
+  pendingVoidIds: string[]; isOwner: boolean; range: SalesRange; from?: string; to?: string; store?: string; asOf: string;
   /** Card payments waiting to be matched to items (card terminals). */
   unmatched?: PaymentEvent[]; terminalNames?: Record<string, string>;
   /** Receipts by sale reference (cart id, else sale id). */
@@ -58,10 +59,19 @@ export function SalesView({
   const router = useRouter();
   // Period and store reload the page: show the choice straight away and dim the old figures meanwhile.
   const [reloading, startReload] = useTransition();
-  const [chosen, setChosen] = useState<{ store?: string; range?: SalesRange }>({});
+  const [chosen, setChosen] = useState<{ store?: string; range?: SalesRange; from?: string; to?: string }>({});
+  const [datesOpen, setDatesOpen] = useState(false);
   useLoadingWhile(reloading);
   const shownRange = reloading && chosen.range ? chosen.range : range;
   const shownStore = reloading && chosen.store !== undefined ? chosen.store : store ?? "";
+  const shownFrom = reloading && chosen.from !== undefined ? chosen.from : from;
+  const shownTo = reloading && chosen.to !== undefined ? chosen.to : to;
+  const fmtDay = (d: string) => { const [y, m, dd] = d.split("-").map(Number);
+    return new Date(y, m - 1, dd).toLocaleDateString(clientLang() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short" }); };
+  const periodLabel = shownFrom && shownTo
+    ? (shownFrom === shownTo ? fmtDay(shownFrom) : `${fmtDay(shownFrom)} – ${fmtDay(shownTo)}`)
+    : t(`sales.range_${shownRange}`);
+  const isToday = !shownFrom && shownRange === "today";
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const pendingSet = new Set(pendingVoidIds);
   // Lines voided because the sale's items were changed show as "replaced".
@@ -92,11 +102,12 @@ export function SalesView({
     if (saved.payment) setPayment(saved.payment);
     if (saved.status) setStatus(saved.status);
     if (saved.sort) setSort(saved.sort);
-    const linkHasChoice = searchParams.has("range") || searchParams.has("store");
-    if (!linkHasChoice && ((saved.range && saved.range !== range) || (saved.store !== undefined && saved.store !== (store ?? "")))) {
+    const linkHasChoice = searchParams.has("range") || searchParams.has("store") || searchParams.has("from");
+    if (!linkHasChoice && ((saved.range && saved.range !== range) || saved.from || (saved.store !== undefined && saved.store !== (store ?? "")))) {
       const p = new URLSearchParams();
       p.set("store", saved.store ?? store ?? "");
       p.set("range", saved.range ?? range);
+      if (saved.from && saved.to) { p.set("from", saved.from); p.set("to", saved.to); }
       router.replace(`/sales?${p}`);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -107,10 +118,10 @@ export function SalesView({
     if (!restored.current) return;
     try {
       window.localStorage.setItem(FILTER_KEY, JSON.stringify({
-        range: shownRange, store: shownStore, seller, payment, status, sort, q,
+        range: shownRange, from: shownFrom, to: shownTo, store: shownStore, seller, payment, status, sort, q,
       } satisfies SavedFilters));
     } catch { /* ignore */ }
-  }, [shownRange, shownStore, seller, payment, status, sort, q]);
+  }, [shownRange, shownFrom, shownTo, shownStore, seller, payment, status, sort, q]);
 
   const sellers = useMemo(
     () => Array.from(new Set(sales.map((s) => s.sold_by)))
@@ -153,19 +164,24 @@ export function SalesView({
   }, new Map<string, number>())];
   const avg = valid.length ? Math.round(total / valid.length) : 0;
 
-  const go = (patch: { store?: string; range?: SalesRange }) => {
+  const go = (patch: { store?: string; range?: SalesRange; from?: string; to?: string }) => {
     setChosen(patch);
     const p = new URLSearchParams();
-    const merged = { store: store ?? "", range, ...patch };
+    const merged = { store: store ?? "", range, from, to, ...patch };
     // Always send store (empty = all stores) so the active-store default doesn't override a choice.
     p.set("store", merged.store);
     p.set("range", merged.range);
+    if (merged.from && merged.to) { p.set("from", merged.from); p.set("to", merged.to); }
     startReload(() => router.push(`/sales?${p}`));
+  };
+  const applyDates = (choice: DateChoice) => {
+    if ("range" in choice) go({ range: choice.range, from: undefined, to: undefined });
+    else go({ from: choice.from, to: choice.to });
   };
   const filtersOn = q || seller || payment || status !== "active";
   // Non-default choices, shown as removable chips; the badge counts these.
   const deviations: { key: string; label: string; clear: () => void }[] = [
-    ...(shownRange !== "today" ? [{ key: "range", label: t(`sales.range_${shownRange}`), clear: () => go({ range: "today" }) }] : []),
+    ...(!isToday ? [{ key: "range", label: periodLabel, clear: () => go({ range: "today", from: undefined, to: undefined }) }] : []),
     ...(seller ? [{ key: "seller", label: peopleNames[seller] ?? "—", clear: () => setSeller("") }] : []),
     ...(payment ? [{ key: "payment", label: t(`payment.${payment}`), clear: () => setPayment("") }] : []),
     ...(status !== "active" ? [{ key: "status", label: t(`sales.status_${status}`), clear: () => setStatus("active") }] : []),
@@ -173,7 +189,7 @@ export function SalesView({
   ];
   const resetFilters = () => {
     setQ(""); setSeller(""); setPayment(""); setStatus("active"); setSort("newest");
-    if (shownRange !== "today") go({ range: "today" });
+    if (!isToday) go({ range: "today", from: undefined, to: undefined });
   };
   const clear = resetFilters;
 
@@ -225,16 +241,17 @@ export function SalesView({
       <div className={reloading ? "opacity-50 transition-opacity" : "transition-opacity"}>
         <p className="text-[2.5rem] font-extrabold leading-none tracking-tight text-brand-ink tabular-nums" data-testid="sales-big-total">{formatMoney(total)}</p>
         <p className="mt-1.5 text-[0.9375rem] tabular-nums text-brand-meta" data-testid="sales-big-sub">
-          {t(`sales.range_${shownRange}`)} · {t("sales.countSales", { count: valid.length })} · {t("sales.avgShort", { amount: formatMoney(avg) })}
+          {periodLabel} · {t("sales.countSales", { count: valid.length })} · {t("sales.avgShort", { amount: formatMoney(avg) })}
         </p>
       </div>
 
       {/* Slim toolbar: period pill, search, filter button with badge */}
       <div className="flex items-center gap-2">
-        <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen} data-testid="sales-period-pill"
+        <button type="button" onClick={() => setDatesOpen(true)} aria-haspopup="dialog" data-testid="sales-period-pill"
           className="press flex min-h-11 shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 text-base font-bold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-          {t(`sales.range_${shownRange}`)}
-          <ChevronDown className={cn("size-4 transition-transform", menuOpen && "rotate-180")} strokeWidth={2.5} aria-hidden />
+          <CalendarDays className="size-4" strokeWidth={2} aria-hidden />
+          <bdi>{periodLabel}</bdi>
+          <ChevronDown className="size-4" strokeWidth={2.5} aria-hidden />
         </button>
         <div className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl bg-brand-sand px-3">
           <Search className="size-5 shrink-0 text-brand-meta" strokeWidth={1.75} aria-hidden />
@@ -283,16 +300,12 @@ export function SalesView({
       {menuOpen && (
         <div className="rounded-2xl bg-card p-3 shadow-[0_10px_30px_rgba(19,63,46,0.16)]" data-testid="sales-filter-menu">
           <h2 className="px-1 pb-1.5 text-[0.8125rem] font-semibold uppercase tracking-wide text-brand-section">{t("salesChart.period")}</h2>
-          <div className="flex rounded-xl bg-brand-sand p-[0.1875rem]" role="group" aria-label={t("salesChart.period")}>
-            {(Object.keys(SALES_RANGES) as SalesRange[]).map((r) => (
-              <button key={r} type="button" onClick={() => go({ range: r })} aria-pressed={shownRange === r}
-                data-testid={`sales-period-${r}`}
-                className={cn("press min-h-10 min-w-0 flex-1 truncate rounded-[0.625rem] px-1 text-[0.8125rem] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                  shownRange === r ? "bg-card text-brand-ink shadow-sm" : "text-brand-section")}>
-                {r === "12m" ? t("sales.rangeShort_12m") : t(`sales.range_${r}`)}
-              </button>
-            ))}
-          </div>
+          <button type="button" onClick={() => { setMenuOpen(false); setDatesOpen(true); }} data-testid="sales-period-change"
+            className="press flex min-h-12 w-full items-center gap-2 rounded-xl bg-brand-sand px-3 text-base font-semibold text-brand-ink">
+            <CalendarDays className="size-5 text-primary" strokeWidth={1.5} aria-hidden />
+            <bdi className="flex-1 text-start">{periodLabel}</bdi>
+            <ChevronDown className="size-4 -rotate-90 rtl:rotate-90" strokeWidth={2} aria-hidden />
+          </button>
 
           {stores.length > 1 && menuGroup(t("dashboard.store"), <>
             {pickRow(!shownStore, t("common.allStores"), () => go({ store: "" }))}
@@ -328,7 +341,7 @@ export function SalesView({
               </Link>
             </Button>
             <div className="[&>button]:min-h-11 [&>button]:w-full"><SalesExport rows={list} storeNames={storeName} peopleNames={peopleNames}
-              scope={`${shownStore ? storeName.get(shownStore) ?? "" : t("common.allStores")} · ${t(`sales.range_${shownRange}`)}`}
+              scope={`${shownStore ? storeName.get(shownStore) ?? "" : t("common.allStores")} · ${periodLabel}`}
               filters={[
                 ...(q.trim() ? [`“${q.trim()}”`] : []),
                 ...(seller ? [`${t("sales.seller")}: ${peopleNames[seller] ?? "—"}`] : []),
@@ -347,6 +360,9 @@ export function SalesView({
           </button>
         </div>
       )}
+
+      <DateRangeSheet open={datesOpen} onClose={() => setDatesOpen(false)}
+        range={shownRange} from={shownFrom} to={shownTo} onApply={applyDates} />
 
       {/* Everything below dims while a period/store reload lands. */}
       <div className={`grid gap-4 transition-opacity ${reloading ? "pointer-events-none opacity-50" : ""}`}>
@@ -481,7 +497,9 @@ export function SalesView({
         </CollapsibleSection>
 
         <CollapsibleSection storageKey="sales-chart" title={t("sales.overTime")}>
-          <SalesChart key={range} sales={valid} range={range} asOf={asOf} />
+          <SalesChart key={`${range}-${from ?? ""}`} sales={valid} asOf={asOf}
+              range={from && to ? (() => { const days = Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+                return days <= 1 ? "today" : days <= 7 ? "7d" : days <= 30 ? "30d" : days <= 90 ? "90d" : "12m"; })() : range} />
         </CollapsibleSection>
 
         <CollapsibleSection storageKey="sales-breakdowns" title={t("sales.breakdowns")} defaultOpen={false}>

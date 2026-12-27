@@ -20,23 +20,28 @@ export async function generateMetadata() {
   return { title: `${t("nav.sales")} · Binventory` };
 }
 
-export default async function SalesPage({ searchParams }: { searchParams: Promise<{ store?: string; range?: string }> }) {
+export default async function SalesPage({ searchParams }: { searchParams: Promise<{ store?: string; range?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   // No store in the link: use the store you're working in (an explicit "All stores" sends store=).
   const raw = sp.store ?? (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
   const store = raw && /^[0-9a-f-]{36}$/i.test(raw) ? raw : undefined;
-  if (isDemoMode) return <DemoSalesPage store={store} range={sp.range} />;
+  if (isDemoMode) return <DemoSalesPage store={store} range={sp.range} from={sp.from} to={sp.to} />;
   const profile = await requireProfile();
   const range = parseSalesRange(sp.range);
   const supabase = await createClient();
 
   // The API returns at most 1000 rows per request: page through the period
   // (capped) so totals and the chart cover every sale.
-  const since = salesRangeStart(range).toISOString();
+  const ymdOk = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));
+  const from = ymdOk(sp.from) && ymdOk(sp.to) && sp.from! <= sp.to! ? sp.from : undefined;
+  const to = from ? sp.to : undefined;
+  const since = from ? new Date(`${from}T00:00:00`).toISOString() : salesRangeStart(range).toISOString();
+  const until = to ? new Date(new Date(`${to}T00:00:00`).getTime() + 86400000).toISOString() : undefined;
   const loadSales = async () => {
     const all: Sale[] = [];
     for (let from = 0; from < 20000; from += 1000) {
       let q = supabase.from("sales").select("*").gte("created_at", since)
+        .lt("created_at", until ?? "9999-12-31T00:00:00.000Z")
         .order("created_at", { ascending: false }).range(from, from + 999);
       if (store) q = q.eq("store_id", store);
       const { data, error } = await q;
@@ -86,6 +91,8 @@ export default async function SalesPage({ searchParams }: { searchParams: Promis
         pendingVoidIds={(pendingVoids ?? []).map((r) => r.sale_id)}
         isOwner={profile.role === "owner"}
         range={range}
+        from={from}
+        to={to}
         store={store}
         asOf={new Date().toISOString()}
         unmatched={(unmatchedRes.error ? [] : unmatchedRes.data ?? []) as PaymentEvent[]}

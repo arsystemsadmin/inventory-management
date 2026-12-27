@@ -754,7 +754,7 @@ const he = {
     needsOwnerApproval: "(דורש אישור הבעלים)", reasonPlaceholder: "סיבה (למשל: פגום, טעות בספירה)", save: "שמירת כמות",
   },
   sales: {
-    range_today: "היום", range_7d: "7 ימים", range_30d: "30 ימים", range_90d: "90 ימים", range_12m: "12 חודשים",
+    range_today: "היום", yesterday: "אתמול", dates: "תאריכים", datesNote: "בחירת תקופה או שני תאריכים.", from: "מתאריך", to: "עד תאריך", showSales: "הצגת מכירות", prevMonth: "חודש קודם", nextMonth: "חודש הבא", range_7d: "7 ימים", range_30d: "30 ימים", range_90d: "90 ימים", range_12m: "12 חודשים",
     revenue: "הכנסות", units: "יחידות",
     avgSale: "ממוצע למכירה",
     searchPlaceholder: "חיפוש מוצר, מידה, צבע…", seller: "מוכר/ת", allSellers: "כל המוכרים",

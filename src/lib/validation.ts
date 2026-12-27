@@ -63,11 +63,12 @@ export const STORAGE_IMAGE_PATH = /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\
 
 export const newItemSchema = itemFields.extend({
   store_id: uuid,
+  catalog_id: uuid.nullable().optional(),
   quantity: z.coerce.number().int().min(0).max(100000),
 });
 
 /** Several variants at once (e.g. one product in many sizes). */
-export const newItemsSchema = z.array(newItemSchema).min(1, "validation.atLeastOneSize").max(60, "validation.tooManySizes");
+export const newItemsSchema = z.array(newItemSchema).min(1, "validation.atLeastOneSize").max(300, "validation.tooManySizes");
 
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "validation.pickDate");
 

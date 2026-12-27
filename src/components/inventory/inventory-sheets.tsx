@@ -41,18 +41,22 @@ function SectionLabel({ children }: { children: React.ReactNode }) {
 }
 
 function PickerRow({
-  label, detail, selected, onClick,
+  label, detail, count, selected, onClick, testId,
 }: {
   label: React.ReactNode;
   detail?: string;
+  /** Products behind this choice, shown at the end like an iOS list count. */
+  count?: number;
   selected: boolean;
   onClick: () => void;
+  testId?: string;
 }) {
   return (
     <button
       type="button"
       role="radio"
       aria-checked={selected}
+      data-testid={testId}
       onClick={onClick}
       className="flex min-h-12 w-full items-center gap-3 px-4 py-2 text-start text-base transition-colors hover:bg-muted active:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
     >
@@ -60,6 +64,9 @@ function PickerRow({
         <bdi className="block truncate">{label}</bdi>
         {detail && <span className="block text-sm text-muted-foreground">{detail}</span>}
       </span>
+      {count !== undefined && (
+        <span className="shrink-0 text-[0.9375rem] tabular-nums text-muted-foreground">{count}</span>
+      )}
       {selected && <Check className="size-5 shrink-0 text-primary" strokeWidth={2} aria-hidden />}
     </button>
   );
@@ -67,17 +74,19 @@ function PickerRow({
 
 export function FiltersSheet({
   open, onOpenChange,
-  categories, category, onCategory,
+  categories, category, onCategory, allCount,
   tags, tagFilter, onToggleTag,
-  stores, storeId, onStore, showStores,
+  stores, storeId, onStore, showStores, storeCounts,
   isOwner, showArchived, onShowArchived,
   onClear, hasActive,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  categories: { key: string; label: string }[];
+  categories: { key: string; label: string; n: number }[];
   category: string;
   onCategory: (key: string) => void;
+  /** Products in view across every category (the "All categories" count). */
+  allCount: number;
   tags: { tag: string; n: number }[];
   tagFilter: string[];
   onToggleTag: (tag: string) => void;
@@ -85,6 +94,8 @@ export function FiltersSheet({
   storeId: string;
   onStore: (id: string) => void;
   showStores: boolean;
+  /** Products per store id, for the store rows' counts. */
+  storeCounts: Record<string, number>;
   isOwner: boolean;
   showArchived: boolean;
   onShowArchived: (v: boolean) => void;
@@ -94,14 +105,14 @@ export function FiltersSheet({
   const t = useT();
   const lang = useLang();
   return (
-    <BottomSheet isOpen={open} onOpenChange={onOpenChange} label={t("inventory.filters")} height="capped" padding={0}>
+    <BottomSheet isOpen={open} onOpenChange={onOpenChange} label={t("inventory.filters")} height="hug" padding={0}>
       <SheetHeader title={t("inventory.filters")} onDone={() => onOpenChange(false)} />
-      <div className="px-4 pb-8">
+      <div className="max-h-[72dvh] overflow-y-auto px-4 pb-8" data-testid="filters-sheet">
         <SectionLabel>{t("fields.category")}</SectionLabel>
         <div className="divide-y overflow-hidden rounded-xl border bg-card" role="radiogroup" aria-label={t("fields.category")}>
-          <PickerRow label={t("inventory.allCategories")} selected={category === ""} onClick={() => onCategory("")} />
+          <PickerRow label={t("inventory.allCategories")} count={allCount} selected={category === ""} onClick={() => onCategory("")} testId="filter-category-all" />
           {categories.map((c) => (
-            <PickerRow key={c.key} label={c.label} selected={category === c.key} onClick={() => onCategory(c.key)} />
+            <PickerRow key={c.key} label={c.label} count={c.n} selected={category === c.key} onClick={() => onCategory(c.key)} testId={`filter-category-${c.key}`} />
           ))}
         </div>
 
@@ -113,9 +124,10 @@ export function FiltersSheet({
                 <PickerRow
                   key={tagKey(tag)}
                   label={tagLabel(tag, lang)}
-                  detail={n > 0 ? String(n) : undefined}
+                  count={n}
                   selected={hasTag(tagFilter, tag)}
                   onClick={() => onToggleTag(tag)}
+                  testId={`filter-tag-${tagKey(tag)}`}
                 />
               ))}
             </div>
@@ -126,9 +138,9 @@ export function FiltersSheet({
           <>
             <SectionLabel>{t("dashboard.store")}</SectionLabel>
             <div className="divide-y overflow-hidden rounded-xl border bg-card" role="radiogroup" aria-label={t("dashboard.store")}>
-              <PickerRow label={t("common.allStores")} selected={storeId === ""} onClick={() => onStore("")} />
+              <PickerRow label={t("common.allStores")} count={Object.values(storeCounts).reduce((a, b) => a + b, 0)} selected={storeId === ""} onClick={() => onStore("")} testId="filter-store-all" />
               {stores.map((s) => (
-                <PickerRow key={s.id} label={s.name} selected={storeId === s.id} onClick={() => onStore(s.id)} />
+                <PickerRow key={s.id} label={s.name} count={storeCounts[s.id] ?? 0} selected={storeId === s.id} onClick={() => onStore(s.id)} testId={`filter-store-${s.id}`} />
               ))}
             </div>
           </>
@@ -155,9 +167,10 @@ export function FiltersSheet({
           <button
             type="button"
             onClick={onClear}
+            data-testid="filters-reset"
             className="press mt-5 min-h-12 w-full rounded-xl border bg-card text-base font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {t("sales.clearFilters")}
+            {t("inventory.resetFilters")}
           </button>
         )}
       </div>

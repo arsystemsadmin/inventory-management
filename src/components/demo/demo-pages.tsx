@@ -13,6 +13,7 @@ import { DashboardView, type DashboardSummary } from "@/components/views/dashboa
 import { PayrollView, type PayrollRow } from "@/components/views/payroll-view";
 import { isYmd } from "@/lib/dates";
 import { SalesView } from "@/components/views/sales-view";
+import { SellView } from "@/components/views/sell-view";
 import { SoldRestockView } from "@/components/views/sold-restock-view";
 import { dayWindow, inWindows, lastShiftWindows, type SoldPeriod, type SoldWindow } from "@/lib/sold-restock";
 import { parseSalesRange, salesRangeStart } from "@/lib/sales-range";
@@ -138,6 +139,11 @@ export function DemoInventoryPage({ status }: { status?: string }) {
   return (
     <InventoryView items={visibleItems(state, user)} stores={inventoryStores(state, user)} role={user.role} initialStatus={initial} />
   );
+}
+
+export function DemoSellPage() {
+  const { state, user } = useDemoSession();
+  return <SellView items={visibleItems(state, user)} stores={inventoryStores(state, user)} />;
 }
 
 export function DemoSalesPage({ store, range: rangeParam }: { store?: string; range?: string }) {

@@ -221,7 +221,7 @@ export function SellDialog({
   );
 
   const confirm = (cardApproved = false) => {
-    if (!pay.valid) return;
+    if (!pay.valid || !pay.method) return;
     const method = pay.method;
     if (pay.cardCents > 0 && !cardApproved) { setCharging(true); return; }
     const label = `${qty} × ${isolate(selected.name)}${names.variant(selected.size, selected.color) ? ` (${names.variant(selected.size, selected.color)})` : ""}`;
@@ -409,7 +409,7 @@ export function SellDialog({
           <div className="grid gap-2">
             <Button size="lg" variant="success" className="w-full" disabled={pending || max === 0 || qty > max || !pay.valid} onClick={() => confirm()}>
               {max === 0 ? noneLabel : pending ? t("sell.selling")
-                : pay.method === "terminal" ? t("payments.chargeOnTerminal", { amount: formatMoney(qty * selected.price_cents) }) : `${t("sell.confirm", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })} · ${formatMoney(qty * selected.price_cents)}`}
+                : !pay.method ? t("payment.select") : pay.method === "terminal" ? t("payments.chargeOnTerminal", { amount: formatMoney(qty * selected.price_cents) }) : `${t("sell.confirm", { label: `${qty} × ${names.variant(selected.size, selected.color) || isolate(selected.name)}` })} · ${formatMoney(qty * selected.price_cents)}`}
             </Button>
             <Button size="lg" variant="outline" className="w-full" disabled={pending || max === 0 || qty > max} onClick={addLine}>
               <ShoppingCart className="size-5" strokeWidth={1.5} /> {t("cart.addMore")}

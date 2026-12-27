@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ChevronDown, ChevronRight, Ellipsis, Plus, Search, Shirt, SlidersHorizontal, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
-import { categoryKey, categoryLabel, hasTag, isPiecesStore, searchableCategory, searchableTags, tagKey, toggleTag } from "@/lib/tags";
+import { categoryKey, categoryLabel, hasTag, isPiecesStore, searchableCategory, searchableTags, tagKey, tagLabel, toggleTag } from "@/lib/tags";
 import { TagChips } from "@/components/inventory/tag-picker";
 import { useStoreType } from "@/lib/plan-context";
 import { Button } from "@/components/ui/button";
@@ -13,8 +13,8 @@ import { cn } from "@/lib/utils";
 import { formatMoney, STOCK_ORDER } from "@/lib/format";
 import { groupProducts, sortVariants, type Product } from "@/lib/products";
 import { type Item, type Role, type StockStatus } from "@/lib/types";
-import { SellDialog } from "./sell-dialog";
 import { ItemFormDialog } from "./item-form-dialog";
+import { CatalogDialog } from "./catalog-dialog";
 import { ItemThumb } from "./item-thumb";
 import { QuantityDialog } from "./quantity-dialog";
 import { FiltersSheet, ToolsSheet } from "./inventory-sheets";
@@ -26,6 +26,10 @@ import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
 
 export type InventoryStore = { id: string; business_id: string; name: string; inventory_locked_at: string | null; status: string };
+
+/** Filter choices stick on this device: leaving and coming back keeps them. */
+const FILTER_KEY = "binventory-inventory-filters";
+type SavedFilters = { category?: string; tags?: string[]; showArchived?: boolean; storeId?: string };
 
 const SECTION_ORDER = [
   { status: "OUT", labelKey: "inventory.sectionOut" },
@@ -81,10 +85,13 @@ export function InventoryView({
   const { activeStoreId } = useActiveStore();
   const startStore = fixedStoreId ?? (stores.some((s) => s.id === activeStoreId) ? activeStoreId : "");
   const [storeId, setStoreId] = useState(startStore);
-  useEffect(() => { if (!fixedStoreId) setStoreId(startStore); }, [startStore, fixedStoreId]);
+  // Once Rob picks a store in Filters (or a saved choice is restored), the
+  // top-bar store no longer overrides it; Reset hands control back.
+  const storeChosen = useRef(false);
+  useEffect(() => { if (!fixedStoreId && !storeChosen.current) setStoreId(startStore); }, [startStore, fixedStoreId]);
   const [showArchived, setShowArchived] = useState(false);
-  const [selling, setSelling] = useState<{ item: Item; variants: Item[] } | null>(null);
   const [adding, setAdding] = useState(false);
+  const [catalogOpen, setCatalogOpen] = useState(false);
   const [settingQty, setSettingQty] = useState<Item | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
@@ -106,12 +113,36 @@ export function InventoryView({
     () => items.filter((i) => (storeId ? i.store_id === storeId : true) && i.archived === showArchived),
     [items, storeId, showArchived],
   );
-  // One entry per category, whichever language it was typed in.
+  const scopedProducts = useMemo(() => groupProducts(scoped), [scoped]);
+  // One entry per category in view, whichever language it was typed in,
+  // with the product count behind it (same unit as the summary line).
   const categories = useMemo(() => {
-    const seen = new Map<string, string>();
-    for (const i of items) if (i.category && !seen.has(categoryKey(i.category))) seen.set(categoryKey(i.category), i.category);
-    return [...seen.entries()].map(([key, c]) => ({ key, label: categoryLabel(c, lang) })).sort((a, b) => a.label.localeCompare(b.label, lang));
-  }, [items, lang]);
+    const m = new Map<string, { label: string; n: number }>();
+    for (const p of scopedProducts) {
+      if (!p.category) continue;
+      const k = categoryKey(p.category);
+      const e = m.get(k);
+      if (e) e.n++; else m.set(k, { label: categoryLabel(p.category, lang), n: 1 });
+    }
+    return [...m.entries()].map(([key, v]) => ({ key, ...v })).sort((a, b) => a.label.localeCompare(b.label, lang));
+  }, [scopedProducts, lang]);
+  // Label for the active category chip even when it has no products in the
+  // current store scope.
+  const categoryChipLabel = useMemo(() => {
+    if (!category) return "";
+    const hit = categories.find((c) => c.key === category);
+    if (hit) return hit.label;
+    const raw = items.find((i) => i.category && categoryKey(i.category) === category)?.category;
+    return raw ? categoryLabel(raw, lang) : category;
+  }, [category, categories, items, lang]);
+  // Products per store, for the Filters sheet store rows.
+  const storeCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const p of groupProducts(items.filter((i) => i.archived === showArchived))) {
+      counts[p.store_id] = (counts[p.store_id] ?? 0) + 1;
+    }
+    return counts;
+  }, [items, showArchived]);
   // Tags on the items in view, most used first.
   const [tagFilter, setTagFilter] = useState<string[]>([]);
   const tagCounts = useMemo(() => {
@@ -134,12 +165,12 @@ export function InventoryView({
 
   const products = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return groupProducts(scoped)
+    return scopedProducts
       .filter((p) => !category || categoryKey(p.category) === category)
       .map((p) => ({ product: p, variants: p.variants.filter((v) => matches(p, v, needle)) }))
       .filter((x) => x.variants.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [scoped, q, category, tagFilter]);
+  }, [scopedProducts, q, category, tagFilter]);
 
   // Counts from the products actually listed, per product by worst-variation
   // status: summary, section headers and the Restock badge share one unit.
@@ -190,16 +221,60 @@ export function InventoryView({
   // Per color count for the expanded detail line.
   const colorCount = (variants: Item[]) => new Set(variants.map((v) => colorKey(v.color))).size;
 
-  const startSale = (p: Product) => {
-    const active = items.filter((i) => i.store_id === p.store_id && !i.archived && i.name === p.name);
-    const first = [...active].sort((a, b) => Number(b.quantity > 0) - Number(a.quantity > 0))[0];
-    if (first) setSelling({ item: first, variants: active });
-  };
 
   const filtering = q.trim() !== "" || category !== "" || tagFilter.length > 0;
   const storeWidened = showStores && storeId === "" && !!activeStoreId && stores.some((s) => s.id === activeStoreId);
-  const filtersActive = category !== "" || tagFilter.length > 0 || showArchived || storeWidened;
-  const clearFilters = () => { setCategory(""); setTagFilter([]); setShowArchived(false); };
+  const storeDeviation = showStores && (storeWidened || (storeId !== "" && storeId !== startStore));
+  // Non-default choices, shown as removable chips; the badge counts these.
+  const deviations: { key: string; label: string; clear: () => void }[] = [
+    ...(category ? [{ key: "category", label: categoryChipLabel, clear: () => setCategory("") }] : []),
+    ...tagFilter.map((tg) => ({
+      key: `tag-${tagKey(tg)}`, label: tagLabel(tg, lang),
+      clear: () => setTagFilter((f) => toggleTag(f, tg)),
+    })),
+    ...(storeDeviation ? [{
+      key: "store",
+      label: storeId ? storeById.get(storeId)?.name ?? "" : t("common.allStores"),
+      clear: () => { storeChosen.current = false; setStoreId(startStore); },
+    }] : []),
+    ...(showArchived ? [{ key: "removed", label: t("inventory.removedItems"), clear: () => setShowArchived(false) }] : []),
+  ];
+  const filtersActive = deviations.length > 0;
+  const clearFilters = () => {
+    setCategory(""); setTagFilter([]); setShowArchived(false);
+    storeChosen.current = false; setStoreId(startStore);
+  };
+
+  // Restore saved filter choices once (validated against what's here);
+  // first-ever visit keeps the defaults.
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    let saved: SavedFilters = {};
+    try { saved = JSON.parse(window.localStorage.getItem(FILTER_KEY) ?? "{}") as SavedFilters; } catch { /* ignore */ }
+    if (saved.category && items.some((i) => i.category && categoryKey(i.category) === saved.category)) setCategory(saved.category);
+    if (Array.isArray(saved.tags)) {
+      const known = saved.tags.filter((tg) => typeof tg === "string" && items.some((i) => hasTag(i.tags ?? [], tg)));
+      if (known.length) setTagFilter(known);
+    }
+    if (saved.showArchived && isOwner) setShowArchived(true);
+    if (!fixedStoreId && saved.storeId !== undefined && (saved.storeId === "" || stores.some((s) => s.id === saved.storeId))) {
+      storeChosen.current = true;
+      setStoreId(saved.storeId);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // Persist every choice for the next visit.
+  useEffect(() => {
+    if (!restored.current) return;
+    try {
+      window.localStorage.setItem(FILTER_KEY, JSON.stringify({
+        category, tags: tagFilter, showArchived,
+        ...(fixedStoreId ? {} : { storeId }),
+      } satisfies SavedFilters));
+    } catch { /* ignore */ }
+  }, [category, tagFilter, showArchived, storeId, fixedStoreId]);
   const subtitleStore = storeId ? storeById.get(storeId)?.name ?? "" : t("common.allStores");
 
   const isSectionOpen = (s: StockStatus) =>
@@ -256,11 +331,17 @@ export function InventoryView({
       <button
         type="button"
         aria-label={t("inventory.filters")}
+        data-testid="inventory-filter-button"
         onClick={() => setFiltersOpen(true)}
         className="press relative grid size-11 place-items-center rounded-full text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <SlidersHorizontal className="size-5" strokeWidth={1.75} aria-hidden />
-        {filtersActive && <span className="absolute end-2 top-2 size-2.5 rounded-full bg-brand-yellow ring-2 ring-background" aria-hidden />}
+        {deviations.length > 0 && (
+          <span data-testid="inventory-filter-badge"
+            className="absolute -end-0.5 -top-0.5 grid size-5 place-items-center rounded-full bg-brand-ink text-xs font-extrabold tabular-nums text-brand-yellow ring-2 ring-background">
+            {deviations.length}
+          </span>
+        )}
       </button>
       {editableStores.length > 0 && (
         <>
@@ -351,6 +432,24 @@ export function InventoryView({
         )}
       </div>
 
+      {/* Active filters as removable chips + reset (Sales pattern). */}
+      {deviations.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2" data-testid="inventory-active-chips">
+          {deviations.map((d) => (
+            <button key={d.key} type="button" onClick={d.clear} data-testid={`inventory-chip-${d.key}`}
+              aria-label={`${t("inventory.resetFilters")}: ${d.label}`}
+              className="press flex min-h-9 items-center gap-1.5 rounded-full bg-brand-ink px-3 text-sm font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              <bdi>{d.label}</bdi>
+              <X className="size-3.5 text-brand-yellow" strokeWidth={2.5} aria-hidden />
+            </button>
+          ))}
+          <button type="button" onClick={clearFilters} data-testid="inventory-reset-chips"
+            className="press min-h-9 rounded-full px-2 text-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            {t("inventory.resetFilters")}
+          </button>
+        </div>
+      )}
+
       {/* Segmented Products | Restock with a sliding white thumb on sand. */}
       <div className="relative grid grid-cols-2 rounded-xl bg-brand-sand p-[0.1875rem]" role="group" aria-label={t("nav.inventory")}>
         <span
@@ -378,6 +477,15 @@ export function InventoryView({
           </button>
         ))}
       </div>
+
+      {storeId && editableStores.length > 1 && !piecesStore && (
+        <button
+          type="button" onClick={() => setCatalogOpen(true)}
+          className="press min-h-11 w-fit rounded-full border border-primary/40 px-4 text-[0.9375rem] font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {t("stores.catalogTitle")}
+        </button>
+      )}
 
       <p className="px-1 text-sm tabular-nums text-brand-meta" data-testid="inventory-summary">
         {productCounts.CRITICAL > 0
@@ -502,7 +610,7 @@ export function InventoryView({
                         className="relative after:absolute after:bottom-0 after:end-0 after:start-[4.5rem] after:h-px after:bg-brand-sand/70 last:after:hidden"
                       >
                         <div
-                          className="grid min-h-16 cursor-pointer grid-cols-[3rem_minmax(0,1fr)_4.75rem] items-center gap-3 px-3 py-2.5"
+                          className="grid min-h-16 cursor-pointer grid-cols-[3rem_minmax(0,1fr)_1.5rem] items-center gap-3 px-3 py-2.5"
                           onClick={toggleRow}
                         >
                           <Link
@@ -536,19 +644,7 @@ export function InventoryView({
                               <bdi>{price}</bdi>
                             </button>
                           </div>
-                          {!showArchived ? (
-                            <button
-                              type="button"
-                              data-testid="sell-button"
-                              disabled={p.quantity === 0 || closed}
-                              onClick={(e) => { e.stopPropagation(); startSale(p); }}
-                              className="press flex h-11 w-19 items-center justify-center rounded-xl bg-primary text-base font-bold text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:bg-brand-sand disabled:text-brand-meta"
-                            >
-                              {t("inventory.sell")}
-                            </button>
-                          ) : (
-                            <span aria-hidden />
-                          )}
+<ChevronDown aria-hidden className={cn("size-5 justify-self-end text-brand-meta transition-transform", open && "rotate-180")} strokeWidth={1.5} />
                         </div>
                         {open && (
                           <div className="pb-3 pe-3 ps-[4.5rem] motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
@@ -598,14 +694,16 @@ export function InventoryView({
         open={filtersOpen}
         onOpenChange={setFiltersOpen}
         categories={categories}
+        allCount={scopedProducts.length}
         category={category}
         onCategory={setCategory}
         tags={tagCounts}
         tagFilter={tagFilter}
         onToggleTag={(tg) => setTagFilter((f) => toggleTag(f, tg))}
         stores={stores}
+        storeCounts={storeCounts}
         storeId={storeId}
-        onStore={setStoreId}
+        onStore={(id) => { storeChosen.current = true; setStoreId(id); }}
         showStores={showStores}
         isOwner={isOwner}
         showArchived={showArchived}
@@ -620,7 +718,6 @@ export function InventoryView({
         onAddProduct={() => setAdding(true)}
       />
 
-      <SellDialog item={selling?.item ?? null} variants={selling?.variants ?? []} onClose={() => setSelling(null)} />
       <ItemFormDialog
         open={adding}
         onClose={() => setAdding(false)}
@@ -629,6 +726,11 @@ export function InventoryView({
         needsApproval={needsApproval}
         categories={categoryNames}
         brands={brandList(items)}
+      />
+      <CatalogDialog
+        open={catalogOpen}
+        onClose={() => setCatalogOpen(false)}
+        store={storeId ? { id: storeId, name: storeById.get(storeId)?.name ?? "" } : null}
       />
       <QuantityDialog
         item={settingQty}

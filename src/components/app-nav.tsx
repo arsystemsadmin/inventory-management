@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePendingPath } from "@/lib/nav-progress";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard, Store, Package, Receipt, ClipboardCheck, Users, Wallet, Clock, Settings, Menu, X, CalendarCheck, MessageCircle,
+  LayoutDashboard, Store, Package, Receipt, ShoppingBag, ClipboardCheck, Users, Wallet, Clock, Settings, Menu, X, CalendarCheck, MessageCircle,
   Camera, Shirt, Gem, BarChart3,
 } from "lucide-react";
 import { useStoreType } from "@/lib/active-store";
@@ -21,6 +21,8 @@ const OWNER = [
   { href: "/stores", label: "nav.stores", icon: Store },
   { href: "/inventory", label: "nav.inventory", icon: Package },
   { href: "/sales", label: "nav.sales", icon: Receipt },
+  { href: "/sell", label: "nav.sell", icon: ShoppingBag, primary: true },
+  { href: "/clock", label: "nav.clock", icon: Clock },
   { href: "/closing", label: "nav.closing", icon: CalendarCheck },
   { href: "/approvals", label: "nav.approvals", icon: ClipboardCheck },
   { href: "/employees", label: "nav.employees", icon: Users },
@@ -32,6 +34,7 @@ const EMPLOYEE = [
   { href: "/stores", label: "nav.myStores", icon: Store },
   { href: "/inventory", label: "nav.inventory", icon: Package },
   { href: "/sales", label: "nav.sales", icon: Receipt },
+  { href: "/sell", label: "nav.sell", icon: ShoppingBag, primary: true },
   { href: "/clock", label: "nav.clock", icon: Clock },
   { href: "/closing", label: "nav.closing", icon: CalendarCheck },
   { href: "/approvals", label: "nav.requests", icon: ClipboardCheck },
@@ -218,7 +221,7 @@ function MobileNav({
                 className={cn(tab, active ? "font-semibold text-primary" : "font-medium text-foreground")}
               >
                 <span className={cn(
-                  "-mt-5 grid size-12 place-items-center rounded-lg bg-primary text-primary-foreground ring-4 ring-background",
+                  href === "/sell" ? "grid h-9 w-14 place-items-center rounded-full bg-brand-yellow text-brand-deep" : "-mt-5 grid size-12 place-items-center rounded-lg bg-primary text-primary-foreground ring-4 ring-background",
                 )}>
                   <Icon className="size-5" strokeWidth={1.5} aria-hidden />
                 </span>

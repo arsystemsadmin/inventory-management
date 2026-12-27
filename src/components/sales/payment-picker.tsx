@@ -25,7 +25,7 @@ export const MAX_CARDS = 6;
 
 /** Cash / credit / split / other / card-terminal state for a given total. */
 export function usePayment(total: number) {
-  const [method, setMethod] = useState<PaymentChoice>("cash");
+  const [method, setMethod] = useState<PaymentChoice | null>(null);
   const [terminalId, setTerminalId] = useState("");
   // Split rows: [cash, card 1, card 2, ...]. Each keeps what was typed; the
   // "auto" row shows whatever is left of the total.
@@ -65,7 +65,7 @@ export function usePayment(total: number) {
       const auto = sp.auto === i ? texts.length - 1 : sp.auto > i ? sp.auto - 1 : sp.auto;
       return { texts, auto };
     }),
-    valid: (method !== "split" || splitOk) && (method !== "other" || otherName.trim().length > 0) && (method !== "terminal" || !!terminalId),
+    valid: method !== null && (method !== "split" || splitOk) && (method !== "other" || otherName.trim().length > 0) && (method !== "terminal" || !!terminalId),
     /** What goes on cards typed into a stand-alone terminal (credit, or the card parts of a split), one per card. */
     cardParts: method === "credit" ? [total] : method === "split" && splitOk ? cards : [],
     /** Total charged to cards. */
@@ -79,9 +79,9 @@ export function usePayment(total: number) {
         return cashCents > 0 ? { method, cash_cents: cashCents, ...parts } : { method: "credit", ...parts };
       }
       return method === "other" ? { method, other_name: otherName.trim().slice(0, 60) }
-        : method === "terminal" ? { method: "credit" } : { method };
+        : method === "terminal" || method === null ? { method: "credit" } : { method };
     },
-    reset: () => { setMethod("cash"); setSplit({ texts: ["", ""], auto: 1 }); setOtherName(""); setTerminalId(""); },
+    reset: () => { setMethod(null); setSplit({ texts: ["", ""], auto: 1 }); setOtherName(""); setTerminalId(""); },
   };
 }
 export type PaymentState = ReturnType<typeof usePayment>;

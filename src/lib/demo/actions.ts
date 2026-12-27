@@ -442,10 +442,17 @@ const rawDemoActions: AppActions = {
   async createEmployee(input) {
     const p = createEmployeeSchema.safeParse(input);
     if (!p.success) return invalid(p.error);
-    const password_hash = await hashPassword(p.data.password);
-    const r = run(() => commit((s) => L.createEmployee(s, getUserId(), { ...p.data, password_hash })),
-      tr("toasts.employeeCreated", { name: p.data.full_name, email: p.data.email }));
-    return r.ok ? { ok: true, message: r.message } : r;
+    const username = p.data.email ? undefined
+      : `${p.data.full_name.trim().split(/\s+/)[0].toLowerCase().replace(/[^a-z0-9]/g, "") || "employee"}.demo`;
+    const code = username ? String(Math.floor(100000 + Math.random() * 900000)) : undefined;
+    const password_hash = await hashPassword(p.data.password ?? code ?? "");
+    const r = run(() => commit((s) => L.createEmployee(s, getUserId(),
+      { ...p.data, email: p.data.email ?? `${username}@users.binventory.dev`, password_hash })),
+      tr("toasts.employeeCreated", { name: p.data.full_name, email: username ?? p.data.email }));
+    return r.ok ? { ok: true, message: r.message, data: username && code ? { username, code } : undefined } : r;
+  },
+  async resetEmployeeCode() {
+    return { ok: true, data: { username: "employee.demo", code: String(Math.floor(100000 + Math.random() * 900000)) } };
   },
   async updateEmployee(input) {
     const p = updateEmployeeSchema.safeParse(input);

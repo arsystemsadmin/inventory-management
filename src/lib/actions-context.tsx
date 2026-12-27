@@ -4,7 +4,7 @@ import { createContext, useContext } from "react";
 import { addStock, createItem, createItems, createPiece, removeItem, removeStock, restoreItem, saveItemEdit, saveProductEdit, sellCart, sellItem } from "@/app/actions/inventory";
 import { addFromCatalog, copyInventory, createStore, finishSetup, listCatalog, listStoreItems, listStores, reopenSetup, setStoreMembers, updateStore } from "@/app/actions/stores";
 import { decideApproval, exchangeSale, getSaleChangeData, refundSale, requestSaleExchange, requestVoid, setSaleProof, voidSale } from "@/app/actions/sales";
-import { createEmployee, setEmployeeActive, updateEmployee } from "@/app/actions/employees";
+import { createEmployee, resetEmployeeCode, setEmployeeActive, updateEmployee } from "@/app/actions/employees";
 import { clockIn, clockOut, deleteTimeEntry, saveTimeEntry } from "@/app/actions/time";
 import { updateMySettings } from "@/app/actions/settings";
 import {
@@ -28,7 +28,7 @@ const rawServerActions = {
   createStore, updateStore, finishSetup, reopenSetup, setStoreMembers, listStores, listStoreItems, copyInventory, listCatalog, addFromCatalog,
   voidSale, requestVoid, decideApproval, setSaleProof,
   getSaleChangeData, exchangeSale, requestSaleExchange, refundSale,
-  createEmployee, updateEmployee, setEmployeeActive,
+  createEmployee, updateEmployee, setEmployeeActive, resetEmployeeCode,
   clockIn, clockOut, saveTimeEntry, deleteTimeEntry,
   updateMySettings,
   getPaymentOptions, quickAddTerminal, connectProvider, addTerminal, updateTerminal, removeTerminal, listTerminals,

@@ -61,9 +61,9 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
           </div>
         )}
         <RuledField
-          label={t("auth.email")}
+          label={t("auth.emailOrUsername")}
           icon={Mail}
-          type="email"
+          type="text"
           name="email"
           value={email}
           onChange={(e) => { setEmail(e.target.value); setFieldErrors((s) => ({ ...s, email: undefined })); }}
@@ -72,7 +72,7 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          placeholder="you@business.com"
+          placeholder={t("auth.emailOrUsernameHint")}
           ltrValue
           error={fieldErrors.email}
           className="mt-6"

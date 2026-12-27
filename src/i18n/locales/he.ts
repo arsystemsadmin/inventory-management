@@ -34,6 +34,7 @@ const he = {
     quantity: "כמות", lowStockAlert: "התראת מלאי נמוך", removeStock: "הורדת מלאי", photo: "תמונה",
   },
   auth: {
+    emailOrUsername: "אימייל או שם משתמש", emailOrUsernameHint: "you@business.com או dana.store", setPin: "בחירת קוד אישי", setPinNote: "הקוד מחליף את הקוד החד-פעמי. הכניסה תהיה עם שם המשתמש והקוד הזה.", pin: "קוד אישי (4-6 ספרות)", pinAgain: "הקוד שוב", pinInvalid: "הקוד חייב להיות 4-6 ספרות", pinMismatch: "הקודים לא תואמים", pinSet: "הקוד נשמר", 
     signIn: "כניסה", signingIn: "נכנס…", signInNote: "בעלים + עובדים.", email: "אימייל",
     password: "סיסמה", newBusiness: "עסק חדש?", createAccount: "יצירת חשבון",
     accountsHere: "חשבונות בדפדפן הזה", accountsNote: "הקישו על חשבון כדי למלא את האימייל. עובדי הדוגמה משתמשים בסיסמה",
@@ -855,7 +856,7 @@ const he = {
   },
   employees: {
     rateFormat: "הזינו תעריף שעתי בפורמט 40.00", add: "הוספת עובד/ת",
-    addNote: "נכנסים עם האימייל + הסיסמה האלה.", fullName: "שם מלא",
+    addNote: "בלי אימייל: נוצרים שם משתמש וקוד חד-פעמי.", loginCard: "כניסת עובד", loginCardNote: "מוצג פעם אחת. נכנסים עם שם המשתמש + הקוד, ואז בוחרים קוד אישי.", loginShare: "הכניסה שלך ל-Binventory: שם משתמש {{username}}, קוד חד-פעמי {{code}}. אחרי הכניסה תבחר/י קוד אישי.", shareWhatsApp: "שיתוף בוואטסאפ", newCode: "קוד חד-פעמי חדש", fullName: "שם מלא",
     tempPassword: "סיסמה זמנית", hourlyRate: "תעריף שעתי (₪)",
     rateNote: "משמרות חדשות בלבד. קודמות נשארות בתעריף שלהן.",
     create: "יצירת עובד/ת", deactivate: "השבתה (חוסם כניסה)", reactivate: "הפעלה מחדש",

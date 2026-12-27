@@ -29,6 +29,7 @@ const en = {
     quantity: "Quantity", lowStockAlert: "Low-stock alert", removeStock: "Remove stock", photo: "Photo",
   },
   auth: {
+    emailOrUsername: "Email or username", emailOrUsernameHint: "you@business.com or dana.store", setPin: "Set your PIN", setPinNote: "This replaces the one-time code. You will sign in with your username and this PIN.", pin: "PIN (4-6 digits)", pinAgain: "PIN again", pinInvalid: "PIN must be 4-6 digits", pinMismatch: "PINs do not match", pinSet: "PIN set", 
     signIn: "Sign in", signingIn: "Signing in…", signInNote: "Owners + employees.", email: "Email",
     password: "Password", newBusiness: "New business?", createAccount: "Create an account",
     accountsHere: "Accounts in this browser", accountsNote: "Tap one to fill in the email. Sample employees use the password",
@@ -845,7 +846,7 @@ const en = {
   },
   employees: {
     rateFormat: "Enter the hourly rate like 18.50", add: "Add employee",
-    addNote: "They sign in with this email + password.", fullName: "Full name",
+    addNote: "No email needed: we generate a username and a one-time code.", loginCard: "Employee login", loginCardNote: "Shown once. They sign in with the username + code, then set their own PIN.", loginShare: "Your Binventory login: username {{username}}, one-time code {{code}}. You will set your own PIN after signing in.", shareWhatsApp: "Share on WhatsApp", newCode: "New one-time code", fullName: "Full name",
     tempPassword: "Temporary password", hourlyRate: "Hourly rate (₪)",
     rateNote: "New shifts only. Past shifts keep their rate.",
     create: "Create employee", deactivate: "Deactivate (blocks sign-in)", reactivate: "Reactivate",

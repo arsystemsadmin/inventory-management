@@ -105,8 +105,8 @@ const rateCents = z.coerce.number().int().min(0).max(100_000);
 
 export const createEmployeeSchema = z.object({
   full_name: z.string().trim().min(1, "validation.nameRequired").max(200),
-  email: z.string().trim().toLowerCase().email("validation.email"),
-  password: z.string().min(8, "validation.tempPassword").max(72),
+  email: z.string().trim().toLowerCase().email("validation.email").optional(),
+  password: z.string().min(8, "validation.tempPassword").max(72).optional(),
   hourly_rate_cents: rateCents,
   store_ids: z.array(uuid).max(200).default([]),
 });
@@ -129,7 +129,7 @@ export const timeEntrySchema = z.object({
 }).refine((v) => !v.clock_out || v.clock_out > v.clock_in, { message: "validation.clockOrder" });
 
 export const loginSchema = z.object({
-  email: z.string().trim().email("validation.email"),
+  email: z.string().trim().min(1, "validation.email"),
   password: z.string().min(1, "validation.password"),
   next: z.string().optional(),
 });

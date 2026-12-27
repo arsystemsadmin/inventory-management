@@ -166,11 +166,31 @@ async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariatio
   }
   // Only send the variation photo when set, so inserts work even before the
   // variation_image_path column exists (migration 20261120000010).
-  const rows: Record<string, unknown>[] = fresh.map(({ variation_image_path, tags, location, ...r }) => ({
-    ...r, ...(variation_image_path ? { variation_image_path } : {}), ...(tags?.length ? { tags } : {}),
-    ...(location ? { location } : {}), ...(r.brand ? {} : { brand: undefined }),
-  }));
-  const { error } = await supabase.from("items").insert(rows);
+  // Same variation in several stores = one catalog product: rows sharing
+  // name+size+color share a catalog_id, so edits propagate and each store
+  // keeps only its own quantity. Reuse an existing catalog_id when the
+  // variation already exists in another store.
+  const { data: elsewhere } = await supabase.from("items").select("*")
+    .eq("archived", false).limit(5000);
+  const catalogByKey = new Map<string, string>();
+  for (const r of elsewhere ?? []) {
+    const cid = (r as { catalog_id?: string | null }).catalog_id;
+    if (cid) catalogByKey.set([norm(r.name), norm(r.size), norm(r.color)].join("|"), cid);
+  }
+  const rows: Record<string, unknown>[] = fresh.map(({ variation_image_path, tags, location, ...r }) => {
+    const k = [norm(r.name), norm(r.size), norm(r.color)].join("|");
+    if (!catalogByKey.has(k)) catalogByKey.set(k, crypto.randomUUID());
+    return {
+      ...r, catalog_id: r.catalog_id ?? catalogByKey.get(k),
+      ...(variation_image_path ? { variation_image_path } : {}), ...(tags?.length ? { tags } : {}),
+      ...(location ? { location } : {}), ...(r.brand ? {} : { brand: undefined }),
+    };
+  });
+  let { error } = await supabase.from("items").insert(rows);
+  // Before migration 34 there is no catalog_id column: insert without it.
+  if (error && (error.code === "PGRST204" || error.code === "42703")) {
+    ({ error } = await supabase.from("items").insert(rows.map((r) => { const { catalog_id: _c, ...rest } = r; void _c; return rest; })));
+  }
   if (error) return { ok: false, error: friendlyError(error, tr) };
   revalidateInventory();
   return {
@@ -207,12 +227,27 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
   }
 
   const supabase = await createClient();
-  const { data: item } = await supabase.from("items").select("store_id").eq("id", id.data).single();
+  const { data: itemRow } = await supabase.from("items").select("*").eq("id", id.data).single();
+  const item = itemRow as { store_id: string; catalog_id?: string | null } | null;
   if (!item) return { ok: false, error: tr("errors.ITEM_NOT_FOUND") };
+
+  // Shared product info follows the catalog copies in other stores;
+  // quantity, size, color, SKU and rack stay per store.
+  const SHARED = ["name", "category", "price_cents", "cost_cents", "brand"];
+  const propagate = async (fields: Record<string, unknown>) => {
+    if (!item?.catalog_id || !Object.keys(fields).length) return;
+    await supabase.from("items").update(fields)
+      .eq("catalog_id", item.catalog_id).neq("id", id.data).eq("archived", false);
+  };
 
   // Photos never need approval (they don't change stock or price).
   if (imageChanged) {
     const { error } = await supabase.from("items").update(photo).eq("id", id.data);
+    if (!error) {
+      const sharedPhoto = Object.fromEntries(Object.entries(photo)
+        .filter(([k]) => ["image_path", "tags", "brand"].includes(k)));
+      await propagate(sharedPhoto);
+    }
     if (error) return { ok: false, error: friendlyError(error, tr) };
     if (Object.keys(diff).length === 0) {
       revalidateInventory();
@@ -229,6 +264,7 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
   if (await canEditDirectly(item.store_id)) {
     const { error } = await supabase.from("items").update(diff).eq("id", id.data);
     if (error) return { ok: false, error: friendlyError(error, tr) };
+    await propagate(Object.fromEntries(Object.entries(diff).filter(([k]) => SHARED.includes(k))));
     revalidateInventory();
     return { ok: true, data: "applied", message: tr("toasts.itemUpdated") };
   }
@@ -257,8 +293,15 @@ async function saveProductEditImpl(input: {
   const parsed = z.object({ storeId: uuid, name: z.string().trim().min(1).max(200) }).safeParse(input);
   if (!parsed.success) return { ok: false, error: tr("errors.invalidProduct") };
   const supabase = await createClient();
-  const { data } = await supabase.from("items").select("id, name").eq("store_id", parsed.data.storeId).eq("archived", false);
-  const ids = (data ?? []).filter((r) => r.name.trim().toLowerCase() === parsed.data.name.toLowerCase()).map((r) => r.id);
+  const { data } = await supabase.from("items").select("*").eq("archived", false).limit(5000);
+  const all = (data ?? []) as { id: string; name: string; store_id: string; catalog_id?: string | null }[];
+  const here = all.filter((r) => r.store_id === parsed.data.storeId
+    && r.name.trim().toLowerCase() === parsed.data.name.toLowerCase());
+  const catalogIds = new Set(here.map((r) => r.catalog_id).filter(Boolean));
+  // The product in every store: catalog copies elsewhere come along, so a
+  // price/name/photo edit lands everywhere at once. Quantities stay put.
+  const ids = all.filter((r) => here.some((h) => h.id === r.id)
+    || (r.catalog_id && catalogIds.has(r.catalog_id))).map((r) => r.id);
   if (!ids.length) return { ok: false, error: tr("errors.productNotFound") };
   const changes = (input.changes ?? {}) as Record<string, unknown>;
   const productPhotoOnly = input.photoScope === "product" && "image_path" in changes

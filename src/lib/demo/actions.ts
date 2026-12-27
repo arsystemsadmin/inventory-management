@@ -61,7 +61,17 @@ const rawDemoActions: AppActions = {
     const skipped = p.data.filter((r) => taken.has(keyOf(r))).map((r) => variantLabel(r.size, r.color) || r.name);
     if (!fresh.length) return { ok: false, error: tr("errors.allVariantsExist", { list: skipped.join(", ") }) };
     // One commit: if any variant fails (e.g. duplicate SKU) nothing is saved.
-    return run(() => commit((s) => { fresh.forEach((row) => L.createItem(s, getUserId(), row)); return { added: fresh.length, skipped }; }),
+    // Same variation in several stores shares one catalog_id (shared catalog).
+    const catalogByKey = new Map<string, string>();
+    for (const i of getState().items) {
+      if (!i.archived && i.catalog_id) catalogByKey.set([norm(i.name), norm(i.size), norm(i.color)].join("|"), i.catalog_id);
+    }
+    const linked = fresh.map((row) => {
+      const k = [norm(row.name), norm(row.size), norm(row.color)].join("|");
+      if (!catalogByKey.has(k)) catalogByKey.set(k, crypto.randomUUID());
+      return { ...row, catalog_id: row.catalog_id ?? catalogByKey.get(k) };
+    });
+    return run(() => commit((s) => { linked.forEach((row) => L.createItem(s, getUserId(), row)); return { added: linked.length, skipped }; }),
       skipped.length ? tr("toasts.addedSomeSkipped", { count: fresh.length, list: skipped.join(", ") }) : tr("toasts.itemsAdded", { count: fresh.length }));
   },
   async saveItemEdit({ itemId, changes, reason }) {
@@ -83,9 +93,21 @@ const rawDemoActions: AppActions = {
     const u = me();
     const item = getState().items.find((i) => i.id === itemId);
     if (!u || !item) return { ok: false, error: tr("errors.ITEM_NOT_FOUND") };
+    const propagate = (fields: Record<string, unknown>) => {
+      const src = getState().items.find((i) => i.id === itemId);
+      if (!src?.catalog_id || !Object.keys(fields).length) return;
+      commit((s) => {
+        for (const sib of s.items) {
+          if (sib.id !== itemId && !sib.archived && sib.catalog_id === src.catalog_id) {
+            Object.assign(sib, fields); sib.updated_at = new Date().toISOString();
+          }
+        }
+      });
+    };
     if (imageChanged) {
       const r = run(() => commit((s) => L.setItemImage(s, u.id, itemId, photo)));
       if (!r.ok) return r;
+      propagate(Object.fromEntries(Object.entries(photo).filter(([k]) => ["image_path", "tags", "brand"].includes(k))));
       if (!Object.keys(diff).length) {
         if (tags !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied" as const, message: tr("tags.saved") };
         if (location !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied" as const, message: tr("pieces.locationSaved") };
@@ -95,15 +117,20 @@ const rawDemoActions: AppActions = {
     }
     if (L.canEditDirectly(getState(), u, item.store_id)) {
       const r = run(() => commit((s) => L.editItem(s, u.id, itemId, diff)), tr("toasts.itemUpdated"));
+      if (r.ok) propagate(Object.fromEntries(Object.entries(diff)
+        .filter(([k]) => ["name", "category", "price_cents", "cost_cents", "brand"].includes(k))));
       return r.ok ? { ok: true, data: "applied" as const, message: r.message } : r;
     }
     const r = run(() => commit((s) => L.requestApproval(s, u.id, "edit_item", itemId, reason, diff)), tr("toasts.editRequested"));
     return r.ok ? { ok: true, data: "requested" as const, message: r.message } : r;
   },
   async saveProductEdit({ storeId, name, changes, reason, photoScope, photoItemId }) {
-    const ids = getState().items
-      .filter((i) => i.store_id === storeId && !i.archived && i.name.trim().toLowerCase() === name.trim().toLowerCase())
-      .map((i) => i.id);
+    const allItems = getState().items.filter((i) => !i.archived);
+    const here = allItems.filter((i) => i.store_id === storeId
+      && i.name.trim().toLowerCase() === name.trim().toLowerCase());
+    const catalogIds = new Set(here.map((i) => i.catalog_id).filter(Boolean));
+    const ids = allItems.filter((i) => here.some((h) => h.id === i.id)
+      || (i.catalog_id && catalogIds.has(i.catalog_id))).map((i) => i.id);
     if (!ids.length) return { ok: false, error: tr("errors.productNotFound") };
     const all = (changes ?? {}) as Record<string, unknown>;
     const productPhotoOnly = photoScope === "product" && "image_path" in all
@@ -210,11 +237,69 @@ const rawDemoActions: AppActions = {
           variation_image_path: r.variation_image_path,
           tags: r.tags, location: r.location, brand: r.brand,
           sku: r.sku && takenSkus.has(norm(r.sku)) ? null : r.sku,
+          catalog_id: r.catalog_id ?? (r.catalog_id = crypto.randomUUID()),
           store_id: toStoreId,
           quantity: includeQuantities ? r.quantity : 0,
         } as Parameters<typeof L.createItem>[2]);
       }
       return { copied: fresh.length, skipped: source.length - fresh.length };
+    }));
+  },
+
+  async listCatalog(storeId) {
+    if (!uuid.safeParse(storeId).success) return { ok: false, error: tr("errors.invalidStore") };
+    const st = getState();
+    const keyOf = (r: { name: string; size?: string | null; color?: string | null; catalog_id?: string | null }) =>
+      r.catalog_id ?? [r.name, r.size ?? "", r.color ?? ""].map((v) => v.trim().toLowerCase()).join("|");
+    const storeName = new Map(st.stores.map((x) => [x.id, x.name]));
+    const mine = new Set(st.items.filter((i) => i.store_id === storeId && !i.archived).map(keyOf));
+    const byKey = new Map<string, import("@/lib/types").CatalogEntry>();
+    for (const i of st.items.filter((x) => !x.archived)) {
+      const k = keyOf(i);
+      if (mine.has(k)) continue;
+      const carried = storeName.get(i.store_id) ?? "";
+      const entry = byKey.get(k);
+      if (entry) { if (carried && !entry.carriedBy.includes(carried)) entry.carriedBy.push(carried); continue; }
+      byKey.set(k, {
+        sourceItemId: i.id, catalog_id: i.catalog_id ?? null, name: i.name,
+        size: i.size, color: i.color, price_cents: i.price_cents,
+        image_path: i.image_path, carriedBy: carried ? [carried] : [],
+      });
+    }
+    return { ok: true, data: [...byKey.values()].sort((a, b) => a.name.localeCompare(b.name)) };
+  },
+  async addFromCatalog(input) {
+    const p = z.object({
+      toStoreId: uuid,
+      entries: z.array(z.object({ sourceItemId: uuid, quantity: z.coerce.number().int().min(0).max(100000) })).min(1).max(500),
+    }).safeParse(input);
+    if (!p.success) return invalid(p.error);
+    const { toStoreId, entries } = p.data;
+    return run(() => commit((s) => {
+      const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+      const keyOf = (r: { name: string; size?: string | null; color?: string | null; catalog_id?: string | null }) =>
+        r.catalog_id ?? [norm(r.name), norm(r.size), norm(r.color)].join("|");
+      const target = s.items.filter((i) => i.store_id === toStoreId && !i.archived);
+      const mine = new Set(target.map(keyOf));
+      const takenSkus = new Set(target.map((r) => norm(r.sku)).filter(Boolean));
+      let added = 0;
+      for (const e of entries) {
+        const r = s.items.find((i) => i.id === e.sourceItemId && !i.archived);
+        if (!r || r.store_id === toStoreId || mine.has(keyOf(r))) continue;
+        L.createItem(s, getUserId(), {
+          name: r.name, category: r.category, size: r.size, color: r.color,
+          price_cents: r.price_cents, cost_cents: r.cost_cents,
+          low_stock_threshold: r.low_stock_threshold,
+          image_path: r.image_path, variant_image_path: r.variant_image_path,
+          variation_image_path: r.variation_image_path,
+          tags: r.tags, location: r.location, brand: r.brand,
+          sku: r.sku && takenSkus.has(norm(r.sku)) ? null : r.sku,
+          catalog_id: r.catalog_id ?? (r.catalog_id = crypto.randomUUID()),
+          store_id: toStoreId, quantity: e.quantity,
+        } as Parameters<typeof L.createItem>[2]);
+        added++;
+      }
+      return { added, skipped: entries.length - added };
     }));
   },
 

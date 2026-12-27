@@ -27,7 +27,6 @@ import { SALES_RANGES, type SalesRange } from "@/lib/sales-range";
 import { useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
-import { openSell } from "@/lib/cart";
 import { cn } from "@/lib/utils";
 
 type Status = "active" | "voided" | "all";
@@ -216,7 +215,7 @@ export function SalesView({
             <p className="truncate text-[0.9375rem] font-semibold text-primary"><bdi>{shownStore ? storeName.get(shownStore) : stores[0]?.name}</bdi></p>
           )}
         </div>
-        <button type="button" onClick={() => openSell()} data-testid="sales-sell-pill"
+        <button type="button" onClick={() => router.push("/sell")} data-testid="sales-sell-pill"
           className="press mt-1 flex min-h-11 shrink-0 items-center gap-1 rounded-full bg-brand-yellow px-4 text-[0.9375rem] font-bold text-brand-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           <Plus className="size-4" strokeWidth={2.5} aria-hidden /> {t("quickSell.button")}
         </button>

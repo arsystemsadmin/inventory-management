@@ -396,7 +396,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
 
       <div className="relative">
         <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-lg text-muted-foreground">₪</span>
-        <Input ref={priceRef} id="rack-price" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} dir="ltr"
+        <Input ref={priceRef} id="rack-price" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={price} onChange={(e) => setPrice(e.target.value)} dir="ltr"
           placeholder="0" aria-label={t("pieces.price")} className="h-14 ps-8 text-2xl font-semibold tabular-nums"
           onKeyDown={(e) => { if (e.key === "Enter") void saveItem(); }} />
       </div>

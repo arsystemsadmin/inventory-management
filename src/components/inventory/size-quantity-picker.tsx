@@ -101,7 +101,7 @@ export function SizeQuantityPicker({
                   <Minus className="size-5" strokeWidth={1.5} />
                 </Button>
                 <input
-                  inputMode="numeric"
+                  inputMode="numeric" pattern="[0-9]*"
                   aria-label={t("picker.quantityFor", { size: r.size })}
                   value={r.qty}
                   placeholder="0"

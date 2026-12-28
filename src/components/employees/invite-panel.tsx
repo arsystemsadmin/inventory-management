@@ -133,7 +133,7 @@ export function InvitePanel({ invites, stores, businessName }: {
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="inv-rate">{t("invites.rate")}</Label>
-                <Input id="inv-rate" inputMode="decimal" dir="ltr" placeholder="0" value={rate} onChange={(e) => setRate(e.target.value)} className="text-start tabular-nums" />
+                <Input id="inv-rate" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" dir="ltr" placeholder="0" value={rate} onChange={(e) => setRate(e.target.value)} className="text-start tabular-nums" />
                 <p className="text-xs text-muted-foreground">{t("invites.rateHelp")}</p>
               </div>
               <Button size="lg" disabled={pending} onClick={create} className="w-full">{t("invites.create")}</Button>

@@ -55,7 +55,7 @@ export function QuantityDialog({ item, onClose, needsApproval }: { item: Item | 
           <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.decrease")} disabled={qty <= 0}
             onClick={() => setQty((q) => Math.max(0, q - 1))}><Minus className="size-5" strokeWidth={1.5} /></Button>
           <input
-            inputMode="numeric"
+            inputMode="numeric" pattern="[0-9]*"
             aria-label={t("qty.newQuantity")}
             className="h-12 w-24 rounded-md border bg-card text-center text-2xl font-semibold tabular-nums"
             value={qty}

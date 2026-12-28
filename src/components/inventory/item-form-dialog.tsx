@@ -312,7 +312,7 @@ export function ItemFormDialog({
                                   <Minus className="size-4" strokeWidth={2} />
                                 </button>
                                 <input
-                                  inputMode="numeric" value={pick.qty}
+                                  inputMode="numeric" pattern="[0-9]*" value={pick.qty}
                                   placeholder={sizes.length === 1 && sizes[0].qty ? sizes[0].qty : t("stores.catalogQty")}
                                   aria-label={`${st.name} ${t("stores.addToStoresQty")}`}
                                   className="h-[30px] w-11 bg-transparent text-center text-[0.9375rem] font-bold tabular-nums outline-none placeholder:text-[0.6875rem] placeholder:font-medium placeholder:text-muted-foreground"
@@ -380,7 +380,7 @@ export function ItemFormDialog({
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="price">{t("form.priceLabel")}{req}</Label>
-              <Input id="price" inputMode="decimal" value={f.price} onChange={set("price")} required placeholder="0.00"
+              <Input id="price" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={f.price} onChange={set("price")} required placeholder="0.00"
                 aria-invalid={showErrors && missing.price} />
               {errorFor("price")}
               {suggested > 0 && enteredPrice !== suggested && (
@@ -392,13 +392,13 @@ export function ItemFormDialog({
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="cost">{t("form.costLabel")}</Label>
-              <Input id="cost" inputMode="decimal" value={f.cost} onChange={set("cost")} placeholder="0.00" />
+              <Input id="cost" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={f.cost} onChange={set("cost")} placeholder="0.00" />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="threshold">{t("form.alertAt")}</Label>
-              <Input id="threshold" inputMode="numeric" value={f.threshold} onChange={set("threshold")} />
+              <Input id="threshold" inputMode="numeric" pattern="[0-9]*" value={f.threshold} onChange={set("threshold")} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3">

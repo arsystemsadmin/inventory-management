@@ -116,7 +116,7 @@ export function CatalogDialog({
                       </span>
                     </span>
                     <Input
-                      inputMode="numeric" disabled={!on}
+                      inputMode="numeric" pattern="[0-9]*" disabled={!on}
                       value={picked[e.sourceItemId] ?? ""}
                       placeholder={t("stores.catalogQty")}
                       aria-label={`${e.name} ${t("stores.catalogQty")}`}

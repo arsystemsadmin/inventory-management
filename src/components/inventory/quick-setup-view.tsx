@@ -13,6 +13,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { SizePhotoButton } from "./photo-field";
 import type { InventoryStore } from "./inventory-view";
 import { QuickSetupTable } from "./quick-setup-table";
+import { QtyStepper } from "./qty-stepper";
 import { useActions } from "@/lib/actions-context";
 import { useActiveStore } from "@/lib/active-store";
 import { parseMoneyToCents } from "@/lib/format";
@@ -314,18 +315,17 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                           {p.sizes.map((size) => {
                             const on = size in c.qty;
                             return (
-                              <div key={size} className={cn("flex w-14 flex-col overflow-hidden rounded-md border",
-                                on ? "border-brand-olive/50" : "bg-card")}>
+                              <div key={size} className={cn("flex flex-col overflow-hidden rounded-md border",
+                                on ? "w-24 border-brand-olive/50" : "w-14 bg-card")}>
                                 <button type="button" aria-pressed={on} onClick={() => toggleSize(p, c, size)}
                                   className={cn("min-h-11 truncate px-1 text-sm font-semibold", on ? "bg-brand-yellow text-brand-deep" : "hover:bg-muted")}>
                                   {size}
                                 </button>
                                 {on && (
-                                  <input inputMode="numeric" pattern="[0-9]*" value={c.qty[size]} placeholder="0"
-                                    aria-label={t("picker.quantityFor", { size })}
-                                    onFocus={(e) => e.target.select()}
-                                    onChange={(e) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: e.target.value.replace(/\D/g, "").slice(0, 5) } })}
-                                    className="h-11 w-full border-t bg-card text-center text-base font-semibold tabular-nums outline-none" />
+                                  <QtyStepper value={c.qty[size]}
+                                    ariaLabel={t("picker.quantityFor", { size })}
+                                    onChange={(v) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: v } })}
+                                    className="rounded-none border-0 border-t" inputClassName="w-8" />
                                 )}
                               </div>
                             );

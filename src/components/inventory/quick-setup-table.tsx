@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SizePhotoButton } from "./photo-field";
+import { QtyStepper } from "./qty-stepper";
 import { emptyColor, emptyProduct, STANDARD_SIZES, type DraftColor, type DraftProduct } from "@/lib/quick-setup";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
@@ -152,11 +153,10 @@ export function QuickSetupTable({
                         </td>
                         {sizes.map((s) => (
                           <td key={s} className="px-0.5 py-0.5">
-                            <input id={`cell-${c.key}-${s}`} inputMode="numeric" pattern="[0-9]*" value={c.qty[s] ?? ""}
-                              onChange={(e) => setQty(p, c, s, e.target.value)} onKeyDown={(e) => onEnter(e, r, s)}
-                              onFocus={(e) => e.target.select()}
-                              aria-label={t("bulk.qtyCell", { size: s, row: c.color || p.name || r + 1 })}
-                              className={cn(cell, "w-12 px-0 text-center text-base font-semibold tabular-nums", s in c.qty && "border-brand-olive/50 bg-brand-pale")} />
+                            <QtyStepper id={`cell-${c.key}-${s}`} value={c.qty[s] ?? ""}
+                              onChange={(v) => setQty(p, c, s, v)} onKeyDown={(e) => onEnter(e, r, s)}
+                              ariaLabel={t("bulk.qtyCell", { size: s, row: c.color || p.name || r + 1 })}
+                              className={cn(s in c.qty && "border-brand-olive/50 bg-brand-pale")} />
                           </td>
                         ))}
                         <td />

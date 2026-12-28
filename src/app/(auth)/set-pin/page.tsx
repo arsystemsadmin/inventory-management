@@ -33,7 +33,7 @@ export default function SetPinPage() {
     <label className="grid gap-1.5">
       <span className="text-sm font-medium">{label}</span>
       <input
-        inputMode="numeric" autoComplete="off" dir="ltr" maxLength={6}
+        inputMode="numeric" pattern="[0-9]*" autoComplete="off" dir="ltr" maxLength={6}
         className="h-14 rounded-xl border bg-card text-center text-2xl font-semibold tracking-[0.4em] tabular-nums"
         value={value}
         onChange={(e) => set(e.target.value.replace(/\D/g, "").slice(0, 6))}

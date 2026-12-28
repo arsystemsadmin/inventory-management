@@ -280,9 +280,9 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                     </div>
                   </div>
                   <div className="mt-2 grid grid-cols-3 gap-2">
-                        <Input inputMode="decimal" value={p.price} onChange={(e) => updateProduct(p.key, { price: e.target.value })}
+                        <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.price} onChange={(e) => updateProduct(p.key, { price: e.target.value })}
                           placeholder={`₪ ${t("bulk.price")}`} aria-label={t("form.priceLabel")} aria-invalid={showErrors && !p.price.trim()} />
-                        <Input inputMode="decimal" value={p.cost} onChange={(e) => updateProduct(p.key, { cost: e.target.value })}
+                        <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.cost} onChange={(e) => updateProduct(p.key, { cost: e.target.value })}
                           placeholder={t("bulk.cost")} aria-label={t("form.costLabel")} />
                         <Input list="setup-categories" value={p.category} onChange={(e) => updateProduct(p.key, { category: e.target.value })}
                           placeholder={t("fields.category")} aria-label={t("fields.category")} maxLength={100} />
@@ -321,7 +321,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                                   {size}
                                 </button>
                                 {on && (
-                                  <input inputMode="numeric" value={c.qty[size]} placeholder="0"
+                                  <input inputMode="numeric" pattern="[0-9]*" value={c.qty[size]} placeholder="0"
                                     aria-label={t("picker.quantityFor", { size })}
                                     onFocus={(e) => e.target.select()}
                                     onChange={(e) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: e.target.value.replace(/\D/g, "").slice(0, 5) } })}

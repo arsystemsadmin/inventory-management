@@ -151,11 +151,11 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="grid gap-1">
               <Label htmlFor="c-open">{t("closing.opening")}</Label>
-              <Input id="c-open" inputMode="decimal" dir="ltr" placeholder="0" value={opening} onChange={(e) => setOpening(e.target.value)} />
+              <Input id="c-open" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" dir="ltr" placeholder="0" value={opening} onChange={(e) => setOpening(e.target.value)} />
             </div>
             <div className="grid gap-1">
               <Label htmlFor="c-count">{t("closing.counted")}</Label>
-              <Input id="c-count" inputMode="decimal" dir="ltr" placeholder="0" value={counted} onChange={(e) => setCounted(e.target.value)} />
+              <Input id="c-count" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" dir="ltr" placeholder="0" value={counted} onChange={(e) => setCounted(e.target.value)} />
             </div>
           </div>
           <div className="rounded-lg bg-muted/60 px-3 py-2 text-sm">

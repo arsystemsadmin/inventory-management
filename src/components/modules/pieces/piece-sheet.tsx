@@ -188,7 +188,7 @@ export function PieceSheet({ item, role, sold, onClose, brands = [] }: {
                     ))}
                   </div>
                   <form className="flex gap-2" onSubmit={(e) => { e.preventDefault(); const c = parseMoneyToCents(customPrice); if (c > 0) setPrice(c); }}>
-                    <Input inputMode="decimal" value={customPrice} onChange={(e) => setCustomPrice(e.target.value)} placeholder={st("rack.newPrice")} aria-label={st("rack.newPrice")} />
+                    <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={customPrice} onChange={(e) => setCustomPrice(e.target.value)} placeholder={st("rack.newPrice")} aria-label={st("rack.newPrice")} />
                     <Button type="submit" variant="outline" disabled={pending || !(parseMoneyToCents(customPrice) > 0)}>{t("common.save")}</Button>
                   </form>
                   {role !== "owner" && <p className="text-xs text-muted-foreground">{st("rack.markdownApproval")}</p>}

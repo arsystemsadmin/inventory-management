@@ -158,7 +158,7 @@ export function PaymentPicker({ state, terminals = [] }: { state: PaymentState; 
               <div key={i} className="flex items-center gap-2">
                 <Icon className={cn("size-5 shrink-0", i === 0 ? "text-primary" : "text-muted-foreground")} strokeWidth={1.5} aria-hidden />
                 {i > 0 && splitRows.length > 2 && <span className="w-4 text-xs font-semibold tabular-nums text-muted-foreground">{i}</span>}
-                <Input id={i === 0 ? "pay-cash" : `pay-card-${i}`} aria-label={label} inputMode="decimal" autoFocus={i === 0}
+                <Input id={i === 0 ? "pay-cash" : `pay-card-${i}`} aria-label={label} inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" autoFocus={i === 0}
                   value={row.text} placeholder="0.00" dir="ltr"
                   className={cn("tabular-nums", row.auto && "border-dashed bg-muted/40")}
                   onChange={(e) => setSplitText(i, e.target.value)} />

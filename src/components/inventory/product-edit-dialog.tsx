@@ -139,15 +139,15 @@ export function ProductEditDialog({
           <div className="grid grid-cols-3 gap-3">
             <div className="grid gap-1.5">
               <Label htmlFor="p-price">{t("form.priceLabel")}</Label>
-              <Input id="p-price" inputMode="decimal" value={f.price} onChange={set("price")} placeholder={samePrice ? "" : t("productEdit.varies")} />
+              <Input id="p-price" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={f.price} onChange={set("price")} placeholder={samePrice ? "" : t("productEdit.varies")} />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="p-cost">{t("form.costLabel")}</Label>
-              <Input id="p-cost" inputMode="decimal" value={f.cost} onChange={set("cost")} placeholder={t("productEdit.varies")} />
+              <Input id="p-cost" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={f.cost} onChange={set("cost")} placeholder={t("productEdit.varies")} />
             </div>
             <div className="grid gap-1.5">
               <Label htmlFor="p-threshold">{t("productEdit.alertAt")}</Label>
-              <Input id="p-threshold" inputMode="numeric" value={f.threshold} onChange={set("threshold")} placeholder={t("productEdit.varies")} />
+              <Input id="p-threshold" inputMode="numeric" pattern="[0-9]*" value={f.threshold} onChange={set("threshold")} placeholder={t("productEdit.varies")} />
             </div>
           </div>
           <p className="text-xs text-muted-foreground">{t("productEdit.note")}</p>

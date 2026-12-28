@@ -97,7 +97,7 @@ export function ItemActionsDialog({
           >
             <div className="grid gap-1.5">
               <Label htmlFor="qty">{mode === "add" ? t("actions.howManyArrived") : t("actions.howManyRemove")}</Label>
-              <Input id="qty" inputMode="numeric" autoFocus value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))}
+              <Input id="qty" inputMode="numeric" pattern="[0-9]*" autoFocus value={qty} onChange={(e) => setQty(e.target.value.replace(/\D/g, ""))}
                 aria-invalid={tooMany} />
               {mode === "remove" && (
                 <p className={tooMany ? "text-xs font-medium text-destructive" : "text-xs text-muted-foreground"}>

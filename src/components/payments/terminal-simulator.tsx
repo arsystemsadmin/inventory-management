@@ -99,7 +99,7 @@ export function TerminalSimulator({ terminals, initial }: { terminals: { id: str
             <div className="font-medium">Charge directly on the terminal</div>
             <p className="text-xs text-muted-foreground">Like a cashier typing an amount on the device. Arrives in Sales → Unmatched card payments.</p>
             <div className="flex gap-2">
-              <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="₪ amount" />
+              <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="₪ amount" />
               <Button disabled={pending || !amount} onClick={() => {
                 const cents = parseMoneyToCents(amount);
                 if (!Number.isFinite(cents) || cents <= 0) { toast.error("Enter an amount like 120 or 89.90"); return; }

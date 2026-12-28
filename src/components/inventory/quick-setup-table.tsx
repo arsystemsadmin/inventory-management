@@ -145,14 +145,14 @@ export function QuickSetupTable({
                         </td>
                         <td className="px-1 py-0.5">
                           {first ? (
-                            <input inputMode="decimal" value={p.price} onChange={(e) => setProduct(p.key, { price: e.target.value })}
+                            <input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.price} onChange={(e) => setProduct(p.key, { price: e.target.value })}
                               placeholder="0.00" aria-label={t("form.priceLabel")}
                               className={cn(cell, "w-20 tabular-nums", issues.length > 0 && !p.price.trim() && "border-destructive")} />
                           ) : <span className="block w-20 px-2 text-muted-foreground">〃</span>}
                         </td>
                         {sizes.map((s) => (
                           <td key={s} className="px-0.5 py-0.5">
-                            <input id={`cell-${c.key}-${s}`} inputMode="numeric" value={c.qty[s] ?? ""}
+                            <input id={`cell-${c.key}-${s}`} inputMode="numeric" pattern="[0-9]*" value={c.qty[s] ?? ""}
                               onChange={(e) => setQty(p, c, s, e.target.value)} onKeyDown={(e) => onEnter(e, r, s)}
                               onFocus={(e) => e.target.select()}
                               aria-label={t("bulk.qtyCell", { size: s, row: c.color || p.name || r + 1 })}

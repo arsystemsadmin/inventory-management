@@ -369,7 +369,7 @@ export function SellDialog({
             <Button type="button" variant="outline" size="icon-lg" aria-label={t("common.decrease")}
               disabled={qty <= 1} onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus className="size-5" strokeWidth={1.5} /></Button>
             <input
-              inputMode="numeric" aria-label={t("fields.quantity")}
+              inputMode="numeric" pattern="[0-9]*" aria-label={t("fields.quantity")}
               className="h-12 w-20 rounded-md border bg-card text-center text-2xl font-semibold tabular-nums"
               value={qty}
               onChange={(e) => {

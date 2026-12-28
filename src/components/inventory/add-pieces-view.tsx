@@ -167,7 +167,7 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
         <Label htmlFor="piece-price">{t("pieces.price")} *</Label>
         <div className="relative">
           <span className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-lg text-muted-foreground">₪</span>
-          <Input id="piece-price" ref={priceRef} inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)}
+          <Input id="piece-price" ref={priceRef} inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={price} onChange={(e) => setPrice(e.target.value)}
             placeholder="0" className="h-14 ps-8 text-2xl font-semibold tabular-nums" aria-invalid={tried && !priceOk} dir="ltr" />
         </div>
       </div>
@@ -242,7 +242,7 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="piece-cost">{t("pieces.cost")}</Label>
-                <Input id="piece-cost" inputMode="decimal" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" dir="ltr" />
+                <Input id="piece-cost" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={cost} onChange={(e) => setCost(e.target.value)} placeholder="0" dir="ltr" />
               </div>
             </div>
           </div>

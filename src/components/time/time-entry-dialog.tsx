@@ -104,7 +104,7 @@ export function TimeEntryDialog({
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="t-rate">{t("time.rateForShift")}</Label>
-            <Input id="t-rate" inputMode="decimal" value={f.rate} onChange={set("rate")} required />
+            <Input id="t-rate" inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={f.rate} onChange={set("rate")} required />
           </div>
           <div className="grid gap-1.5">
             <Label htmlFor="t-note">{t("time.note")}</Label>

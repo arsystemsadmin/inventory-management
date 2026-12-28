@@ -15,5 +15,5 @@ export default async function QuickSetupPage() {
   await requireProfile();
   const { items, stores } = await loadInventory();
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
-  return <QuickSetupView stores={stores} categories={categories} />;
+  return <QuickSetupView stores={stores} categories={categories} items={items} />;
 }

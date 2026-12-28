@@ -181,10 +181,6 @@ export function InventoryView({
   }, [products]);
   const totalProducts = products.length;
 
-  const sections = useMemo(() => SECTION_ORDER
-    .map((s) => ({ ...s, rows: products.filter((x) => x.product.status === s.status) }))
-    .filter((s) => s.rows.length > 0),
-  [products]);
 
   // Restock list: alert variations grouped under their product's worst-status
   // section, so section counts are products and sum to the Restock badge.
@@ -590,12 +586,8 @@ export function InventoryView({
         </div>
       ) : (
         <div className="grid gap-1">
-          {sections.map((sec) => (
-            <section key={sec.status}>
-              {sectionHeader(sec.status, sec.labelKey, sec.rows.length)}
-              {fold(sec.status, (
                 <ul className="overflow-hidden rounded-2xl bg-card">
-                  {sec.rows.map(({ product: p, variants }) => {
+                  {[...products].sort((a, b) => a.product.name.localeCompare(b.product.name)).map(({ product: p, variants }) => {
                     const store = storeById.get(p.store_id);
                     const closed = store?.status === "closed";
                     const price = p.minPrice === p.maxPrice ? formatMoney(p.minPrice) : `${formatMoney(p.minPrice)}–${formatMoney(p.maxPrice)}`;
@@ -684,9 +676,6 @@ export function InventoryView({
                     );
                   })}
                 </ul>
-              ))}
-            </section>
-          ))}
         </div>
       )}
 

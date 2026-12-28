@@ -23,9 +23,10 @@ export function EmployeeDialog({
 }: {
   open: boolean; onClose: () => void; employee?: EmployeeRow | null; stores: { id: string; name: string }[];
 }) {
-  const [f, setF] = useState({ full_name: "", email: "", password: "", rate: "" });
+  const [f, setF] = useState({ full_name: "", rate: "" });
+  const [created, setCreated] = useState<{ username: string; code: string } | null>(null);
   const [storeIds, setStoreIds] = useState<Set<string>>(new Set());
-  const [fieldErrors, setFieldErrors] = useState<{ full_name?: string; email?: string; password?: string; rate?: string }>({});
+  const [fieldErrors, setFieldErrors] = useState<{ full_name?: string; rate?: string }>({});
   const t = useT();
   const [pending, startTransition] = useTransition();
   const actions = useActions();
@@ -33,7 +34,8 @@ export function EmployeeDialog({
   useEffect(() => {
     if (!open) return;
     setFieldErrors({});
-    setF({ full_name: employee?.full_name ?? "", email: employee?.email ?? "", password: "",
+    setCreated(null);
+    setF({ full_name: employee?.full_name ?? "",
       rate: employee?.rate_cents != null ? centsToInput(employee.rate_cents) : "" });
     setStoreIds(new Set(employee?.store_ids ?? []));
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -48,10 +50,8 @@ export function EmployeeDialog({
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
     // Same rules the native required/minLength attributes used to enforce.
-    const errs: { full_name?: string; email?: string; password?: string; rate?: string } = {};
+    const errs: { full_name?: string; rate?: string } = {};
     if (!f.full_name.trim()) errs.full_name = t("form.required");
-    if (!employee && !f.email.trim()) errs.email = t("form.required");
-    if (!employee && f.password.length < 8) errs.password = t("invites.passwordShort");
     if (!f.rate.trim()) errs.rate = t("form.required");
     setFieldErrors(errs);
     if (Object.keys(errs).length) return;
@@ -60,8 +60,12 @@ export function EmployeeDialog({
     startTransition(async () => {
       const res = employee
         ? await actions.updateEmployee({ profile_id: employee.id, full_name: f.full_name, hourly_rate_cents: rate, store_ids: [...storeIds] })
-        : await actions.createEmployee({ full_name: f.full_name, email: f.email, password: f.password, hourly_rate_cents: rate, store_ids: [...storeIds] });
-      if (res.ok) { toast.success(res.message); onClose(); } else toast.error(res.error);
+        : await actions.createEmployee({ full_name: f.full_name, hourly_rate_cents: rate, store_ids: [...storeIds] });
+      if (res.ok) {
+        toast.success(res.message);
+        const data = (res as { data?: { username: string; code: string } }).data;
+        if (data) setCreated(data); else onClose();
+      } else toast.error(res.error);
     });
   };
 
@@ -89,39 +93,6 @@ export function EmployeeDialog({
             width="100%"
             status={status("full_name")}
           />
-          {!employee && (
-            <>
-              <TextInput
-                label={t("auth.email")}
-                type="email"
-                value={f.email}
-                onChange={set("email")}
-                enterKeyHint="next"
-                autoCapitalize="off"
-                hasAutoCorrect={false}
-                hasSpellCheck={false}
-                size="lg"
-                width="100%"
-                containerClassName={LTR_FIELD}
-                status={status("email")}
-              />
-              <TextInput
-                label={t("employees.tempPassword")}
-                value={f.password}
-                onChange={set("password")}
-                autoComplete="off"
-                autoCapitalize="off"
-                hasAutoCorrect={false}
-                hasSpellCheck={false}
-                description={t("invites.passwordShort")}
-                enterKeyHint="next"
-                size="lg"
-                width="100%"
-                containerClassName={LTR_FIELD}
-                status={status("password")}
-              />
-            </>
-          )}
           <TextInput
             label={t("employees.hourlyRate")}
             value={f.rate}
@@ -146,7 +117,30 @@ export function EmployeeDialog({
               </label>
             ))}
           </div>
-          <Button type="submit" size="lg" disabled={pending} className="w-full">{pending ? t("common.saving") : employee ? t("common.save") : t("employees.create")}</Button>
+          {created && (
+            <div className="grid gap-2 rounded-2xl bg-brand-yellow/40 p-4 text-center">
+              <p className="text-sm font-semibold">{t("employees.loginCard")}</p>
+              <p dir="ltr" className="text-lg font-bold">{created.username}</p>
+              <p dir="ltr" className="text-3xl font-extrabold tracking-[0.3em] tabular-nums">{created.code}</p>
+              <p className="text-xs text-muted-foreground">{t("employees.loginCardNote")}</p>
+              <a className="press flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 font-semibold text-white"
+                target="_blank" rel="noreferrer"
+                href={`https://wa.me/?text=${encodeURIComponent(t("employees.loginShare", { username: created.username, code: created.code }))}`}>
+                {t("employees.shareWhatsApp")}
+              </a>
+              <Button type="button" variant="outline" onClick={onClose}>{t("common.done")}</Button>
+            </div>
+          )}
+          {!created && <Button type="submit" size="lg" disabled={pending} className="w-full">{pending ? t("common.saving") : employee ? t("common.save") : t("employees.create")}</Button>}
+          {employee && !created && (
+            <Button type="button" variant="outline" className="w-full" disabled={pending}
+              onClick={() => startTransition(async () => {
+                const res = await actions.resetEmployeeCode(employee.id);
+                if (res.ok && res.data) setCreated(res.data); else toast.error(res.ok ? "" : res.error);
+              })}>
+              {t("employees.newCode")}
+            </Button>
+          )}
           {employee && (
             <Button type="button" variant={employee.active ? "ghost" : "outline"} className={employee.active ? "w-full text-destructive" : "w-full"}
               disabled={pending} onClick={toggleActive}>

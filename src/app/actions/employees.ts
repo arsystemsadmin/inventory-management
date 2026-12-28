@@ -12,8 +12,9 @@ import { createEmployeeSchema as createSchema, updateEmployeeSchema } from "@/li
 import { getTr } from "@/i18n/server";
 import { logged } from "@/lib/error-log";
 import { planById } from "@/lib/plans";
+import { employeeEmail, employeePassword, oneTimeCode, usernameBase } from "@/lib/employee-login";
 
-async function createEmployeeImpl(input: unknown): Promise<ActionResult> {
+async function createEmployeeImpl(input: unknown): Promise<ActionResult<{ username: string; code: string }>> {
   const tr = await getTr();
   const owner = await requireOwner();
   const parsed = createSchema.safeParse(input);
@@ -36,13 +37,34 @@ async function createEmployeeImpl(input: unknown): Promise<ActionResult> {
   // app_metadata (not user-editable); the DB trigger creates the profile.
   const admin = await createAdminClient();
   if (!admin) return { ok: false, error: await adminKeyMissingMessage() };
+
+  // No email/password from the owner: generate a username + one-time code.
+  let username: string | undefined;
+  let code: string | undefined;
+  let email = v.email;
+  let password = v.password;
+  if (!email) {
+    const supabase0 = await createClient();
+    const [{ data: biz }, { data: taken }] = await Promise.all([
+      supabase0.from("businesses").select("name").single(),
+      supabase0.from("profiles").select("username").not("username", "is", null),
+    ]);
+    const base = usernameBase(v.full_name, (biz as { name?: string } | null)?.name ?? "");
+    const used = new Set((taken ?? []).map((r) => (r as { username: string }).username));
+    username = base;
+    for (let n = 2; used.has(username); n++) username = `${base}${n}`;
+    code = oneTimeCode();
+    email = employeeEmail(username);
+    password = employeePassword(code);
+  }
+
   let data, error;
   try {
     ({ data, error } = await admin.auth.admin.createUser({
-      email: v.email,
-      password: v.password,
+      email,
+      password,
       email_confirm: true,
-      app_metadata: { business_id: owner.business_id, role: "employee" },
+      app_metadata: { business_id: owner.business_id, role: "employee", ...(username ? { username } : {}) },
       user_metadata: { full_name: v.full_name },
     }));
   } catch (e) {
@@ -76,7 +98,8 @@ async function createEmployeeImpl(input: unknown): Promise<ActionResult> {
     if (memErr) return { ok: false, error: friendlyError(memErr, tr) };
   }
   revalidatePath("/employees");
-  return { ok: true, message: tr("toasts.employeeCreated", { name: v.full_name, email: v.email }) };
+  return { ok: true, data: username && code ? { username, code } : undefined,
+    message: tr("toasts.employeeCreated", { name: v.full_name, email: username ?? v.email }) };
 }
 
 async function updateEmployeeImpl(input: unknown): Promise<ActionResult> {
@@ -138,7 +161,28 @@ async function setEmployeeActiveImpl(profileId: string, active: boolean): Promis
   return { ok: true, message: active ? tr("toasts.employeeReactivated") : tr("toasts.employeeDeactivated") };
 }
 
+/** Owner: new one-time code for an employee (forgot PIN / new phone). */
+async function resetEmployeeCodeImpl(profileId: string): Promise<ActionResult<{ username: string; code: string }>> {
+  const tr = await getTr();
+  await requireOwner();
+  if (!z.string().uuid().safeParse(profileId).success) return { ok: false, error: tr("errors.invalidEmployee") };
+  const supabase = await createClient();
+  const { data: profile } = await supabase.from("profiles")
+    .select("username").eq("id", profileId).eq("role", "employee").maybeSingle();
+  const username = (profile as { username?: string } | null)?.username;
+  if (!username) return { ok: false, error: tr("errors.employeeNotFound") };
+  const admin = await createAdminClient();
+  if (!admin) return { ok: false, error: await adminKeyMissingMessage() };
+  const code = oneTimeCode();
+  const { error } = await admin.auth.admin.updateUserById(profileId, { password: employeePassword(code) });
+  if (error) return { ok: false, error: tr("errors.createUserFailed", { reason: error.message }) };
+  await supabase.from("profiles").update({ pin_set: false }).eq("id", profileId);
+  revalidatePath("/employees");
+  return { ok: true, data: { username, code } };
+}
+
 // Failures are recorded in the developer error log (see src/lib/error-log.ts).
 export const createEmployee = logged("createEmployee", createEmployeeImpl, { logInput: false });
 export const updateEmployee = logged("updateEmployee", updateEmployeeImpl);
 export const setEmployeeActive = logged("setEmployeeActive", setEmployeeActiveImpl);
+export const resetEmployeeCode = logged("resetEmployeeCode", resetEmployeeCodeImpl);

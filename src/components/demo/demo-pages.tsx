@@ -146,17 +146,21 @@ export function DemoSellPage() {
   return <SellView items={visibleItems(state, user)} stores={inventoryStores(state, user)} />;
 }
 
-export function DemoSalesPage({ store, range: rangeParam }: { store?: string; range?: string }) {
+export function DemoSalesPage({ store, range: rangeParam, from, to }: { store?: string; range?: string; from?: string; to?: string }) {
   const { state, user, now } = useDemoSession();
   const range = parseSalesRange(rangeParam);
-  const since = salesRangeStart(range, new Date(now)).toISOString();
+  const ymdOk = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
+  const fromOk = ymdOk(from) && ymdOk(to) && from! <= to! ? from : undefined;
+  const toOk = fromOk ? to : undefined;
+  const since = fromOk ? new Date(`${fromOk}T00:00:00`).toISOString() : salesRangeStart(range, new Date(now)).toISOString();
+  const until = toOk ? new Date(new Date(`${toOk}T00:00:00`).getTime() + 86400000).toISOString() : undefined;
   const sales = visibleSales(state, user)
-    .filter((s) => s.created_at >= since && (!store || s.store_id === store))
+    .filter((s) => s.created_at >= since && (!until || s.created_at < until) && (!store || s.store_id === store))
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
   const pending = visibleApprovals(state, user).filter((r) => r.kind === "void_sale" && r.status === "pending").map((r) => r.sale_id!);
   return (
     <SalesView sales={sales} stores={inventoryStores(state, user)} peopleNames={names(state, user)}
-      pendingVoidIds={pending} isOwner={isOwner(user)} range={range} store={store} asOf={new Date(now).toISOString()} />
+      pendingVoidIds={pending} isOwner={isOwner(user)} range={range} from={fromOk} to={toOk} store={store} asOf={new Date(now).toISOString()} />
   );
 }
 

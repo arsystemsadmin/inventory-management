@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isDemoMode } from "@/lib/mode";
 import { LiveRefresh } from "@/components/live-refresh";
 import { DemoClockPage } from "@/components/demo/demo-pages";
-import { ClockView } from "@/components/views/clock-view";
+import { ClockView, type ShiftSale } from "@/components/views/clock-view";
 import { PAY_REFRESH_MS, type ShiftWithPay } from "@/lib/time";
 import { isYm, nextYm } from "@/lib/dates";
 import { getT } from "@/i18n/server";
@@ -39,17 +39,29 @@ export default async function ClockPage({ searchParams }: { searchParams: Promis
     supabase.from("stores").select("id, name, status").order("name"),
     supabase.from("businesses").select("name").eq("id", profile.business_id).maybeSingle(),
   ]);
+  const shiftRows = (shifts ?? []) as ShiftWithPay[];
+  const earliest = shiftRows.length
+    ? shiftRows.reduce((a, x) => (x.clock_in < a ? x.clock_in : a), shiftRows[0].clock_in)
+    : null;
+  const { data: saleRows } = earliest
+    ? await supabase.from("sales")
+        .select("id, store_id, created_at, total_cents, payment_method, cash_cents, payment_other, cart_id, voided_at")
+        .gte("created_at", earliest)
+        .in("store_id", [...new Set(shiftRows.map((x) => x.store_id))])
+        .order("created_at", { ascending: false }).limit(5000)
+    : { data: [] };
   return (
     <>
       <ClockView
-        shifts={(shifts ?? []) as ShiftWithPay[]} openShift={(open as ShiftWithPay | null) ?? null}
+        sales={(saleRows ?? []) as ShiftSale[]}
+        shifts={shiftRows} openShift={(open as ShiftWithPay | null) ?? null}
         rateCents={pay?.hourly_rate_cents ?? null}
         stores={(stores ?? []).filter((s) => s.status !== "closed").map(({ id, name }) => ({ id, name }))}
         storeNames={(stores ?? []).map(({ id, name }) => ({ id, name }))}
         asOf={new Date().toISOString()} month={month} currentMonth={currentMonth}
         receipt={{ business: biz?.name ?? "", employee: profile.full_name, email: profile.email, timeZone: zone }}
       />
-      <LiveRefresh tables={["time_entries"]} intervalMs={PAY_REFRESH_MS} />
+      <LiveRefresh tables={["time_entries", "sales"]} intervalMs={PAY_REFRESH_MS} />
     </>
   );
 }

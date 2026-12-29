@@ -202,6 +202,7 @@ export function DemoClockPage({ month: asked }: { month?: string | null }) {
       asOf={new Date(now).toISOString()}
       month={month} currentMonth={currentMonth}
       receipt={{ business: state.businesses.find((b) => b.id === user.business_id)?.name ?? "", employee: user.full_name, email: user.email }}
+      sales={visibleSales(state, user)}
     />
   );
 }

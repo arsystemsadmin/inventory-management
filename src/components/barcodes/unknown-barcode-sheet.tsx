@@ -25,7 +25,7 @@ export type UnknownStore = { id: string; name: string };
  * code to an existing item so it scans as that item from now on.
  * The active store is the only store involved — no picker.
  */
-export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onLinked }: {
+export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onLinked, onCopied, copyNote }: {
   code: string | null;
   items: Item[];
   stores: UnknownStore[];
@@ -33,6 +33,10 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
   onClose: () => void;
   /** Link applied: the caller can put the item in the cart. */
   onLinked: (item: Item) => void;
+  /** Copied here with quantity 1 (the scanned piece). Count mode tallies it. */
+  onCopied?: (item: Item) => void;
+  /** Toast note after a copy; defaults to the Sell wording. */
+  copyNote?: string;
 }) {
   const t = useT();
   const names = useNames();
@@ -81,8 +85,9 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
     setBusy(null);
     if (!res.ok) { toast.error(res.error); return; }
     if (!res.data?.added) { toast.warning(t("scan.copyAlreadyHere")); return; }
-    toast.success(t("scan.copied", { name: label(source) }), { description: t("scan.rescanToSell") });
+    toast.success(t("scan.copied", { name: label(source) }), { description: copyNote ?? t("scan.rescanToSell") });
     onClose();
+    onCopied?.(source);
     router.refresh();
   };
 

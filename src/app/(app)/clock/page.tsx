@@ -61,7 +61,7 @@ export default async function ClockPage({ searchParams }: { searchParams: Promis
         asOf={new Date().toISOString()} month={month} currentMonth={currentMonth}
         receipt={{ business: biz?.name ?? "", employee: profile.full_name, email: profile.email, timeZone: zone }}
       />
-      <LiveRefresh tables={["time_entries"]} intervalMs={PAY_REFRESH_MS} />
+      <LiveRefresh tables={["time_entries", "sales"]} intervalMs={PAY_REFRESH_MS} />
     </>
   );
 }

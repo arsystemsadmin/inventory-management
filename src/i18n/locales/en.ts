@@ -827,7 +827,7 @@ const en = {
     shiftSection: "Shift", employee: "Employee", store: "Store",
     inAt: "Clocked in", outAt: "Clocked out", duration: "Duration", pay: "Pay",
     cashSales: "Cash sales", expectedInTill: "Expected in till",
-    salesDuringShift: "Sales during shift",
+    salesDuringShift: "Sales during shift", salesThisShift: "Sales this shift",
     salesCount_one: "{{count}} sale", salesCount_other: "{{count}} sales",
     noSalesShift: "No sales during this shift.", viewAllSales: "View all",
   },

@@ -94,6 +94,19 @@ export function ClockView({
     weekday: "short", day: "numeric", month: "short", timeZone: zone,
   });
 
+  // Sales tally for the open shift at its store; updates via LiveRefresh.
+  const tallySales = open
+    ? (sales ?? []).filter(
+        (x) => !x.voided_at && x.store_id === open.store_id && x.created_at >= open.clock_in && x.created_at <= asOf,
+      )
+    : [];
+  const tallyCount = new Set(tallySales.map((x) => x.cart_id ?? x.id)).size;
+  const tallyTotal = tallySales.reduce((n, x) => n + x.total_cents, 0);
+  const tallyCash = tallySales.reduce(
+    (n, x) => n + (!x.payment_method || x.payment_method === "cash" ? x.total_cents : x.payment_method === "split" ? Number(x.cash_cents ?? 0) : 0),
+    0,
+  );
+
   const toggleCash = () => {
     if (!open) return;
     if (!cashOpen) setCashValue(floatCents != null ? centsToInput(floatCents) : "");
@@ -164,6 +177,22 @@ export function ClockView({
             <p className="text-[44px] font-extrabold leading-[1.1] tracking-tight text-white tabular-nums" suppressHydrationWarning>{timeNow}</p>
             <p className="mb-4 mt-0.5 text-[13.5px] text-brand-mint">{t("clock.countedFromTap")}</p>
           </>
+        )}
+        {open && sales && (
+          <div className="mb-4 border-t border-white/20 pt-3">
+            <div className="flex items-end justify-between gap-3">
+              <span>
+                <span className="block text-[11.5px] font-bold uppercase tracking-wide text-brand-mint">{t("clock.salesThisShift")}</span>
+                <span className="block text-[13px] tabular-nums text-brand-mint">{t("clock.salesCount", { count: tallyCount })}</span>
+              </span>
+              <span className="text-end">
+                <span className="block text-[24px] font-extrabold leading-none tabular-nums text-white">{formatMoney(tallyTotal)}</span>
+                <span className="mt-1 block text-[12.5px] tabular-nums text-brand-mint">
+                  {t("payment.cash")} {formatMoney(tallyCash)} · {t("payment.credit")} {formatMoney(tallyTotal - tallyCash)}
+                </span>
+              </span>
+            </div>
+          </div>
         )}
         <ClockControls isOpen={!!open} stores={stores} />
       </section>

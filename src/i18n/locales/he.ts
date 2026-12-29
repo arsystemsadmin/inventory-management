@@ -835,7 +835,7 @@ const he = {
     shiftSection: "משמרת", employee: "עובד/ת", store: "חנות",
     inAt: "כניסה", outAt: "יציאה", duration: "משך", pay: "שכר",
     cashSales: "מכירות במזומן", expectedInTill: "צפוי בקופה",
-    salesDuringShift: "מכירות במשמרת",
+    salesDuringShift: "מכירות במשמרת", salesThisShift: "מכירות במשמרת",
     salesCount_one: "מכירה אחת", salesCount_other: "{{count}} מכירות",
     noSalesShift: "אין מכירות במשמרת הזו.", viewAllSales: "הצגת הכול",
   },

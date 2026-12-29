@@ -5,19 +5,23 @@ import { Camera, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useT } from "@/i18n/client";
 
-/** A short beep so the cashier knows a code was read. */
-function beep() {
+/**
+ * A short beep so the cashier knows the outcome without looking: high for
+ * added, low for not found / out of stock / already at the stock cap.
+ * The caller beeps (it knows the outcome), not the reader.
+ */
+export function scanBeep(ok: boolean) {
   try {
     const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     const ctx = new Ctx();
     const o = ctx.createOscillator();
     const g = ctx.createGain();
-    o.frequency.value = 1400; g.gain.value = 0.08;
+    o.frequency.value = ok ? 1400 : 440; g.gain.value = 0.08;
     o.connect(g); g.connect(ctx.destination);
-    o.start(); o.stop(ctx.currentTime + 0.09);
+    o.start(); o.stop(ctx.currentTime + (ok ? 0.09 : 0.18));
     o.onended = () => ctx.close();
   } catch { /* no audio */ }
-  try { navigator.vibrate?.(40); } catch { /* ignore */ }
+  try { navigator.vibrate?.(ok ? 40 : [40, 60, 40]); } catch { /* ignore */ }
 }
 
 /**
@@ -49,7 +53,6 @@ export function CameraScanner({ onCode, onClose, hint }: { onCode: (code: string
             const now = Date.now();
             if (code === last.current.code && now - last.current.at < 1500) return;
             last.current = { code, at: now };
-            beep();
             handler.current(code);
           },
         );
@@ -79,8 +82,16 @@ export function CameraScanner({ onCode, onClose, hint }: { onCode: (code: string
 }
 
 /**
- * USB / Bluetooth scanners type the code and press Enter. Catches that fast
- * burst anywhere on the page (not while typing in a field) and reports it.
+ * USB / Bluetooth scanners act as a keyboard: they type the code in a fast
+ * burst and finish with Enter (some are set to Tab). Catches that burst
+ * anywhere on the page and reports it, without moving focus.
+ *
+ * Context rules: a burst that lands in a focused input / textarea / select /
+ * contentEditable is left alone — the field owns those keys (the Sell search
+ * box handles its own exact-match Enter). Slow typing never qualifies: each
+ * key must follow the last within 60 ms and the code needs 6+ characters.
+ * Callers pass `enabled=false` while a dialog or sheet owns the screen, so a
+ * scan never adds behind a payment or variation picker.
  */
 export function useScannerGun(onCode: (code: string) => void, enabled = true) {
   const handler = useRef(onCode);
@@ -96,7 +107,7 @@ export function useScannerGun(onCode: (code: string) => void, enabled = true) {
       const now = Date.now();
       if (now - lastAt > 60) buf = "";
       lastAt = now;
-      if (e.key === "Enter") {
+      if (e.key === "Enter" || e.key === "Tab") {
         if (buf.length >= 6) { e.preventDefault(); handler.current(buf); }
         buf = "";
         return;

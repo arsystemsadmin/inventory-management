@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import { ChevronDown, Minus, Plus, Search, ShoppingBag, Trash2 } from "lucide-react";
+import { ChevronDown, Minus, Plus, ScanLine, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/i18n/client";
 import { formatMoney, isolate } from "@/lib/format";
-import { addToCart, cartTotal, cartUnits, clearCart, inCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
+import { addToCart, cartQty, cartTotal, cartUnits, clearCart, inCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
 import { PaymentPicker, usePayment } from "@/components/sales/payment-picker";
@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { announceSale, receiptToastAction, SellDialog } from "@/components/inventory/sell-dialog";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useNames } from "@/lib/use-names";
+import { CameraScanner, scanBeep, useScannerGun } from "@/components/barcodes/camera-scanner";
 import { searchableName } from "@/lib/color-names";
 import { categoryLabel, searchableCategory, searchableTags } from "@/lib/tags";
 import { clientLang } from "@/i18n/client";
@@ -54,6 +55,7 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
   const [proof, setProof] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<{ id: string; amountCents: number; terminalName: string; units: number } | null>(null);
   const [charging, setCharging] = useState(false);
+  const [scanning, setScanning] = useState(false);
   const total = cartTotal(cart);
   const units = cartUnits(cart);
   const pay = usePayment(total);
@@ -99,6 +101,52 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
     setPicking({ item: first, variants: p.variants });
   };
 
+  /**
+   * A scanned code (scanner gun or camera): add one of that exact item from
+   * the active store to the cart. Repeat scans add one more each time, never
+   * past stock. Returns false only when no item in this store has the code,
+   * so the search box can tell a scan apart from a typed search.
+   */
+  const addByCode = (code: string): boolean => {
+    const c = code.trim().toLowerCase();
+    if (!c) return false;
+    const matches = items.filter((i) => i.store_id === storeId && !i.archived && (i.sku ?? "").toLowerCase() === c);
+    if (!matches.length) {
+      scanBeep(false);
+      toast.error(t("scan.notFound", { code: code.trim() }));
+      return false;
+    }
+    // Prefer a match that still has stock beyond what the cart already holds.
+    const item = matches.find((i) => i.quantity > cartQty(i.id)) ?? matches[0];
+    const v = names.variant(item.size, item.color);
+    const label = `${isolate(item.name)}${v ? ` (${v})` : ""}`;
+    if (item.quantity <= 0) {
+      scanBeep(false);
+      toast.error(t("scan.outOfStock", { name: label }));
+      return true;
+    }
+    const before = cartQty(item.id);
+    const now = addToCart(item, 1); // capped at stock in the cart store
+    if (now === before) {
+      scanBeep(false);
+      toast.warning(t("scan.noMore", { name: label }));
+      return true;
+    }
+    scanBeep(true);
+    toast.success(t("scan.added", { name: label }), {
+      description: `${formatMoney(item.price_cents)} · ${t("cart.inCartNow", { count: now })}`,
+    });
+    return true;
+  };
+
+  // Scanner gun on the Sell tab: no focus needed and focus never moves.
+  // Paused while the payment dialog or variation sheet owns the screen, so a
+  // scan cannot add behind them; QuickSell stands down on /sell (see there)
+  // so one scan never adds twice.
+  const scanBlocked = payOpen || picking !== null || waiting !== null || charging;
+  useScannerGun((code) => { addByCode(code); }, !scanBlocked);
+  useEffect(() => { if (scanBlocked) setScanning(false); }, [scanBlocked]);
+
   const checkout = (cardApproved = false) => {
     if (!cart.length || !pay.valid || !pay.method) return;
     const method = pay.method;
@@ -142,13 +190,37 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
         <h1 className="text-3xl font-bold tracking-tight text-brand-deep">{t("nav.sell")}</h1>
       </div>
 
-      <div className="relative">
-        <Search className="absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("quickSell.searchPlaceholder")}
-          className="h-12 rounded-xl bg-brand-sand/50 ps-10" type="search" enterKeyHint="search"
-          autoComplete="off" autoCorrect="off"
-          onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <Search className="absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("quickSell.searchPlaceholder")}
+            className="h-12 rounded-xl bg-brand-sand/50 ps-10" type="search" enterKeyHint="search"
+            autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
+            onKeyDown={(e) => {
+              if (e.key !== "Enter") return;
+              // A scanner gun typing into the search box: Enter adds the item
+              // only on an exact code match in this store and clears the box.
+              // A typed search that matches no code just hides the keyboard.
+              const c = q.trim().toLowerCase();
+              const exact = c.length > 0 && items.some((i) => i.store_id === storeId && !i.archived && (i.sku ?? "").toLowerCase() === c);
+              if (exact && addByCode(q)) setQ("");
+              e.currentTarget.blur();
+            }} />
+        </div>
+        <Button type="button" data-testid="sell-scan-button" variant={scanning ? "default" : "outline"}
+          aria-pressed={scanning} onClick={() => setScanning((v) => !v)}
+          className="h-12 shrink-0 rounded-xl px-4">
+          <ScanLine className="size-5" strokeWidth={1.5} /> {t("scan.button")}
+        </Button>
       </div>
+
+      {scanning ? (
+        <CameraScanner onCode={(code) => { addByCode(code); }} onClose={() => setScanning(false)} />
+      ) : (
+        <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <ScanLine className="size-4 shrink-0" strokeWidth={1.5} /> {t("scan.ready")}
+        </p>
+      )}
 
       {categories.length > 0 && (
         <div className="flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="group" aria-label={t("fields.category")}>

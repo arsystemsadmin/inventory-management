@@ -446,11 +446,11 @@ export function QuickSetupView({ stores, categories, items = [] }: {
                             onChange={(e) => updateColor(p.key, c.key, { color: e.target.value })}
                             placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
                             className="w-16 shrink-0 bg-transparent text-sm font-semibold outline-none placeholder:font-normal placeholder:text-brand-meta" />
-                          <div className="flex min-w-0 flex-1 gap-1.5">
+                          <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
                             {p.sizes.map((size) => {
                               const on = size in c.qty;
                               return (
-                                <div key={size} className="min-w-0 flex-1 rounded-[0.625rem] bg-[#f6f5f0] px-0.5 pb-1 pt-0.5 text-center">
+                                <div key={size} className="w-[4.75rem] shrink-0 rounded-[0.625rem] bg-[#f6f5f0] px-0.5 pb-1 pt-0.5 text-center">
                                   <button type="button" aria-pressed={on} onClick={() => { setActiveColor(c.key); toggleSize(p, c, size); }}
                                     className={cn("block w-full text-[0.625rem] font-extrabold leading-tight", on ? "text-brand-meta" : "text-brand-meta/50")}>
                                     {size}
@@ -465,7 +465,7 @@ export function QuickSetupView({ stores, categories, items = [] }: {
                                         aria-label={t("picker.quantityFor", { size })}
                                         onFocus={(e) => { setActiveColor(c.key); e.target.select(); }}
                                         onChange={(e) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: e.target.value.replace(/\D/g, "").slice(0, 5) } })}
-                                        className="h-7 w-6 min-w-0 bg-transparent text-center text-sm font-semibold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+                                        className="h-7 w-7 min-w-0 bg-transparent text-center text-base font-bold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                                       <button type="button" aria-label={`${t("picker.quantityFor", { size })} +`}
                                         onClick={() => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: String(Number(c.qty[size] || 0) + 1) } })}
                                         className="press grid h-7 w-[1.375rem] place-items-center text-base font-bold text-primary">+</button>

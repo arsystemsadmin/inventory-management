@@ -452,6 +452,8 @@ const en = {
     countEmpty: "Nothing scanned yet. Scan a barcode to start counting.",
     countCopiedNote: "That piece is counted — it is in this store now. Keep scanning.",
     countCopiedUndo: "That piece is already in stock — remove it from Inventory if it should not be there.",
+    copyToOtherStores: "Copy to other stores",
+    copySaveFirst: "Save this product first, then copy it to other stores.",
   },
   labels: {
     title: "Barcode labels",

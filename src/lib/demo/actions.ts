@@ -330,7 +330,7 @@ const rawDemoActions: AppActions = {
         name = `${v.title} #${k}`;
       }
       const item = L.createItem(s, getUserId(), {
-        store_id: v.store_id, name, category, sku: null, size: null, color: null, price_cents: v.price_cents,
+        store_id: v.store_id, name, category, sku: v.sku ?? null, size: null, color: null, price_cents: v.price_cents,
         cost_cents: v.cost_cents, quantity: v.quantity, low_stock_threshold: 0, image_path: v.image_path,
         variant_image_path: null, variation_image_path: null, tags: v.tags ?? [], location: v.location ?? null, brand: v.brand ?? null,
       });

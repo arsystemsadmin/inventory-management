@@ -3,7 +3,7 @@
 import { useStockT } from "@/lib/stock-words";
 import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { Camera, ChevronDown, MapPin, Minus, Plus, Printer, RotateCcw } from "lucide-react";
+import { Camera, ChevronDown, MapPin, Minus, Plus, Printer, RotateCcw, ScanLine, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { toast } from "sonner";
@@ -22,8 +22,10 @@ import { formatMoney, parseMoneyToCents } from "@/lib/format";
 import { categoryKey, categoryLabel, categoryOptions, pieceWord, storedCategory } from "@/lib/tags";
 import { useLang, useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
+import { CameraScanner, scanBeep, useScannerGun } from "@/components/barcodes/camera-scanner";
+import type { Item } from "@/lib/types";
 
-type Added = { id: string; name: string; price_cents: number; image_path: string | null; tags: string[]; store_id: string };
+type Added = { id: string; name: string; price_cents: number; image_path: string | null; tags: string[]; store_id: string; sku: string | null };
 const OTHER = "__other";
 
 /**
@@ -31,12 +33,14 @@ const OTHER = "__other";
  * Save & next. Category and tags stay selected for the next piece, since a
  * batch usually has most of them in common.
  */
-export function AddPiecesView({ stores, categories, brands = [] }: {
+export function AddPiecesView({ stores, categories, brands = [], items = [] }: {
   stores: { id: string; name: string; business_id: string }[];
   /** Categories already used in the business. */
   categories: string[];
   /** Brands already used, most used first. */
   brands?: string[];
+  /** For the duplicate-barcode check in the active store. */
+  items?: Item[];
 }) {
   const t = useT();
   const lang = useLang();
@@ -63,6 +67,9 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
   // Rack / spot: usually the same for a whole batch, so it stays.
   const [location, setLocation] = useState("");
   const [more, setMore] = useState(false);
+  // Maker barcode adopted by scanning; empty = generated code on save.
+  const [sku, setSku] = useState("");
+  const [scanning, setScanning] = useState(false);
   const [added, setAdded] = useState<Added[]>([]);
   const [pending, start] = useTransition();
   const [tried, setTried] = useState(false);
@@ -93,6 +100,28 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
     priceRef.current?.focus();
   };
 
+  /**
+   * Scan-to-adopt: the maker's barcode becomes this piece's code. A code
+   * already used in this store warns and keeps whatever was there.
+   */
+  const adoptCode = (raw: string) => {
+    const code = raw.trim();
+    if (!code) return;
+    const clash = items.find((i) => i.store_id === storeId && !i.archived
+      && (i.sku ?? "").toLowerCase() === code.toLowerCase());
+    if (clash) {
+      scanBeep(false);
+      toast.warning(t("scan.adoptDuplicate", { code, name: clash.name }));
+      return;
+    }
+    setSku(code);
+    scanBeep(true);
+    toast.success(t("scan.adoptedPiece", { code }));
+  };
+  // The gun belongs to this screen (QuickSell stands down here); focus
+  // never moves, and a burst typed into a field stays in that field.
+  useScannerGun(adoptCode);
+
   const save = () => {
     setTried(true);
     if (!store) { toast.error(t("pieces.noStore")); return; }
@@ -103,12 +132,13 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
         price_cents: cents, cost_cents: Number.isFinite(costCents) ? costCents : 0, quantity, tags, image_path: photo,
         ...(mod.tracksLocation && location.trim() ? { location: location.trim() } : {}),
         ...(brand.trim() ? { brand: brand.trim() } : {}),
+        ...(sku ? { sku } : {}),
       });
       if (!res.ok) { toast.error(res.error); return; }
       toast.success(res.message ?? t("pieces.added", { name: res.data!.name }));
-      setAdded((a) => [{ id: res.data!.id, name: res.data!.name, price_cents: cents, image_path: photo, tags, store_id: store.id }, ...a]);
+      setAdded((a) => [{ id: res.data!.id, name: res.data!.name, price_cents: cents, image_path: photo, tags, store_id: store.id, sku: res.data!.sku }, ...a]);
       // Next piece: same category and tags, everything else fresh.
-      setPhoto(null); setPrice(""); setTitle(""); setBrand(""); setQuantity(1); setCost(""); setTried(false);
+      setPhoto(null); setPrice(""); setTitle(""); setBrand(""); setQuantity(1); setCost(""); setSku(""); setScanning(false); setTried(false);
       topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
@@ -174,6 +204,31 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
       <div className="grid gap-1.5">
         <Label htmlFor="piece-brand">{t("pieces.brand")}</Label>
         <BrandInput id="piece-brand" value={brand} onChange={setBrand} brands={brands} placeholder={t("pieces.brandPlaceholder")} />
+      </div>
+
+      {/* Scan-to-adopt: maker's barcode becomes this piece's code. */}
+      <div className="grid gap-2" data-testid="adopt-scan">
+        <div className="flex items-center gap-2">
+          <Button type="button" variant={scanning ? "default" : "outline"} aria-pressed={scanning}
+            onClick={() => setScanning((v) => !v)} className="min-h-11 shrink-0">
+            <ScanLine className="size-5" strokeWidth={1.5} /> {t("scan.adoptButton")}
+          </Button>
+          {sku ? (
+            <span className="flex min-h-9 items-center gap-1.5 rounded-full bg-brand-pale py-1 pe-1.5 ps-3 text-xs font-semibold text-brand-ink">
+              <bdi dir="ltr" className="tabular-nums">{sku}</bdi>
+              <button type="button" aria-label={t("scan.removeCode", { code: sku })}
+                onClick={() => setSku("")}
+                className="press grid size-7 place-items-center rounded-full text-brand-meta">
+                <X className="size-4" strokeWidth={1.5} aria-hidden />
+              </button>
+            </span>
+          ) : (
+            <p className="min-w-0 text-xs leading-snug text-muted-foreground">{t("scan.adoptHint")}</p>
+          )}
+        </div>
+        {scanning && (
+          <CameraScanner hint={t("scan.adoptCameraHint")} onCode={adoptCode} onClose={() => setScanning(false)} />
+        )}
       </div>
 
       <div className="grid gap-1.5">
@@ -256,6 +311,7 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
                 <ItemThumb path={a.image_path} alt={a.name} className="size-12 shrink-0" />
                 <div className="min-w-0 flex-1">
                   <bdi className="block truncate font-medium">{a.name}</bdi>
+                  {a.sku && <span dir="ltr" className="block text-xs tabular-nums text-muted-foreground">{a.sku}</span>}
                   <TagChips tags={a.tags} max={4} />
                 </div>
                 <span className="font-semibold tabular-nums">{formatMoney(a.price_cents)}</span>

@@ -24,6 +24,7 @@ import { announceSale, receiptToastAction, SellDialog } from "@/components/inven
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useNames } from "@/lib/use-names";
 import { CameraScanner, scanBeep, useScannerGun } from "@/components/barcodes/camera-scanner";
+import { UnknownBarcodeSheet } from "@/components/barcodes/unknown-barcode-sheet";
 import { searchableName } from "@/lib/color-names";
 import { categoryLabel, searchableCategory, searchableTags } from "@/lib/tags";
 import { clientLang } from "@/i18n/client";
@@ -56,6 +57,7 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
   const [waiting, setWaiting] = useState<{ id: string; amountCents: number; terminalName: string; units: number } | null>(null);
   const [charging, setCharging] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [unknownCode, setUnknownCode] = useState<string | null>(null);
   const total = cartTotal(cart);
   const units = cartUnits(cart);
   const pay = usePayment(total);
@@ -112,8 +114,10 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
     if (!c) return false;
     const matches = items.filter((i) => i.store_id === storeId && !i.archived && (i.sku ?? "").toLowerCase() === c);
     if (!matches.length) {
+      // Unknown here: offer copy-from-other-store / add new / link instead
+      // of a dead-end toast.
       scanBeep(false);
-      toast.error(t("scan.notFound", { code: code.trim() }));
+      setUnknownCode(code.trim());
       return false;
     }
     // Prefer a match that still has stock beyond what the cart already holds.
@@ -143,7 +147,7 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
   // Paused while the payment dialog or variation sheet owns the screen, so a
   // scan cannot add behind them; QuickSell stands down on /sell (see there)
   // so one scan never adds twice.
-  const scanBlocked = payOpen || picking !== null || waiting !== null || charging;
+  const scanBlocked = payOpen || picking !== null || waiting !== null || charging || unknownCode !== null;
   useScannerGun((code) => { addByCode(code); }, !scanBlocked);
   useEffect(() => { if (scanBlocked) setScanning(false); }, [scanBlocked]);
 
@@ -215,7 +219,7 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
       </div>
 
       {scanning ? (
-        <CameraScanner onCode={(code) => { addByCode(code); }} onClose={() => setScanning(false)} />
+        <CameraScanner onCode={(code) => { if (!addByCode(code)) setScanning(false); }} onClose={() => setScanning(false)} />
       ) : (
         <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <ScanLine className="size-4 shrink-0" strokeWidth={1.5} /> {t("scan.ready")}
@@ -363,6 +367,20 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
       </Dialog>
 
       <SellDialog item={picking?.item ?? null} variants={picking?.variants ?? []} mode="cart" onClose={() => setPicking(null)} />
+
+      <UnknownBarcodeSheet code={unknownCode} items={items} stores={stores} storeId={storeId}
+        onClose={() => setUnknownCode(null)}
+        onLinked={(item) => {
+          // They scanned it to sell it: linking puts one in the cart.
+          const v = names.variant(item.size, item.color);
+          const label = `${isolate(item.name)}${v ? ` (${v})` : ""}`;
+          const before = cartQty(item.id);
+          const now = addToCart(item, 1);
+          if (now === before) toast.warning(t(item.quantity <= 0 ? "scan.outOfStock" : "scan.noMore", { name: label }));
+          else toast.success(t("scan.added", { name: label }), {
+            description: `${formatMoney(item.price_cents)} · ${t("cart.inCartNow", { count: now })}`,
+          });
+        }} />
     </div>
   );
 }

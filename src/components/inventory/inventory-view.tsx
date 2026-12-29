@@ -85,8 +85,9 @@ export function InventoryView({
   const { activeStoreId } = useActiveStore();
   const startStore = fixedStoreId ?? (stores.some((s) => s.id === activeStoreId) ? activeStoreId : "");
   const [storeId, setStoreId] = useState(startStore);
-  // Once Rob picks a store in Filters (or a saved choice is restored), the
-  // top-bar store no longer overrides it; Reset hands control back.
+  // Owner only: once a store is picked in Filters, the top-bar store no
+  // longer overrides it for this visit; Reset hands control back.
+  // Employees have no store filter and always follow the top bar.
   const storeChosen = useRef(false);
   useEffect(() => { if (!fixedStoreId && !storeChosen.current) setStoreId(startStore); }, [startStore, fixedStoreId]);
   const [showArchived, setShowArchived] = useState(false);
@@ -107,7 +108,10 @@ export function InventoryView({
   const storeById = useMemo(() => new Map(stores.map((s) => [s.id, s])), [stores]);
   const needsApproval = (sid: string) => !isOwner && !!storeById.get(sid)?.inventory_locked_at;
   const editableStores = stores.filter((s) => s.status !== "closed");
-  const showStores = !fixedStoreId && stores.length > 1;
+  const manyStores = !fixedStoreId && stores.length > 1;
+  // The Filters store picker is an owner view (total inventory); employees
+  // never see a second selector.
+  const showStores = isOwner && manyStores;
 
   const scoped = useMemo(
     () => items.filter((i) => (storeId ? i.store_id === storeId : true) && i.archived === showArchived),
@@ -255,10 +259,8 @@ export function InventoryView({
       if (known.length) setTagFilter(known);
     }
     if (saved.showArchived && isOwner) setShowArchived(true);
-    if (!fixedStoreId && saved.storeId !== undefined && (saved.storeId === "" || stores.some((s) => s.id === saved.storeId))) {
-      storeChosen.current = true;
-      setStoreId(saved.storeId);
-    }
+    // A saved store choice is deliberately not restored: inventory opens
+    // on the top-bar store (the owner filter can diverge from there).
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Persist every choice for the next visit.
@@ -267,10 +269,9 @@ export function InventoryView({
     try {
       window.localStorage.setItem(FILTER_KEY, JSON.stringify({
         category, tags: tagFilter, showArchived,
-        ...(fixedStoreId ? {} : { storeId }),
       } satisfies SavedFilters));
     } catch { /* ignore */ }
-  }, [category, tagFilter, showArchived, storeId, fixedStoreId]);
+  }, [category, tagFilter, showArchived]);
   const subtitleStore = storeId ? storeById.get(storeId)?.name ?? "" : t("common.allStores");
 
   const isSectionOpen = (s: StockStatus) =>
@@ -546,7 +547,7 @@ export function InventoryView({
                                 <span className={cn("shrink-0 font-semibold", v.stock_status === "OUT" ? "text-brand-red" : v.stock_status === "CRITICAL" ? "text-orange-700" : "text-brand-olive")}>
                                   {v.quantity <= 0 ? t("stock.OUT") : t("common.left", { count: v.quantity })}
                                 </span>
-                                {showStores && !storeId && store && <bdi className="min-w-0 truncate">· {store.name}</bdi>}
+                                {manyStores && !storeId && store && <bdi className="min-w-0 truncate">· {store.name}</bdi>}
                               </p>
                             </div>
                             <button
@@ -643,7 +644,7 @@ export function InventoryView({
                             <p className="py-1 text-sm text-brand-meta">
                               {!single && <>{t("inventory.colors", { count: colorCount(p.variants) })} · {t("product.variationsCount", { count: p.variants.length })}</>}
                               {p.category && <>{!single ? " · " : ""}<bdi>{categoryLabel(p.category, lang)}</bdi></>}
-                              {showStores && !storeId && store && <>{!single || p.category ? " · " : ""}<bdi>{store.name}</bdi></>}
+                              {manyStores && !storeId && store && <>{!single || p.category ? " · " : ""}<bdi>{store.name}</bdi></>}
                             </p>
                             {productTags.length > 0 && <TagChips tags={productTags} max={5} className="mb-1" />}
                             <ul className="divide-y divide-brand-sand/70">

@@ -198,7 +198,7 @@ export function SoldRestockView({ sales, items, stores, store, period, windows, 
 
       {/* Store + period (reloads) */}
       <div className="grid gap-2">
-        {stores.length > 1 && (
+        {isOwner && stores.length > 1 && (
           <NativeSelect value={shownStore} onChange={(e) => go({ store: e.target.value })} aria-label={t("dashboard.store")} className="w-auto min-w-40 justify-self-start">
             <option value="">{t("common.allStores")}</option>
             {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}

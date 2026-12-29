@@ -33,7 +33,7 @@ export function SettingsView({
 }) {
   const t = useT();
   const actions = useActions();
-  const { activeStoreId, stores, setActiveStore } = useActiveStore();
+  const { activeStoreId, stores } = useActiveStore();
   const isOwner = profile.role === "owner";
   const [name, setName] = useState(profile.full_name);
   const [business, setBusiness] = useState(businessName);
@@ -104,14 +104,8 @@ export function SettingsView({
             <p className="text-sm text-muted-foreground">{isOwner ? t("settings.noStoresOwner") : t("settings.noStoresEmployee")}</p>
           ) : (
             <>
-              <div className="grid gap-1.5">
-                <Label htmlFor="settings-active">{t("settings.activeStore")}</Label>
-                <NativeSelect id="settings-active" value={activeStoreId} onChange={(e) => setActiveStore(e.target.value)}>
-                  {stores.length > 1 && <option value="">{t("common.allStores")}</option>}
-                  {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </NativeSelect>
-                <p className="text-xs text-muted-foreground">{t("settings.activeStoreNote")}</p>
-              </div>
+              {/* No active-store picker here: the top-nav dropdown is the
+                  only store selector. The default store below is config. */}
               <div className="grid gap-1.5">
                 <Label htmlFor="settings-default">{t("settings.defaultStore")}</Label>
                 <NativeSelect id="settings-default" value={defaultStore} onChange={(e) => setDefaultStore(e.target.value)}>
@@ -125,21 +119,18 @@ export function SettingsView({
                 <ul className="flex flex-wrap gap-2">
                   {stores.map((s) => (
                     <li key={s.id}>
-                      <button
-                        type="button"
-                        aria-pressed={s.id === activeStoreId}
-                        onClick={() => setActiveStore(s.id)}
+                      <span
                         className={cn(
-                          "inline-flex min-h-11 items-center rounded-md border px-3 text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none",
+                          "inline-flex min-h-11 items-center rounded-md border px-3 text-sm",
                           s.id === activeStoreId
                             ? "border-brand-olive/50 bg-brand-yellow font-medium text-brand-deep"
-                            : "bg-card hover:bg-muted",
+                            : "bg-card",
                         )}
                       >
                         <bdi>{s.name}</bdi>
                         {s.id === (profile.default_store_id ?? "") && <span className="ms-1 text-xs opacity-70">· {t("settings.defaultTag")}</span>}
                         {s.status === "closed" && <span className="ms-1 text-xs opacity-70">· {t("settings.closedTag")}</span>}
-                      </button>
+                      </span>
                     </li>
                   ))}
                 </ul>

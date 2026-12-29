@@ -11,10 +11,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
+import { useActiveStore, useWorkingStoreId } from "@/lib/active-store";
 
 const cents = (v: string) => { const c = parseMoneyToCents(v || "0"); return Number.isFinite(c) && c >= 0 ? c : NaN; };
 
@@ -25,7 +25,10 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
   const t = useT();
   const actions = useActions();
   const router = useRouter();
-  const [store, setStore] = useState(initialStore);
+  // Follows the top-nav store selector; initialStore is only the fallback
+  // while "All stores" is picked.
+  const store = useWorkingStoreId(stores, initialStore);
+  const { setActiveStore } = useActiveStore();
   const [day, setDay] = useState(today);
   const [summary, setSummary] = useState<DaySummary | null>(null);
   const [loading, setLoading] = useState(false);
@@ -97,11 +100,7 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
     <div className="mx-auto grid max-w-2xl gap-4">
       <h1 className="text-2xl font-semibold">{t("nav.closing")}</h1>
       <div className="grid gap-2 sm:grid-cols-[1fr_auto]">
-        {stores.length > 1 ? (
-          <NativeSelect value={store} onChange={(e) => setStore(e.target.value)} aria-label={t("dashboard.store")}>
-            {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </NativeSelect>
-        ) : <div className="self-center font-medium"><bdi>{storeName}</bdi></div>}
+        <div className="self-center font-medium"><bdi>{storeName}</bdi></div>
         <div className="flex items-center gap-1">
           <Button size="icon" variant="outline" aria-label={t("closing.prevDay")} disabled={day <= minDay} onClick={() => setDay(addDays(day, -1))}>
             <ChevronLeft className="rtl:rotate-180" />
@@ -197,7 +196,11 @@ export function ClosingView({ stores, initialStore, today, isOwner, businessName
               {closings.slice(0, 30).map((c) => (
                 <li key={c.id}>
                   <button type="button" className="flex w-full items-center gap-3 px-4 py-2.5 text-start hover:bg-muted"
-                    onClick={() => { setStore(c.store_id); setDay(c.day); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+                    onClick={() => {
+                      // Jump to that closing: move the top-nav store with it.
+                      if (stores.some((s) => s.id === c.store_id)) setActiveStore(c.store_id);
+                      setDay(c.day); window.scrollTo({ top: 0, behavior: "smooth" });
+                    }}>
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{c.day}</span>
                       <span className="block truncate text-xs text-muted-foreground">

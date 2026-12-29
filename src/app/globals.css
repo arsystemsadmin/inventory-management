@@ -101,6 +101,20 @@
   }
 }
 
+/* iOS zoom-on-focus guard, app-wide. The base rule above is not enough:
+   a text-sm/text-xs utility on an input (Quick setup cells, search fields)
+   sits in the utilities layer and overrides it, dropping the input to
+   14px/12px — iOS then zooms in on focus and stays zoomed after the
+   keyboard closes. This rule is unlayered on purpose: unlayered author
+   CSS beats every @layer, so no utility class can shrink a form control
+   below 16px on phones. Desktop keeps the smaller size. Do not replace
+   with maximum-scale/user-scalable=no; that blocks pinch zoom. */
+@media (max-width: 767px) {
+  input, select, textarea, [contenteditable="true"] {
+    font-size: 16px;
+  }
+}
+
 @layer components {
   /* Apple-style press feedback: respond on pointer-down, settle fast.
      Transform only, so it never triggers layout. */

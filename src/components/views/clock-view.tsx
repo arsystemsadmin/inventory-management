@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import { Banknote, CalendarDays, ChevronDown, ChevronLeft, ChevronRight, FileText, Loader2 } from "lucide-react";
 import { toast } from "sonner";
@@ -353,7 +353,7 @@ function ShiftDetail({
   const cashSales = saleRows.reduce((n, x) => n + x.cash, 0);
   const opening = s.opening_float_cents ?? null;
 
-  const fact = (label: string, value: React.ReactNode) => (
+  const fact = (label: string, value: ReactNode) => (
     <div className="flex min-h-12 items-center justify-between gap-3 py-2">
       <span className="text-[15px] font-medium text-muted-foreground">{label}</span>
       <span className="text-end text-[15px] font-semibold tabular-nums text-brand-ink">{value}</span>

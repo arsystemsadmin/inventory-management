@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, ImagePlus, Plus, ScanLine, Search, Sheet, Trash2, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, ChevronDown, ImagePlus, Plus, ScanLine, Search, Sheet, Trash2, Undo2, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { toast } from "sonner";
@@ -24,8 +25,20 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { COLOR_LIST_ID, ColorSuggestions } from "@/components/inventory/color-suggestions";
 import { CameraScanner, scanBeep, useScannerGun } from "@/components/barcodes/camera-scanner";
+import { UnknownBarcodeSheet } from "@/components/barcodes/unknown-barcode-sheet";
 
 const draftKey = (storeId: string) => `binventory-setup-${storeId}`;
+const countKey = (storeId: string) => `binventory-count-${storeId}`;
+
+/**
+ * One counted scan. Draft scans already raised the batch quantity;
+ * existing scans wait in the tally until "Add to stock"; copied scans
+ * (unknown code copied from another store) are already in stock.
+ */
+type CountEntry = {
+  id: string; kind: "draft" | "existing" | "copied"; code: string; label: string;
+  productKey?: string; colorKey?: string; size?: string; itemId?: string;
+};
 const isBlankDraft = (p: DraftProduct) => !p.existing && !p.name.trim() && !p.price.trim()
   && p.colors.every((c) => !c.color.trim() && !colorPieces(c).length && !c.pendingCode
     && !Object.keys(c.codes ?? {}).length);
@@ -46,6 +59,7 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
 }) {
   const t = useT();
   const actions = useActions();
+  const router = useRouter();
   const editable = stores.filter((s) => s.status !== "closed");
   // No store picker here: the top-nav dropdown is the only selector, and
   // this screen follows it (first open store when "All stores" is picked).
@@ -65,6 +79,12 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
   const [pasteText, setPasteText] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
   const [scanningKey, setScanningKey] = useState<string | null>(null);
+  // Count mode (receiving / stocktake): each scan = +1 received.
+  const [countMode, setCountMode] = useState(false);
+  const [countLog, setCountLog] = useState<CountEntry[]>([]);
+  const [countScanning, setCountScanning] = useState(false);
+  const [unknownCode, setUnknownCode] = useState<string | null>(null);
+  const [applying, setApplying] = useState(false);
   const [pickerQ, setPickerQ] = useState("");
   const focusRef = useRef<string | null>(null);
   const varScrollRef = useRef<HTMLDivElement | null>(null);
@@ -109,6 +129,16 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
       setOpenKey(parsed[0]?.key ?? null);
     }
     setDraft(parsed);
+    // The count tally is kept per store on this device, like the draft,
+    // so a receiving session survives leaving the screen.
+    try {
+      const rawCount = window.localStorage.getItem(countKey(storeId));
+      const saved = rawCount ? (JSON.parse(rawCount) as { mode?: boolean; log?: CountEntry[] }) : null;
+      setCountMode(!!saved?.mode);
+      setCountLog(Array.isArray(saved?.log) ? saved.log : []);
+    } catch { setCountMode(false); setCountLog([]); }
+    setUnknownCode(null);
+    setCountScanning(false);
     setLoadedStore(storeId);
     setShowErrors(false);
     // items/t only read for the one-time prefill above.
@@ -118,6 +148,10 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
     if (!storeId || loadedStore !== storeId) return;
     try { window.localStorage.setItem(draftKey(storeId), JSON.stringify(draft)); } catch { /* quota */ }
   }, [draft, loadedStore, storeId]);
+  useEffect(() => {
+    if (!storeId || loadedStore !== storeId) return;
+    try { window.localStorage.setItem(countKey(storeId), JSON.stringify({ mode: countMode, log: countLog })); } catch { /* quota */ }
+  }, [countMode, countLog, loadedStore, storeId]);
   useEffect(() => {
     if (!focusRef.current) return;
     document.getElementById(focusRef.current)?.focus();
@@ -223,9 +257,115 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
       toast.warning(t("scan.adoptAllCoded"));
     }
   };
-  // The gun belongs to the open card here (QuickSell stands down on this
-  // page). Paused while a dialog owns the screen; focus never moves.
-  useScannerGun(adoptCode, !!openKey && !pickerOpen && !pasteOpen && !saving);
+  /**
+   * Count mode: each scan (gun or camera) is +1 received for the matched
+   * variation in the active store. A code on a draft variation raises
+   * that size's batch quantity; a code on an item already in the store
+   * joins the tally and lands in stock on "Add to stock" (so undo never
+   * needs a stock removal). An unknown code opens the same sheet as the
+   * Sell tab: copy it here, add it as a new item, or link it.
+   */
+  const countExisting = (item: Item, code: string) => {
+    const label = [item.name, item.color, item.size].filter(Boolean).join(" ");
+    const entry: CountEntry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      kind: "existing", code, label, itemId: item.id,
+    };
+    setCountLog((log) => [...log, entry]);
+    scanBeep(true);
+    toast.success(t("scan.counted", {
+      label, count: countLog.filter((e) => e.kind === "existing" && e.itemId === item.id).length + 1,
+    }), { id: `count-${item.id}` });
+  };
+  const countScan = (raw: string) => {
+    const code = raw.trim();
+    if (!code) return;
+    const norm = code.toLowerCase();
+    for (const p of draft) {
+      for (const c of p.colors) {
+        const size = Object.entries(c.codes ?? {}).find(([, v]) => v.toLowerCase() === norm)?.[0];
+        if (size) {
+          const label = [p.name, c.color, size].filter(Boolean).join(" ") || size;
+          updateColor(p.key, c.key, { qty: { ...c.qty, [size]: String((parseInt(c.qty[size] || "0", 10) || 0) + 1) } });
+          setOpenKey(p.key);
+          setActiveColor(c.key);
+          setCountLog((log) => [...log, {
+            id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+            kind: "draft", code, label, productKey: p.key, colorKey: c.key, size,
+          }]);
+          scanBeep(true);
+          toast.success(t("scan.counted", {
+            label,
+            count: countLog.filter((e) => e.kind === "draft" && e.productKey === p.key && e.colorKey === c.key && e.size === size).length + 1,
+          }), { id: `count-${p.key}-${c.key}-${size}` });
+          return;
+        }
+        if (c.pendingCode?.toLowerCase() === norm) {
+          setOpenKey(p.key);
+          setActiveColor(c.key);
+          scanBeep(false);
+          toast.warning(t("scan.adoptPending", { code: c.pendingCode }));
+          return;
+        }
+      }
+    }
+    const item = items.find((i) => i.store_id === storeId && !i.archived && (i.sku ?? "").toLowerCase() === norm);
+    if (item) { countExisting(item, code); return; }
+    scanBeep(false);
+    setUnknownCode(code);
+  };
+  const undoLastScan = () => {
+    const last = countLog[countLog.length - 1];
+    if (!last) return;
+    setCountLog((log) => log.slice(0, -1));
+    if (last.kind === "draft" && last.productKey && last.colorKey && last.size) {
+      const p = draft.find((x) => x.key === last.productKey);
+      const c = p?.colors.find((x) => x.key === last.colorKey);
+      if (p && c) {
+        updateColor(p.key, c.key, {
+          qty: { ...c.qty, [last.size]: String(Math.max(0, (parseInt(c.qty[last.size] || "0", 10) || 0) - 1)) },
+        });
+      }
+    }
+    toast.success(last.kind === "copied" ? t("scan.countCopiedUndo") : t("scan.countUndone", { label: last.label }));
+  };
+  const pendingReceived = countLog.filter((e) => e.kind === "existing");
+  const applyReceived = async () => {
+    if (!pendingReceived.length || applying) return;
+    setApplying(true);
+    const byItem = new Map<string, number>();
+    for (const e of pendingReceived) byItem.set(e.itemId!, (byItem.get(e.itemId!) ?? 0) + 1);
+    const done = new Set<string>();
+    let added = 0;
+    for (const [itemId, quantity] of byItem) {
+      const res = await actions.addStock({ itemId, quantity });
+      if (res.ok) { done.add(itemId); added += quantity; } else toast.error(res.error);
+    }
+    setApplying(false);
+    if (done.size) {
+      setCountLog((log) => log.filter((e) => !(e.kind === "existing" && done.has(e.itemId!))));
+      toast.success(t("scan.countApplied", { count: added }));
+      router.refresh();
+    }
+    if (done.size < byItem.size) toast.warning(t("scan.countApplyFailed"));
+  };
+  const countTally = useMemo(() => {
+    const groups = new Map<string, { label: string; kind: CountEntry["kind"]; count: number }>();
+    for (const e of countLog) {
+      const key = `${e.kind}|${e.itemId ?? `${e.productKey}|${e.colorKey}|${e.size}`}|${e.label}`;
+      const g = groups.get(key) ?? { label: e.label, kind: e.kind, count: 0 };
+      g.count++;
+      groups.set(key, g);
+    }
+    return [...groups.values()];
+  }, [countLog]);
+
+  // The gun belongs to this screen (QuickSell stands down on this page):
+  // scan-to-adopt normally, +1 received in count mode. Paused while a
+  // dialog owns the screen; focus never moves.
+  useScannerGun(countMode ? countScan : adoptCode,
+    !pickerOpen && !pasteOpen && !saving && !applying && unknownCode === null
+    && (countMode || !!openKey));
 
   const existingProducts = useMemo(
     () => groupProducts(items.filter((i) => i.store_id === storeId && !i.archived)),
@@ -324,6 +464,8 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
       const res = await actions.createItems(rows);
       if (res.ok) {
         savedProducts++; savedVariations += res.data?.added ?? rows.length;
+        // Counted pieces in this card are in stock now; drop their tally.
+        setCountLog((log) => log.filter((e) => !(e.kind === "draft" && e.productKey === p.key)));
         skipped.push(...(res.data?.skipped ?? []).map((s) => `${p.name} ${s}`));
       } else {
         remaining.push({ ...p, error: res.error });
@@ -385,6 +527,69 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
           className="press min-h-8 shrink-0 whitespace-nowrap rounded-full px-2 pb-1 text-[0.8125rem] font-semibold text-primary">
           {t("bulk.pasteLink")}
         </button>
+      </div>
+
+      {/* Count mode: receiving / stocktake by scanning. Follows the
+          top-nav active store; no store picker here either. */}
+      <div className="grid gap-2 rounded-2xl bg-card p-3" data-testid="count-mode">
+        <div className="flex items-center gap-2">
+          <button type="button" aria-pressed={countMode}
+            onClick={() => { setCountMode((m) => !m); setCountScanning(false); }}
+            className={cn("press flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold",
+              countMode ? "bg-brand-ink text-white" : "bg-[#efece2] text-brand-ink")}>
+            <ScanLine className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.countMode")}
+          </button>
+          <p className="min-w-0 text-xs leading-snug text-brand-meta">{t("scan.countHint")}</p>
+          {countLog.length > 0 && (
+            <span className="ms-auto shrink-0 rounded-full bg-brand-yellow px-2.5 py-1 text-xs font-extrabold tabular-nums text-brand-ink">
+              {t("scan.countTotal", { count: countLog.length })}
+            </span>
+          )}
+        </div>
+        {countMode && (
+          <>
+            {countTally.length === 0
+              ? <p className="text-sm text-brand-meta">{t("scan.countEmpty")}</p>
+              : (
+                <ul className="grid divide-y divide-[#f0ede1]" data-testid="count-tally">
+                  {countTally.map((g) => (
+                    <li key={`${g.kind}-${g.label}`} className="flex min-h-11 items-center gap-2 py-1.5">
+                      <span className="min-w-0 flex-1">
+                        <bdi className="block truncate text-sm font-semibold">{g.label}</bdi>
+                        <span className="block text-xs text-brand-meta">
+                          {t(g.kind === "draft" ? "scan.countInBatch" : g.kind === "copied" ? "scan.countAlreadyIn" : "scan.countToStock")}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-base font-extrabold tabular-nums">×{g.count}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" aria-pressed={countScanning}
+                onClick={() => setCountScanning((v) => !v)}
+                className={cn("press flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold",
+                  countScanning ? "bg-brand-ink text-white" : "bg-[#efece2] text-brand-ink")}>
+                <ScanLine className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.countScanButton")}
+              </button>
+              <button type="button" disabled={!countLog.length || applying} onClick={undoLastScan}
+                className="press flex min-h-11 items-center gap-1.5 rounded-xl bg-[#efece2] px-3.5 text-sm font-bold text-brand-ink disabled:opacity-40">
+                <Undo2 className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.countUndo")}
+              </button>
+              {pendingReceived.length > 0 && (
+                <Button variant="success" className="ms-auto min-h-11 rounded-xl" disabled={applying}
+                  onClick={applyReceived} aria-busy={applying}>
+                  {applying ? <Spinner size="sm" shade="inherit" aria-label={t("common.saving")} /> : null}
+                  {t("scan.countApply", { count: pendingReceived.length })}
+                </Button>
+              )}
+            </div>
+            {countScanning && (
+              <CameraScanner hint={t("scan.countCameraHint")}
+                onCode={countScan} onClose={() => setCountScanning(false)} />
+            )}
+          </>
+        )}
       </div>
 
       {pasteOpen && (
@@ -608,13 +813,13 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
                         onClick={() => setScanningKey(scanningKey === p.key ? null : p.key)}
                         className={cn("press flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold",
                           scanningKey === p.key ? "bg-brand-ink text-white" : "bg-[#efece2] text-brand-ink")}>
-                        <ScanLine className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.adoptButton")}
+                        <ScanLine className="size-5" strokeWidth={1.5} aria-hidden /> {t(countMode ? "scan.countScanButton" : "scan.adoptButton")}
                       </button>
-                      <p className="min-w-0 text-xs leading-snug text-brand-meta">{t("scan.adoptHint")}</p>
+                      <p className="min-w-0 text-xs leading-snug text-brand-meta">{t(countMode ? "scan.countHint" : "scan.adoptHint")}</p>
                     </div>
                     {scanningKey === p.key && (
-                      <CameraScanner hint={t("scan.adoptCameraHint")}
-                        onCode={adoptCode} onClose={() => setScanningKey(null)} />
+                      <CameraScanner hint={t(countMode ? "scan.countCameraHint" : "scan.adoptCameraHint")}
+                        onCode={countMode ? countScan : adoptCode} onClose={() => setScanningKey(null)} />
                     )}
                     {p.colors.some((c) => c.pendingCode || Object.keys(c.codes ?? {}).length) && (
                       <ul className="flex flex-wrap gap-1.5">
@@ -680,6 +885,24 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
           </Button>
         </div>
       </div>
+
+      {/* Unknown code in count mode: same sheet as the Sell tab. Linking
+          counts the scanned piece; copying already put it in stock. */}
+      <UnknownBarcodeSheet
+        code={unknownCode}
+        items={items}
+        stores={editable}
+        storeId={storeId}
+        onClose={() => setUnknownCode(null)}
+        onLinked={(item) => { if (unknownCode) countExisting(item, unknownCode); }}
+        onCopied={(item) => setCountLog((log) => [...log, {
+          id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+          kind: "copied", code: unknownCode ?? item.sku ?? "",
+          label: [item.name, item.color, item.size].filter(Boolean).join(" "),
+          itemId: item.id,
+        }])}
+        copyNote={t("scan.countCopiedNote")}
+      />
 
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
         <DialogContent>

@@ -407,6 +407,7 @@ const en = {
     outOfStock: "{{name}} is out of stock.",
     noMore: "No more {{name}} in stock.",
     added: "Added {{name}}",
+    ready: "Scanner ready — scan a barcode, or tap Scan for the camera.",
   },
   labels: {
     title: "Barcode labels",

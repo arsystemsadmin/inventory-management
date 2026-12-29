@@ -446,7 +446,7 @@ export function QuickSetupView({ stores, categories, items = [] }: {
                             onChange={(e) => updateColor(p.key, c.key, { color: e.target.value })}
                             placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
                             className="w-16 shrink-0 bg-transparent text-sm font-semibold outline-none placeholder:font-normal placeholder:text-brand-meta" />
-                          <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                          <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                             {p.sizes.map((size) => {
                               const on = size in c.qty;
                               return (

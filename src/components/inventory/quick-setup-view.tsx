@@ -2,21 +2,23 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ClipboardPaste, LayoutList, Plus, Sheet, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ImagePlus, Plus, Search, Sheet, Trash2, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
-import { Tab, TabList } from "@astryxdesign/core/TabList";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SizePhotoButton } from "./photo-field";
 import type { InventoryStore } from "./inventory-view";
-import { QuickSetupTable } from "./quick-setup-table";
 import { QtyStepper } from "./qty-stepper";
 import { useActions } from "@/lib/actions-context";
 import { useActiveStore } from "@/lib/active-store";
-import { parseMoneyToCents } from "@/lib/format";
+import { centsToInput, formatMoney, parseMoneyToCents } from "@/lib/format";
+import { itemImageUrl } from "@/lib/item-images";
+import { groupProducts, usualPrice } from "@/lib/products";
+import type { Item } from "@/lib/types";
 import {
   colorPieces, colorUnits, emptyColor, emptyProduct, mergeParsed, parsePaste,
   type DraftColor, type DraftProduct,
@@ -26,35 +28,48 @@ import { useT } from "@/i18n/client";
 import { COLOR_LIST_ID, ColorSuggestions } from "@/components/inventory/color-suggestions";
 
 const draftKey = (storeId: string) => `binventory-setup-${storeId}`;
+/** Variations fully visible inside the capped card; older ones scroll. */
+const VISIBLE_VARIATIONS = 2;
 
 /**
- * Quick setup: many products at once. Cards (default) = one card per product,
- * a block per color, tap sizes and type quantities. Paste = a list from a
- * spreadsheet or note, previewed, then dropped into the cards for review.
+ * Quick setup: a batch of items, compact accordion rows. Tap an item to edit
+ * it inline (only one open); variations scroll inside the capped card showing
+ * the last two. Add New = new product; + Existing = new variations for a
+ * product already in the store (current colors greyed, nothing overwritten).
+ * Paste stays as a quiet link. Draft kept on this device per store.
  */
-export function QuickSetupView({ stores, categories }: { stores: InventoryStore[]; categories: string[] }) {
+export function QuickSetupView({ stores, categories, items = [] }: {
+  stores: InventoryStore[]; categories: string[]; items?: Item[];
+}) {
   const t = useT();
   const actions = useActions();
   const { activeStoreId } = useActiveStore();
   const editable = stores.filter((s) => s.status !== "closed");
   const [storeId, setStoreId] = useState(editable.some((s) => s.id === activeStoreId) ? activeStoreId : editable[0]?.id ?? "");
   const store = editable.find((s) => s.id === storeId);
-  const [mode, setMode] = useState<"table" | "cards" | "paste">("table");
   const [draft, setDraft] = useState<DraftProduct[]>([emptyProduct()]);
   const [loaded, setLoaded] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const [activeColor, setActiveColor] = useState<string | null>(null);
+  const [newColorKey, setNewColorKey] = useState<string | null>(null);
   const [showErrors, setShowErrors] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerQ, setPickerQ] = useState("");
   const focusRef = useRef<string | null>(null);
+  const varScrollRef = useRef<HTMLDivElement | null>(null);
 
-  // Drafts are kept on this device per store, so leaving the page loses nothing.
   useEffect(() => {
     if (!storeId) return;
     setLoaded(false);
     try {
       const raw = window.localStorage.getItem(draftKey(storeId));
-      setDraft(raw ? (JSON.parse(raw) as DraftProduct[]) : [emptyProduct()]);
-    } catch { setDraft([emptyProduct()]); }
+      const parsed = raw ? (JSON.parse(raw) as DraftProduct[]) : [emptyProduct()];
+      setDraft(parsed.length ? parsed : [emptyProduct()]);
+      setOpenKey(parsed[0]?.key ?? null);
+    } catch { const p = emptyProduct(); setDraft([p]); setOpenKey(p.key); }
     setLoaded(true);
     setShowErrors(false);
   }, [storeId]);
@@ -67,6 +82,11 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
     document.getElementById(focusRef.current)?.focus();
     focusRef.current = null;
   });
+  // Keep the newest variations in view inside the capped card.
+  useEffect(() => {
+    const el = varScrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [openKey, newColorKey]);
 
   const updateProduct = (key: string, patch: Partial<DraftProduct>) =>
     setDraft((d) => d.map((p) => (p.key === key ? { ...p, ...patch, error: undefined } : p)));
@@ -78,17 +98,21 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
     if (size in qty) delete qty[size]; else qty[size] = "1";
     updateColor(p.key, c.key, { qty });
   };
-  const addColor = (p: DraftProduct) => {
-    // New color starts with the previous color's sizes and quantities.
+  const addVariation = (p: DraftProduct) => {
     const prev = p.colors[p.colors.length - 1];
     const c = emptyColor(prev ? { ...prev.qty } : {});
     focusRef.current = `color-${c.key}`;
+    setActiveColor(c.key);
+    setNewColorKey(c.key);
+    window.setTimeout(() => setNewColorKey((k) => (k === c.key ? null : k)), 1600);
     updateProduct(p.key, { colors: [...p.colors, c] });
   };
-  const addProduct = () => {
+  const addNew = () => {
     const p = emptyProduct();
     focusRef.current = `name-${p.key}`;
-    setDraft((d) => [...d, p]);
+    setDraft((d) => [...d.filter((x) => !isBlank(x)), p]);
+    setOpenKey(p.key);
+    setActiveColor(p.colors[0].key);
   };
   const addSize = (p: DraftProduct, raw: string) => {
     const size = raw.trim().slice(0, 40);
@@ -96,7 +120,41 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
     updateProduct(p.key, { sizes: [...p.sizes, size] });
   };
 
-  // What's wrong with a card (shown after the first save attempt).
+  const existingProducts = useMemo(
+    () => groupProducts(items.filter((i) => i.store_id === storeId && !i.archived)),
+    [items, storeId],
+  );
+  const addExisting = (name: string) => {
+    const prod = existingProducts.find((x) => x.name === name);
+    if (!prod) return;
+    const byColor = new Map<string, { size: string; quantity: number }[]>();
+    for (const v of prod.variants) {
+      const color = v.color ?? "";
+      byColor.set(color, [...(byColor.get(color) ?? []), { size: v.size ?? "", quantity: v.quantity }]);
+    }
+    const sizes = [...new Set([...prod.variants.map((v) => v.size).filter(Boolean) as string[]])];
+    const c = emptyColor();
+    const p: DraftProduct = {
+      ...emptyProduct(),
+      name: prod.name,
+      price: centsToInput(usualPrice(prod.variants)),
+      cost: centsToInput(usualPrice(prod.variants, "cost_cents")),
+      category: prod.category ?? "",
+      sizes: sizes.length ? sizes : [...emptyProduct().sizes],
+      colors: [c],
+      existing: {
+        image_path: prod.image_path,
+        colors: [...byColor.entries()].map(([color, sz]) => ({ color, sizes: sz })),
+      },
+    };
+    setDraft((d) => [...d.filter((x) => !isBlank(x)), p]);
+    setOpenKey(p.key);
+    setActiveColor(c.key);
+    setPickerOpen(false);
+    setPickerQ("");
+    focusRef.current = `color-${c.key}`;
+  };
+
   const problems = (p: DraftProduct) => {
     const out: string[] = [];
     if (!p.name.trim()) out.push(t("bulk.needName"));
@@ -104,16 +162,20 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
     if (!p.price.trim() || Number.isNaN(price)) out.push(t("bulk.needPrice"));
     if (p.cost.trim() && Number.isNaN(parseMoneyToCents(p.cost))) out.push(t("form.priceFormat"));
     if (p.colors.length === 0) out.push(t("bulk.needColor"));
-    if (p.colors.length > 1 && p.colors.some((c) => !c.color.trim())) out.push(t("bulk.needColorName"));
+    if ((p.colors.length > 1 || p.existing) && p.colors.some((c) => !c.color.trim())) out.push(t("bulk.needColorName"));
+    if (p.existing) {
+      const taken = new Set(p.existing.colors.map((c) => c.color.trim().toLowerCase()));
+      if (p.colors.some((c) => taken.has(c.color.trim().toLowerCase()))) out.push(t("bulk.needNewColor"));
+    }
     if (p.colors.some((c) => colorPieces(c).length === 0)) out.push(t("bulk.needSizes"));
     if (p.colors.reduce((n, c) => n + colorPieces(c).length, 0) > 60) out.push(t("bulk.tooMany"));
     return out;
   };
-  const isBlank = (p: DraftProduct) => !p.name.trim() && !p.price.trim() && p.colors.every((c) => !c.color.trim() && !colorPieces(c).length);
+  const isBlank = (p: DraftProduct) => !p.existing && !p.name.trim() && !p.price.trim()
+    && p.colors.every((c) => !c.color.trim() && !colorPieces(c).length);
   const filled = draft.filter((p) => !isBlank(p));
   const totals = useMemo(() => ({
     products: filled.length,
-    variations: filled.reduce((n, p) => n + p.colors.reduce((m, c) => m + colorPieces(c).length, 0), 0),
     units: filled.reduce((n, p) => n + p.colors.reduce((m, c) => m + colorUnits(c), 0), 0),
   }), [filled]);
 
@@ -121,7 +183,8 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
     if (!store) return;
     setShowErrors(true);
     if (filled.length === 0) { toast.error(t("bulk.nothingToSave")); return; }
-    if (filled.some((p) => problems(p).length)) { toast.error(t("form.fillRequired")); return; }
+    const bad = filled.find((p) => problems(p).length);
+    if (bad) { setOpenKey(bad.key); toast.error(t("form.fillRequired")); return; }
     const zero = filled.filter((p) => parseMoneyToCents(p.price) === 0);
     if (zero.length && !window.confirm(t("bulk.confirmZero", { list: zero.map((p) => p.name).join(", ") }))) return;
 
@@ -129,16 +192,15 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
     let savedProducts = 0, savedVariations = 0;
     const skipped: string[] = [];
     const remaining: DraftProduct[] = [];
-    // One product per request: each is all-or-nothing, and a problem with one
-    // product leaves it on screen without blocking the rest.
     for (const p of draft) {
       if (isBlank(p)) continue;
+      // Item image = first variation that has a photo.
+      const itemPhoto = p.colors.find((x) => x.photo)?.photo ?? p.photo ?? p.existing?.image_path ?? null;
       const rows = p.colors.flatMap((c) => colorPieces(c).map(([size, q]) => ({
         store_id: store.id, name: p.name.trim(), category: p.category.trim(), color: c.color.trim(), size,
         sku: "", price_cents: parseMoneyToCents(p.price), cost_cents: p.cost.trim() ? parseMoneyToCents(p.cost) : 0,
         quantity: parseInt(q || "0", 10) || 0, low_stock_threshold: 1,
-        // Product photo: the card's photo, or (from the table) the first row's photo.
-        image_path: p.photo ?? p.colors.find((x) => x.photo)?.photo ?? null, variant_image_path: c.photo,
+        image_path: itemPhoto, variation_image_path: c.photo,
       })));
       const res = await actions.createItems(rows);
       if (res.ok) {
@@ -150,7 +212,9 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
     }
     setSaving(false);
     setShowErrors(false);
-    setDraft(remaining.length ? remaining : [emptyProduct()]);
+    const next = remaining.length ? remaining : [emptyProduct()];
+    setDraft(next);
+    setOpenKey(next[0].key);
     if (savedProducts) toast.success(t("bulk.saved", { count: savedProducts, variations: savedVariations }));
     if (skipped.length) toast.warning(t("bulk.skipped", { list: skipped.join(", ") }), { duration: 10000 });
     if (remaining.length) toast.error(t("bulk.someFailed", { count: remaining.length }));
@@ -162,7 +226,7 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
     if (!ok.length) { toast.error(t("bulk.pasteNothing")); return; }
     setDraft((d) => mergeParsed(d, ok));
     setPasteText("");
-    setMode("table");
+    setPasteOpen(false);
     toast.success(t("bulk.pasteAdded", { count: ok.length }));
   };
 
@@ -174,15 +238,26 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
     );
   }
 
+  const pickerList = existingProducts.filter((p) =>
+    p.name.toLowerCase().includes(pickerQ.trim().toLowerCase())
+    && !draft.some((d) => d.existing && d.name === p.name));
+
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-4 pb-24">
+    <div className="mx-auto grid w-full max-w-2xl gap-3 pb-24">
       <ColorSuggestions />
+      <datalist id="setup-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
       <Link href="/inventory" className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-5 rtl:rotate-180" strokeWidth={1.5} /> {t("nav.inventory")}
       </Link>
-      <div>
-        <h1 className="text-2xl font-semibold">{t("bulk.title")}</h1>
-        <p className="text-sm text-muted-foreground">{t("bulk.intro")}</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold">{t("bulk.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("bulk.batchMeta", { count: Math.max(filled.length, 1) })}</p>
+        </div>
+        <button type="button" onClick={() => setPasteOpen((o) => !o)}
+          className="press min-h-11 shrink-0 rounded-full px-2 text-sm font-semibold text-primary">
+          {t("bulk.pasteLink")}
+        </button>
       </div>
 
       {editable.length > 1 && (
@@ -191,44 +266,19 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
         </NativeSelect>
       )}
 
-      <TabList value={mode} onChange={(v) => setMode(v as "table" | "cards" | "paste")} size="lg" layout="fill" hasDivider>
-        <Tab value="table" label={t("bulk.tableTab")} icon={<Sheet className="size-5" strokeWidth={1.5} />} />
-        <Tab value="cards" label={t("bulk.cardsTab")} icon={<LayoutList className="size-5" strokeWidth={1.5} />} />
-        <Tab value="paste" label={t("bulk.pasteTab")} icon={<ClipboardPaste className="size-5" strokeWidth={1.5} />} />
-      </TabList>
-
-      {mode === "table" ? (
-        <QuickSetupTable
-          draft={draft}
-          setDraft={setDraft}
-          businessId={store?.business_id}
-          storeId={storeId}
-          issuesFor={(p) => (showErrors && !isBlank(p) ? problems(p) : [])}
-        />
-      ) : mode === "paste" ? (
-        <div className="grid gap-3">
+      {pasteOpen && (
+        <div className="grid gap-3 rounded-2xl bg-card p-3">
           <p className="text-sm text-muted-foreground">{t("bulk.pasteHelp")}</p>
           <pre dir="ltr" className="overflow-x-auto rounded-md bg-muted px-3 py-2 text-xs">{"Polly, White, 120, S1 M2 L1\nPolly, Black, 120, S2 M3\nBeanie, Grey, 45, 10"}</pre>
           <textarea
-            dir="auto"
-            value={pasteText}
-            onChange={(e) => setPasteText(e.target.value)}
+            dir="auto" value={pasteText} onChange={(e) => setPasteText(e.target.value)}
             placeholder={t("bulk.pastePlaceholder")}
-            className="min-h-40 w-full rounded-lg border bg-card p-3 font-mono text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
+            className="min-h-32 w-full rounded-lg border bg-card p-3 font-mono text-sm leading-relaxed outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40"
           />
           {parsed.length > 0 && (
             <>
-              <div className="overflow-x-auto rounded-lg border bg-card">
+              <div className="overflow-x-auto rounded-lg border">
                 <table className="w-full text-sm">
-                  <thead className="border-b text-xs text-muted-foreground">
-                    <tr>
-                      <th className="p-2 text-start font-medium">{t("bulk.colProduct")}</th>
-                      <th className="p-2 text-start font-medium">{t("fields.color")}</th>
-                      <th className="p-2 text-start font-medium">₪</th>
-                      <th className="p-2 text-start font-medium">{t("product.sizes")}</th>
-                      <th className="p-2" />
-                    </tr>
-                  </thead>
                   <tbody className="divide-y">
                     {parsed.map((l) => (
                       <tr key={l.line}>
@@ -246,31 +296,73 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                   </tbody>
                 </table>
               </div>
-              <p className="text-xs text-muted-foreground">{t("bulk.pasteReview")}</p>
-              <Button size="lg" className="w-full" onClick={usePasted}><LayoutList className="size-5" strokeWidth={1.5} /> {t("bulk.pasteToCards", { count: parsed.filter((l) => l.name).length })}</Button>
+              <Button size="lg" className="w-full" onClick={usePasted}>{t("bulk.pasteToCards", { count: parsed.filter((l) => l.name).length })}</Button>
             </>
           )}
         </div>
-      ) : (
-        <>
-          <datalist id="setup-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
-          <ul className="grid gap-3">
-            {draft.map((p, pi) => {
-              const issues = showErrors && !isBlank(p) ? problems(p) : [];
-              return (
-                <li key={p.key} className={cn("rounded-lg border bg-card p-3", (issues.length || p.error) && "border-destructive/60")}>
+      )}
+
+      <ul className="grid gap-2">
+        {draft.map((p, pi) => {
+          const open = openKey === p.key;
+          const issues = showErrors && !isBlank(p) ? problems(p) : [];
+          const done = !isBlank(p) && problems(p).length === 0;
+          const units = p.colors.reduce((n, c) => n + colorUnits(c), 0);
+          const thumb = itemImageUrl(p.colors.find((x) => x.photo)?.photo ?? p.photo ?? p.existing?.image_path);
+          const priceCents = parseMoneyToCents(p.price || "x");
+          const current = p.colors.find((c) => c.key === activeColor) ?? p.colors[p.colors.length - 1];
+          const totalVariations = (p.existing?.colors.length ?? 0) + p.colors.length;
+          const earlier = Math.max(0, totalVariations - VISIBLE_VARIATIONS);
+          return (
+            <li key={p.key} className={cn("overflow-hidden rounded-2xl bg-card", (issues.length || p.error) && "ring-1 ring-destructive/60")}>
+              <button type="button" aria-expanded={open}
+                onClick={() => { setOpenKey(open ? null : p.key); if (!open) setActiveColor(p.colors[p.colors.length - 1]?.key ?? null); }}
+                className="press flex min-h-16 w-full items-center gap-3 px-3 py-2 text-start">
+                <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-sand text-primary">
+                  {thumb
+                    // eslint-disable-next-line @next/next/no-img-element -- user photos; no image optimizer on Workers
+                    ? <img src={thumb} alt="" className="size-full object-cover" />
+                    : <ImagePlus className="size-5" strokeWidth={1.5} aria-hidden />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2">
+                    <bdi className="truncate font-semibold">{p.name.trim() || t("bulk.productN", { n: pi + 1 })}</bdi>
+                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-bold",
+                      done ? "bg-brand-mint text-primary" : p.existing ? "bg-brand-sand text-brand-section" : "bg-brand-yellow text-brand-deep")}>
+                      {done ? t("bulk.badgeDone") : p.existing ? t("bulk.badgeExisting") : t("bulk.badgeNew")}
+                    </span>
+                  </span>
+                  <span className="block text-sm tabular-nums text-brand-meta">
+                    {p.existing
+                      ? t("bulk.newColorsPcs", { colors: p.colors.length, pcs: units })
+                      : t("bulk.colorsPcs", { colors: p.colors.length, pcs: units })}
+                  </span>
+                </span>
+                {!Number.isNaN(priceCents) && p.price.trim() && (
+                  <span className="shrink-0 font-semibold tabular-nums">{formatMoney(priceCents)}</span>
+                )}
+                <ChevronDown aria-hidden strokeWidth={2}
+                  className={cn("size-5 shrink-0 text-brand-meta transition-transform duration-300", open && "rotate-180")} />
+              </button>
+
+              {open && (
+                <div className="border-t px-3 pb-3 pt-2">
                   <div className="flex items-start gap-2">
-                    <SizePhotoButton
-                      value={p.photo}
-                      label={p.name || t("bulk.productN", { n: pi + 1 })}
-                      businessId={store?.business_id}
-                      storeId={storeId}
-                      onChange={(photo) => updateProduct(p.key, { photo })}
-                      className="size-11"
-                    />
+                    {/* One photo button: saves to the variation being added. */}
+                    {current && (
+                      <SizePhotoButton
+                        value={current.photo}
+                        label={current.color || p.name || t("bulk.productN", { n: pi + 1 })}
+                        businessId={store?.business_id}
+                        storeId={storeId}
+                        onChange={(photo) => updateColor(p.key, current.key, { photo })}
+                        className="size-11"
+                      />
+                    )}
                     <div className="grid min-w-0 flex-1 gap-2">
                       <div className="flex gap-2">
-                        <Input id={`name-${p.key}`} value={p.name} onChange={(e) => updateProduct(p.key, { name: e.target.value })}
+                        <Input id={`name-${p.key}`} value={p.name} disabled={!!p.existing}
+                          onChange={(e) => updateProduct(p.key, { name: e.target.value })}
                           placeholder={t("bulk.namePlaceholder")} aria-label={t("bulk.colProduct")} maxLength={200}
                           aria-invalid={showErrors && !p.name.trim()} className="min-w-0 flex-1 font-medium" />
                         <Button type="button" variant="ghost" size="icon" aria-label={t("bulk.removeProduct", { name: p.name || pi + 1 })}
@@ -278,92 +370,159 @@ export function QuickSetupView({ stores, categories }: { stores: InventoryStore[
                           <Trash2 className="size-5 text-muted-foreground" strokeWidth={1.5} />
                         </Button>
                       </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.price} disabled={!!p.existing}
+                          onChange={(e) => updateProduct(p.key, { price: e.target.value })}
+                          placeholder={`₪ ${t("bulk.price")}`} aria-label={t("form.priceLabel")} aria-invalid={showErrors && !p.price.trim()} />
+                        <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.cost} disabled={!!p.existing}
+                          onChange={(e) => updateProduct(p.key, { cost: e.target.value })}
+                          placeholder={t("bulk.cost")} aria-label={t("form.costLabel")} />
+                        <Input list="setup-categories" value={p.category} disabled={!!p.existing}
+                          onChange={(e) => updateProduct(p.key, { category: e.target.value })}
+                          placeholder={t("fields.category")} aria-label={t("fields.category")} maxLength={100} />
+                      </div>
                     </div>
                   </div>
-                  <div className="mt-2 grid grid-cols-3 gap-2">
-                        <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.price} onChange={(e) => updateProduct(p.key, { price: e.target.value })}
-                          placeholder={`₪ ${t("bulk.price")}`} aria-label={t("form.priceLabel")} aria-invalid={showErrors && !p.price.trim()} />
-                        <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.cost} onChange={(e) => updateProduct(p.key, { cost: e.target.value })}
-                          placeholder={t("bulk.cost")} aria-label={t("form.costLabel")} />
-                        <Input list="setup-categories" value={p.category} onChange={(e) => updateProduct(p.key, { category: e.target.value })}
-                          placeholder={t("fields.category")} aria-label={t("fields.category")} maxLength={100} />
+
+                  {/* Variations: capped scroll area, last two fully visible. */}
+                  <div className="relative mt-2">
+                    {earlier > 0 && (
+                      <>
+                        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-card to-transparent" />
+                        <button type="button"
+                          onClick={() => varScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
+                          className="press absolute left-1/2 top-1 z-20 min-h-8 -translate-x-1/2 whitespace-nowrap rounded-full bg-brand-deep px-3 text-xs font-bold text-white shadow">
+                          {t("bulk.earlierVariations", { count: earlier })}
+                        </button>
+                      </>
+                    )}
+                    <div ref={varScrollRef} className="max-h-[19rem] overflow-y-auto overscroll-contain">
+                      <div className="grid gap-2 pt-1">
+                        {p.existing?.colors.map((ec) => (
+                          <div key={`ex-${ec.color}`} className="rounded-xl bg-brand-sand/60 p-2 opacity-60">
+                            <div className="flex items-center gap-2 px-1">
+                              <bdi className="font-medium">{ec.color || t("common.noColor")}</bdi>
+                              <span className="text-xs text-brand-meta">{t("bulk.inStore")}</span>
+                              <span className="ms-auto text-xs tabular-nums text-brand-meta">
+                                {ec.sizes.map((s) => `${s.size || "·"} ${s.quantity}`).join(" · ")}
+                              </span>
+                            </div>
+                          </div>
+                        ))}
+                        {p.colors.map((c) => (
+                          <div key={c.key} className={cn("rounded-xl border p-2 transition-colors duration-700",
+                            c.key === newColorKey && "border-brand-yellow bg-brand-yellow/20")}>
+                            <div className="flex items-center gap-2">
+                              <Input id={`color-${c.key}`} value={c.color}
+                                onFocus={() => setActiveColor(c.key)}
+                                onChange={(e) => updateColor(p.key, c.key, { color: e.target.value })}
+                                placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
+                                className="min-w-0 flex-1 font-medium" />
+                              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("bulk.pcs", { count: colorUnits(c) })}</span>
+                              <Button type="button" variant="ghost" size="icon" aria-label={t("bulk.removeColor", { color: c.color || "—" })}
+                                onClick={() => updateProduct(p.key, { colors: p.colors.filter((x) => x.key !== c.key) })}>
+                                <X className="size-5 text-muted-foreground" strokeWidth={1.5} />
+                              </Button>
+                            </div>
+                            <div className="mt-2 flex flex-wrap gap-1.5">
+                              {p.sizes.map((size) => {
+                                const on = size in c.qty;
+                                return (
+                                  <div key={size} className={cn("flex flex-col overflow-hidden rounded-md border",
+                                    on ? "w-24 border-brand-olive/50" : "w-14 bg-card")}>
+                                    <button type="button" aria-pressed={on} onClick={() => { setActiveColor(c.key); toggleSize(p, c, size); }}
+                                      className={cn("min-h-11 truncate px-1 text-sm font-semibold", on ? "bg-brand-yellow text-brand-deep" : "hover:bg-muted")}>
+                                      {size}
+                                    </button>
+                                    {on && (
+                                      <QtyStepper value={c.qty[size]}
+                                        ariaLabel={t("picker.quantityFor", { size })}
+                                        onChange={(v) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: v } })}
+                                        className="rounded-none border-0 border-t" inputClassName="w-8" />
+                                    )}
+                                  </div>
+                                );
+                              })}
+                              <AddSize onAdd={(s) => addSize(p, s)} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
                   </div>
 
-                  <div className="mt-2 grid gap-2">
-                    {p.colors.map((c) => (
-                      <div key={c.key} className="rounded-lg border bg-card p-2">
-                        <div className="flex items-center gap-2">
-                          <SizePhotoButton
-                            value={c.photo}
-                            fallback={p.photo}
-                            label={c.color || t("common.noColor")}
-                            businessId={store?.business_id}
-                            storeId={storeId}
-                            onChange={(photo) => updateColor(p.key, c.key, { photo })}
-                            className="size-11"
-                          />
-                          <Input id={`color-${c.key}`} value={c.color} onChange={(e) => updateColor(p.key, c.key, { color: e.target.value })}
-                            placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
-                            className="min-w-0 flex-1 font-medium" />
-                          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("bulk.pcs", { count: colorUnits(c) })}</span>
-                          <Button type="button" variant="ghost" size="icon" aria-label={t("bulk.removeColor", { color: c.color || "—" })}
-                            onClick={() => updateProduct(p.key, { colors: p.colors.filter((x) => x.key !== c.key) })}>
-                            <X className="size-5 text-muted-foreground" strokeWidth={1.5} />
-                          </Button>
-                        </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {p.sizes.map((size) => {
-                            const on = size in c.qty;
-                            return (
-                              <div key={size} className={cn("flex flex-col overflow-hidden rounded-md border",
-                                on ? "w-24 border-brand-olive/50" : "w-14 bg-card")}>
-                                <button type="button" aria-pressed={on} onClick={() => toggleSize(p, c, size)}
-                                  className={cn("min-h-11 truncate px-1 text-sm font-semibold", on ? "bg-brand-yellow text-brand-deep" : "hover:bg-muted")}>
-                                  {size}
-                                </button>
-                                {on && (
-                                  <QtyStepper value={c.qty[size]}
-                                    ariaLabel={t("picker.quantityFor", { size })}
-                                    onChange={(v) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: v } })}
-                                    className="rounded-none border-0 border-t" inputClassName="w-8" />
-                                )}
-                              </div>
-                            );
-                          })}
-                          <AddSize onAdd={(s) => addSize(p, s)} />
-                        </div>
-                      </div>
-                    ))}
-                    <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => addColor(p)}>
-                      <Plus className="size-5" strokeWidth={1.5} /> {p.colors.length ? t("bulk.addColorCopy") : t("product.addColor")}
-                    </Button>
+                  <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
+                    <span className="text-xs tabular-nums text-brand-meta">
+                      {totalVariations > VISIBLE_VARIATIONS
+                        ? t("bulk.showingLast", { shown: VISIBLE_VARIATIONS, total: totalVariations })
+                        : ""}
+                    </span>
+                    <button type="button" onClick={() => addVariation(p)}
+                      className="press min-h-11 rounded-xl bg-brand-yellow px-4 text-[0.9375rem] font-bold text-brand-deep">
+                      {t("bulk.addVariationBtn")}
+                    </button>
                   </div>
 
                   {(issues.length > 0 || p.error) && (
                     <p role="alert" className="mt-2 text-xs font-medium text-destructive">{[...issues, p.error].filter(Boolean).join(" · ")}</p>
                   )}
-                </li>
-              );
-            })}
-          </ul>
-          <Button variant="outline" size="lg" className="w-full" onClick={addProduct}><Plus className="size-5" strokeWidth={1.5} /> {t("bulk.addProduct")}</Button>
-        </>
-      )}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
 
-      {/* Save bar: pinned above the phone tab bar, compact so it hides as little as possible. */}
-      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 -mx-4 border-t bg-card px-4 py-2 md:bottom-0 md:mx-0 md:rounded-lg md:border">
-        <div className="flex items-center gap-3">
-          <div className="min-w-0 flex-1 text-xs tabular-nums text-muted-foreground">
-            <div className="font-medium text-foreground">
-              {t("bulk.summaryProducts", { count: totals.products })} · {t("bulk.summaryVariations", { count: totals.variations })}
-            </div>
-            <div className="truncate">{t("bulk.pcs", { count: totals.units })} · {t("bulk.draftShort")}</div>
-          </div>
-          <Button size="lg" variant="success" className="shrink-0" disabled={saving || totals.variations === 0} onClick={saveAll} aria-busy={saving}>
-            {saving ? <Spinner size="sm" shade="inherit" aria-label={t("common.saving")} /> : null} {saving ? t("common.saving") : t("bulk.save")}
+      {/* Sticky batch bar above the phone tab bar. */}
+      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 -mx-4 border-t bg-card px-4 py-2 md:bottom-0 md:mx-0 md:rounded-2xl md:border">
+        <div className="flex items-center gap-2">
+          <Button variant="outline" size="lg" className="shrink-0" onClick={addNew}>{t("bulk.addNew")}</Button>
+          <Button variant="outline" size="lg" className="shrink-0" onClick={() => setPickerOpen(true)}>{t("bulk.addExisting")}</Button>
+          <Button size="lg" variant="success" className="ms-auto shrink-0" disabled={saving || totals.products === 0} onClick={saveAll} aria-busy={saving}>
+            {saving ? <Spinner size="sm" shade="inherit" aria-label={t("common.saving")} /> : null}
+            <span className="grid text-start leading-tight">
+              <span>{saving ? t("common.saving") : t("bulk.save")}</span>
+              <span className="text-[0.6875rem] font-medium tabular-nums opacity-80">
+                {t("bulk.summaryProducts", { count: totals.products })} · {t("bulk.pcs", { count: totals.units })}
+              </span>
+            </span>
           </Button>
         </div>
       </div>
+
+      <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{t("bulk.pickExisting")}</DialogTitle></DialogHeader>
+          <div className="flex min-h-11 items-center gap-2 rounded-xl bg-brand-sand px-3">
+            <Search className="size-5 shrink-0 text-brand-meta" strokeWidth={1.75} aria-hidden />
+            <input value={pickerQ} onChange={(e) => setPickerQ(e.target.value)} placeholder={t("bulk.searchProducts")}
+              className="min-w-0 flex-1 bg-transparent outline-none" autoFocus />
+          </div>
+          <ul className="max-h-[50dvh] divide-y overflow-y-auto">
+            {pickerList.map((prod) => (
+              <li key={prod.key}>
+                <button type="button" onClick={() => addExisting(prod.name)}
+                  className="press flex min-h-14 w-full items-center gap-3 px-1 py-2 text-start">
+                  <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-sand text-primary">
+                    {itemImageUrl(prod.image_path)
+                      // eslint-disable-next-line @next/next/no-img-element -- user photos
+                      ? <img src={itemImageUrl(prod.image_path)!} alt="" className="size-full object-cover" />
+                      : <ImagePlus className="size-4" strokeWidth={1.5} aria-hidden />}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <bdi className="block truncate font-medium">{prod.name}</bdi>
+                    <span className="block text-xs tabular-nums text-brand-meta">
+                      {t("bulk.colorsPcs", { colors: new Set(prod.variants.map((v) => v.color ?? "")).size, pcs: prod.quantity })}
+                    </span>
+                  </span>
+                  <Plus className="size-5 shrink-0 text-primary" strokeWidth={2} aria-hidden />
+                </button>
+              </li>
+            ))}
+            {pickerList.length === 0 && <li className="py-6 text-center text-sm text-brand-meta">{t("bulk.noProductsFound")}</li>}
+          </ul>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
@@ -389,4 +548,3 @@ function AddSize({ onAdd }: { onAdd: (size: string) => void }) {
       className="h-11 w-28 rounded-md border bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40" />
   );
 }
-

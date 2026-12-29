@@ -172,6 +172,12 @@ const en = {
     pasteNothing: "No lines with a product name found.",
     pasteAdded_one: "Added {{count}} line — check the cards, then Save all.", pasteAdded_other: "Added {{count}} lines — check the cards, then Save all.",
     warn_noName: "no name", warn_noPrice: "no price", warn_noSizes: "no sizes",
+    addNew: "Add New", addExisting: "+ Existing", badgeNew: "NEW", badgeExisting: "EXISTING", badgeDone: "✓ DONE",
+    colorsPcs: "{{colors}} colors · {{pcs}} pcs", newColorsPcs: "+{{colors}} new colors · {{pcs}} pcs",
+    earlierVariations: "▲ {{count}} earlier variations", showingLast: "Showing last {{shown}} of {{total}}",
+    addVariationBtn: "+ Variation", pickExisting: "Add variations to…", searchProducts: "Search products",
+    inStore: "in store", pasteLink: "Have a list? Paste it instead", batchMeta: "Batch · {{count}} items · tap one to edit",
+    needNewColor: "New variations need a color that isn't in the store yet", noProductsFound: "No products found",
   },
   proof: {
     title: "Proof of payment", add: "Add proof of payment (optional)", attached: "Proof attached",

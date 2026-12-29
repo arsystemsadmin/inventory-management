@@ -350,7 +350,7 @@ export function DemoQuickSetupPage() {
   const { state, user } = useDemoSession();
   const items = visibleItems(state, user);
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
-  return <QuickSetupView stores={inventoryStores(state, user)} categories={categories} />;
+  return <QuickSetupView stores={inventoryStores(state, user)} categories={categories} items={items} />;
 }
 
 export function DemoReportsPage({ period }: { period: ReportPeriod }) {

@@ -5,7 +5,7 @@ import { addStock, createItem, createItems, createPiece, removeItem, removeStock
 import { addFromCatalog, copyInventory, createStore, finishSetup, listCatalog, listStoreItems, listStores, reopenSetup, setStoreMembers, updateStore } from "@/app/actions/stores";
 import { decideApproval, exchangeSale, getSaleChangeData, refundSale, requestSaleExchange, requestVoid, setSaleProof, voidSale } from "@/app/actions/sales";
 import { createEmployee, resetEmployeeCode, setEmployeeActive, updateEmployee } from "@/app/actions/employees";
-import { clockIn, clockOut, deleteTimeEntry, saveTimeEntry } from "@/app/actions/time";
+import { clockIn, clockOut, deleteTimeEntry, saveTimeEntry, setOpeningFloat } from "@/app/actions/time";
 import { updateMySettings } from "@/app/actions/settings";
 import {
   addTerminal, assignPaymentEvent, cancelPaymentRequest, connectProvider, createPaymentRequest, dismissPaymentEvent,
@@ -29,7 +29,7 @@ const rawServerActions = {
   voidSale, requestVoid, decideApproval, setSaleProof,
   getSaleChangeData, exchangeSale, requestSaleExchange, refundSale,
   createEmployee, updateEmployee, setEmployeeActive, resetEmployeeCode,
-  clockIn, clockOut, saveTimeEntry, deleteTimeEntry,
+  clockIn, clockOut, saveTimeEntry, deleteTimeEntry, setOpeningFloat,
   updateMySettings,
   getPaymentOptions, quickAddTerminal, connectProvider, addTerminal, updateTerminal, removeTerminal, listTerminals,
   createPaymentRequest, getPaymentRequest, cancelPaymentRequest, assignPaymentEvent, dismissPaymentEvent,

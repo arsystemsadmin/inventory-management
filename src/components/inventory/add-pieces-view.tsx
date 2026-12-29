@@ -1,7 +1,7 @@
 "use client";
 
 import { useStockT } from "@/lib/stock-words";
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { Camera, ChevronDown, MapPin, Minus, Plus, Printer, RotateCcw } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
@@ -10,13 +10,12 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
 import { BrandInput } from "@/components/inventory/brand-input";
 import { UploadPhotoButton } from "@/components/inventory/upload-photo-button";
 import { TagPicker, TagChips } from "@/components/inventory/tag-picker";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useActions } from "@/lib/actions-context";
-import { storeTypeOf, useActiveStore } from "@/lib/active-store";
+import { storeTypeOf, useActiveStore, useWorkingStoreId } from "@/lib/active-store";
 import { storeModule } from "@/lib/store-modules";
 import { itemImageUrl, uploadItemImage } from "@/lib/item-images";
 import { formatMoney, parseMoneyToCents } from "@/lib/format";
@@ -24,7 +23,7 @@ import { categoryKey, categoryLabel, categoryOptions, pieceWord, storedCategory 
 import { useLang, useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 
-type Added = { id: string; name: string; price_cents: number; image_path: string | null; tags: string[] };
+type Added = { id: string; name: string; price_cents: number; image_path: string | null; tags: string[]; store_id: string };
 const OTHER = "__other";
 
 /**
@@ -42,8 +41,9 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
   const t = useT();
   const lang = useLang();
   const actions = useActions();
-  const { activeStoreId, stores: typedStores } = useActiveStore();
-  const [storeId, setStoreId] = useState(() => stores.find((s) => s.id === activeStoreId)?.id ?? stores[0]?.id ?? "");
+  const { stores: typedStores } = useActiveStore();
+  // Follows the top-nav store selector; no second picker here.
+  const storeId = useWorkingStoreId(stores);
   const store = stores.find((s) => s.id === storeId);
   // The store being filled decides the categories, tags and extra fields.
   const storeType = storeTypeOf(typedStores, storeId);
@@ -106,14 +106,12 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
       });
       if (!res.ok) { toast.error(res.error); return; }
       toast.success(res.message ?? t("pieces.added", { name: res.data!.name }));
-      setAdded((a) => [{ id: res.data!.id, name: res.data!.name, price_cents: cents, image_path: photo, tags }, ...a]);
+      setAdded((a) => [{ id: res.data!.id, name: res.data!.name, price_cents: cents, image_path: photo, tags, store_id: store.id }, ...a]);
       // Next piece: same category and tags, everything else fresh.
       setPhoto(null); setPrice(""); setTitle(""); setBrand(""); setQuantity(1); setCost(""); setTried(false);
       topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     });
   };
-
-  useEffect(() => { if (!stores.some((s) => s.id === storeId)) setStoreId(stores[0]?.id ?? ""); }, [stores, storeId]);
 
   if (!stores.length) return (
     <div className="rounded-lg border bg-card px-4 py-6">
@@ -123,7 +121,7 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
 
   const photoUrl = itemImageUrl(photo);
   const example = `${pieceWord(chosenCategory || null, lang)} #…`;
-  const labelsHref = `/inventory/labels?store=${storeId}&ids=${added.map((a) => a.id).join(",")}`;
+  const labelsHref = `/inventory/labels?store=${added[0]?.store_id ?? storeId}&ids=${added.map((a) => a.id).join(",")}`;
 
   return (
     <div className="mx-auto grid w-full max-w-xl gap-5 pb-28" ref={topRef}>
@@ -132,11 +130,6 @@ export function AddPiecesView({ stores, categories, brands = [] }: {
           <h1 className="text-2xl font-semibold">{t("pieces.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("pieces.hint")}</p>
         </div>
-        {stores.length > 1 && (
-          <NativeSelect value={storeId} onChange={(e) => setStoreId(e.target.value)} aria-label={t("pieces.store")} className="w-auto max-w-44">
-            {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </NativeSelect>
-        )}
       </div>
 
       {/* Photo first: one big target that opens the camera on phones. */}

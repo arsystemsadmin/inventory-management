@@ -499,7 +499,15 @@ export function clockIn(s: DemoState, uid: string | null, storeId: string) {
   s.shifts.push({
     id: newId(), business_id: u.business_id, store_id: storeId, profile_id: u.id, clock_in: nowIso(), clock_out: null,
     hourly_rate_cents_snapshot: s.pay.find((p) => p.profile_id === u.id)?.hourly_rate_cents ?? 0, note: null, edited_by: null,
+    opening_float_cents: null,
   });
+}
+
+export function setOpeningFloat(s: DemoState, uid: string | null, cents: number) {
+  const u = requireUser(s, uid);
+  if (!Number.isInteger(cents) || cents < 0) fail("INVALID_AMOUNT");
+  const open = s.shifts.find((t) => t.profile_id === u.id && t.clock_out === null) ?? fail("NOT_CLOCKED_IN");
+  open.opening_float_cents = cents;
 }
 
 export function clockOut(s: DemoState, uid: string | null) {

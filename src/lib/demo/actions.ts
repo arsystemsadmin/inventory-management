@@ -476,6 +476,10 @@ const rawDemoActions: AppActions = {
     const r = run(() => commit((s) => L.clockIn(s, getUserId(), storeId)), tr("toasts.clockedIn"));
     return r.ok ? { ok: true, message: r.message } : r;
   },
+  async setOpeningFloat(cents) {
+    const r = run(() => commit((s) => L.setOpeningFloat(s, getUserId(), cents)), tr("clock.floatSaved"));
+    return r.ok ? { ok: true, message: r.message } : r;
+  },
   async clockOut() {
     const r = run(() => commit((s) => L.clockOut(s, getUserId())), tr("toasts.clockedOut"));
     return r.ok ? { ok: true, message: r.message } : r;

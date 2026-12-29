@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { ChevronDown, Minus, Plus, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/i18n/client";
@@ -17,10 +17,9 @@ import { useRouter } from "next/navigation";
 import { groupProducts, type Product } from "@/lib/products";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useActiveStore } from "@/lib/active-store";
+import { useWorkingStoreId } from "@/lib/active-store";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { announceSale, receiptToastAction, SellDialog } from "@/components/inventory/sell-dialog";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useNames } from "@/lib/use-names";
@@ -41,12 +40,13 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
   const actions = useActions();
   const router = useRouter();
   const cart = useCart();
-  const { activeStoreId } = useActiveStore();
   const openStores = stores.filter((s) => s.status !== "closed");
-  const [storeId, setStoreId] = useState(() =>
-    (activeStoreId && openStores.some((s) => s.id === activeStoreId) ? activeStoreId : openStores[0]?.id) ?? "");
+  // Follows the top-nav store selector; no second picker here.
+  const storeId = useWorkingStoreId(openStores);
   const [q, setQ] = useState("");
   const [category, setCategory] = useState<string | null>(null);
+  // A category shelf from the previous store may not exist in this one.
+  useEffect(() => { setCategory(null); }, [storeId]);
   const [picking, setPicking] = useState<{ item: Item; variants: Item[] } | null>(null);
   const [cartOpen, setCartOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
@@ -140,11 +140,6 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
     <div className="mx-auto grid w-full max-w-2xl gap-3 pb-40">
       <div className="flex items-end justify-between gap-3">
         <h1 className="text-3xl font-bold tracking-tight text-brand-deep">{t("nav.sell")}</h1>
-        {openStores.length > 1 && (
-          <NativeSelect value={storeId} onChange={(e) => setStoreId(e.target.value)} aria-label={t("dashboard.store")} className="w-auto">
-            {openStores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-          </NativeSelect>
-        )}
       </div>
 
       <div className="relative">

@@ -103,9 +103,12 @@ export function SalesView({
     if (saved.status) setStatus(saved.status);
     if (saved.sort) setSort(saved.sort);
     const linkHasChoice = searchParams.has("range") || searchParams.has("store") || searchParams.has("from");
-    if (!linkHasChoice && ((saved.range && saved.range !== range) || saved.from || (saved.store !== undefined && saved.store !== (store ?? "")))) {
+    // A saved store is deliberately not restored: Sales opens on the
+    // top-bar store (owners can diverge with the store filter from there;
+    // employees have no store filter and always follow the top bar).
+    if (!linkHasChoice && ((saved.range && saved.range !== range) || saved.from)) {
       const p = new URLSearchParams();
-      p.set("store", saved.store ?? store ?? "");
+      p.set("store", store ?? "");
       p.set("range", saved.range ?? range);
       if (saved.from && saved.to) { p.set("from", saved.from); p.set("to", saved.to); }
       router.replace(`/sales?${p}`);
@@ -113,15 +116,15 @@ export function SalesView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Persist every choice (period/store included) for the next visit.
+  // Persist choices for the next visit (store excluded: see above).
   useEffect(() => {
     if (!restored.current) return;
     try {
       window.localStorage.setItem(FILTER_KEY, JSON.stringify({
-        range: shownRange, from: shownFrom, to: shownTo, store: shownStore, seller, payment, status, sort, q,
+        range: shownRange, from: shownFrom, to: shownTo, seller, payment, status, sort, q,
       } satisfies SavedFilters));
     } catch { /* ignore */ }
-  }, [shownRange, shownFrom, shownTo, shownStore, seller, payment, status, sort, q]);
+  }, [shownRange, shownFrom, shownTo, seller, payment, status, sort, q]);
 
   const sellers = useMemo(
     () => Array.from(new Set(sales.map((s) => s.sold_by)))
@@ -221,7 +224,7 @@ export function SalesView({
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <h1 className="text-[2.125rem] font-bold leading-tight tracking-tight text-brand-ink">{t("nav.sales")}</h1>
-          {stores.length > 1 ? (
+          {isOwner && stores.length > 1 ? (
             <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen}
               className="press flex min-h-8 w-fit max-w-full items-center gap-0.5 rounded-md text-[0.9375rem] font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <span className="truncate"><bdi>{shownStore ? storeName.get(shownStore) : t("common.allStores")}</bdi></span>
@@ -307,7 +310,7 @@ export function SalesView({
             <ChevronDown className="size-4 -rotate-90 rtl:rotate-90" strokeWidth={2} aria-hidden />
           </button>
 
-          {stores.length > 1 && menuGroup(t("dashboard.store"), <>
+          {isOwner && stores.length > 1 && menuGroup(t("dashboard.store"), <>
             {pickRow(!shownStore, t("common.allStores"), () => go({ store: "" }))}
             {stores.map((s) => pickRow(shownStore === s.id, <bdi>{s.name}</bdi>, () => go({ store: s.id }), `sales-store-${s.id}`))}
           </>)}

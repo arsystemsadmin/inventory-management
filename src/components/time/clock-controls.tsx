@@ -1,17 +1,20 @@
 "use client";
 
-import { useActiveStore } from "@/lib/active-store";
-import { useState, useTransition } from "react";
+import { useActiveStore, useWorkingStoreId } from "@/lib/active-store";
+import { useTransition } from "react";
 import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { useT } from "@/i18n/client";
 
 export function ClockControls({ isOpen, stores }: { isOpen: boolean; stores: { id: string; name: string }[] }) {
-  const { activeStoreId, setActiveStore } = useActiveStore();
-  const [storeId, setStoreId] = useState(stores.some((s) => s.id === activeStoreId) ? activeStoreId : stores[0]?.id ?? "");
+  const { setActiveStore } = useActiveStore();
+  // Follows the top-nav store selector; no second picker here. Clocking
+  // in also makes that store the active one (relevant when "All stores"
+  // was picked and the first open store is the fallback).
+  const storeId = useWorkingStoreId(stores);
+  const storeName = stores.find((s) => s.id === storeId)?.name ?? "";
   const [pending, startTransition] = useTransition();
   const actions = useActions();
   const t = useT();
@@ -28,25 +31,20 @@ export function ClockControls({ isOpen, stores }: { isOpen: boolean; stores: { i
   if (isOpen) {
     return (
       <div aria-busy={pending || undefined}>
-        <Button size="xl" variant="destructive" className="w-full" disabled={pending} onClick={() => run(actions.clockOut)}>
+        <Button size="xl" className="w-full rounded-[15px] bg-white font-bold text-brand-green-deep hover:bg-brand-mint" disabled={pending} onClick={() => run(actions.clockOut)}>
           {pending ? spinner : null}
           {t("time.clockOut")}
         </Button>
       </div>
     );
   }
-  if (stores.length === 0) return <p className="text-sm text-muted-foreground">{t("clock.noStores")}</p>;
+  if (stores.length === 0) return <p className="text-sm text-brand-mint">{t("clock.noStores")}</p>;
   return (
     <div className="grid gap-3">
-      {stores.length > 1 && (
-        <NativeSelect value={storeId} onChange={(e) => { setStoreId(e.target.value); setActiveStore(e.target.value); }} aria-label={t("dashboard.store")} className="h-12">
-          {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </NativeSelect>
-      )}
       <div aria-busy={pending || undefined}>
-        <Button size="xl" variant="success" className="w-full" disabled={pending || !storeId} onClick={() => { setActiveStore(storeId); run(() => actions.clockIn(storeId)); }}>
+        <Button size="xl" className="w-full rounded-[15px] bg-brand-yellow font-bold text-brand-deep hover:bg-brand-yellow/90" disabled={pending || !storeId} onClick={() => { setActiveStore(storeId); run(() => actions.clockIn(storeId)); }}>
           {pending ? spinner : null}
-          {stores.length === 1 ? t("clock.clockInAt", { store: stores[0].name }) : t("time.clockIn")}
+          {t("clock.clockInAt", { store: storeName })}
         </Button>
       </div>
     </div>

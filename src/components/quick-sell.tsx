@@ -21,12 +21,11 @@ import { useRouter } from "next/navigation";
 import { groupProducts, type Product } from "@/lib/products";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { useActiveStore } from "@/lib/active-store";
+import { resolveWorkingStoreId, useActiveStore, useWorkingStoreId } from "@/lib/active-store";
 import { useSellTarget } from "@/lib/sell-target";
 import { usePathname } from "next/navigation";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { announceSale, receiptToastAction, SellDialog } from "@/components/inventory/sell-dialog";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { CameraScanner, useScannerGun } from "@/components/barcodes/camera-scanner";
@@ -49,8 +48,6 @@ export const loadFromDatabase: QuickSellLoader = async () => {
   return { items: (items.data ?? []) as Item[], stores: (stores.data ?? []) as QuickSellStore[] };
 };
 
-const STORE_KEY = "binventory-quick-sell-store";
-
 /**
  * Floating Sell button shown on every page. Pick products one by one into a
  * cart (color, size, quantity each), then pay once for everything.
@@ -64,7 +61,6 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const [view, setView] = useState<"browse" | "cart">("browse");
   const [loading, setLoading] = useState(false);
   const [data, setData] = useState<QuickSellData | null>(null);
-  const [storeId, setStoreId] = useState("");
   const [q, setQ] = useState("");
   // While the phone keyboard is up, the results list shrinks so the sheet
   // (and the Sell button under it) stays visible above the keyboard.
@@ -72,6 +68,8 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const [picking, setPicking] = useState<{ item: Item; variants: Item[] } | null>(null);
   const [pending, startTransition] = useTransition();
   const { activeStoreId } = useActiveStore();
+  // Follows the top-nav store selector; no second picker in this sheet.
+  const storeId = useWorkingStoreId(data?.stores ?? []);
   const total = cartTotal(cart);
   const units = cartUnits(cart);
   const pay = usePayment(total);
@@ -115,10 +113,8 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     try {
       const d = data ?? (await load());
       if (!data) setData({ ...d, stores: d.stores.filter((x) => x.status !== "closed") });
-      let remembered = "";
-      try { remembered = window.localStorage.getItem(STORE_KEY) ?? ""; } catch { /* ignore */ }
       const open_ = d.stores.filter((x) => x.status !== "closed");
-      const store = storeId || [activeStoreId, remembered].find((id) => id && open_.some((x) => x.id === id)) || open_[0]?.id || "";
+      const store = resolveWorkingStoreId(activeStoreId, open_);
       addByCode(code, d.items, store);
     } catch {
       toast.error(t("quickSell.loadFailed"));
@@ -133,11 +129,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     try {
       const d = await load();
       const openStores = d.stores.filter((s) => s.status !== "closed");
-      let remembered = "";
-      try { remembered = window.localStorage.getItem(STORE_KEY) ?? ""; } catch { /* ignore */ }
       setData({ ...d, stores: openStores });
-      const preferred = [activeStoreId, remembered].find((id) => id && openStores.some((s) => s.id === id));
-      setStoreId(preferred ?? openStores[0]?.id ?? "");
       refreshCart(d.items); // latest prices and stock for what's already in the cart
     } catch {
       toast.error(t("quickSell.loadFailed"));
@@ -151,11 +143,6 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   useEffect(() => onOpenCart(() => { void openPicker("cart"); }));
   // Dashboard Sell button lands straight on product browse.
   useEffect(() => onOpenSell(() => { void openPicker("browse"); }));
-
-  const chooseStore = (id: string) => {
-    setStoreId(id);
-    try { window.localStorage.setItem(STORE_KEY, id); } catch { /* ignore */ }
-  };
 
   const products = useMemo(() => {
     if (!data || !storeId) return [] as (Product & { held: number; left: number })[];
@@ -352,11 +339,6 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                 <EmptyState isCompact title={t("quickSell.noStores")} icon={<ShoppingBag className="size-8" strokeWidth={1.5} />} />
               ) : (
                 <div className="grid gap-3">
-                  {data.stores.length > 1 && (
-                    <NativeSelect value={storeId} onChange={(e) => chooseStore(e.target.value)} aria-label={t("dashboard.store")}>
-                      {data.stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                    </NativeSelect>
-                  )}
                   <div className="flex gap-2">
                     <div className="relative flex-1">
                       <Search className="absolute start-3 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" strokeWidth={1.5} />

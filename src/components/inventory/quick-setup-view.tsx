@@ -7,12 +7,11 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SizePhotoButton } from "./photo-field";
 import type { InventoryStore } from "./inventory-view";
 import { useActions } from "@/lib/actions-context";
-import { useActiveStore } from "@/lib/active-store";
+import { useWorkingStoreId } from "@/lib/active-store";
 import { centsToInput, formatMoney, parseMoneyToCents } from "@/lib/format";
 import { itemImageUrl } from "@/lib/item-images";
 import { groupProducts, usualPrice } from "@/lib/products";
@@ -41,12 +40,16 @@ export function QuickSetupView({ stores, categories, items = [] }: {
 }) {
   const t = useT();
   const actions = useActions();
-  const { activeStoreId } = useActiveStore();
   const editable = stores.filter((s) => s.status !== "closed");
-  const [storeId, setStoreId] = useState(editable.some((s) => s.id === activeStoreId) ? activeStoreId : editable[0]?.id ?? "");
+  // No store picker here: the top-nav dropdown is the only selector, and
+  // this screen follows it (first open store when "All stores" is picked).
+  const storeId = useWorkingStoreId(editable);
   const store = editable.find((s) => s.id === storeId);
   const [draft, setDraft] = useState<DraftProduct[]>([emptyProduct()]);
-  const [loaded, setLoaded] = useState(false);
+  // Which store the draft in state belongs to; guards the save effect
+  // from writing one store's draft under another when the top-nav
+  // store changes.
+  const [loadedStore, setLoadedStore] = useState("");
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [activeColor, setActiveColor] = useState<string | null>(null);
   const [newColorKey, setNewColorKey] = useState<string | null>(null);
@@ -61,20 +64,19 @@ export function QuickSetupView({ stores, categories, items = [] }: {
 
   useEffect(() => {
     if (!storeId) return;
-    setLoaded(false);
     try {
       const raw = window.localStorage.getItem(draftKey(storeId));
       const parsed = raw ? (JSON.parse(raw) as DraftProduct[]) : [emptyProduct()];
       setDraft(parsed.length ? parsed : [emptyProduct()]);
       setOpenKey(parsed[0]?.key ?? null);
     } catch { const p = emptyProduct(); setDraft([p]); setOpenKey(p.key); }
-    setLoaded(true);
+    setLoadedStore(storeId);
     setShowErrors(false);
   }, [storeId]);
   useEffect(() => {
-    if (!loaded || !storeId) return;
+    if (!storeId || loadedStore !== storeId) return;
     try { window.localStorage.setItem(draftKey(storeId), JSON.stringify(draft)); } catch { /* quota */ }
-  }, [draft, loaded, storeId]);
+  }, [draft, loadedStore, storeId]);
   useEffect(() => {
     if (!focusRef.current) return;
     document.getElementById(focusRef.current)?.focus();
@@ -271,12 +273,6 @@ export function QuickSetupView({ stores, categories, items = [] }: {
           {t("bulk.pasteLink")}
         </button>
       </div>
-
-      {editable.length > 1 && (
-        <NativeSelect value={storeId} onChange={(e) => setStoreId(e.target.value)} aria-label={t("dashboard.store")}>
-          {editable.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-        </NativeSelect>
-      )}
 
       {pasteOpen && (
         <div className="grid gap-3 rounded-2xl bg-card p-3">

@@ -7,12 +7,10 @@ import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { SizePhotoButton } from "./photo-field";
 import type { InventoryStore } from "./inventory-view";
-import { QtyStepper } from "./qty-stepper";
 import { useActions } from "@/lib/actions-context";
 import { useActiveStore } from "@/lib/active-store";
 import { centsToInput, formatMoney, parseMoneyToCents } from "@/lib/format";
@@ -82,6 +80,12 @@ export function QuickSetupView({ stores, categories, items = [] }: {
     document.getElementById(focusRef.current)?.focus();
     focusRef.current = null;
   });
+  // Scrolling the batch dismisses the keyboard.
+  useEffect(() => {
+    const dismiss = () => (document.activeElement as HTMLElement | null)?.blur?.();
+    window.addEventListener("touchmove", dismiss, { passive: true });
+    return () => window.removeEventListener("touchmove", dismiss);
+  }, []);
   // Keep the newest variations in view inside the capped card.
   useEffect(() => {
     const el = varScrollRef.current;
@@ -243,19 +247,27 @@ export function QuickSetupView({ stores, categories, items = [] }: {
     && !draft.some((d) => d.existing && d.name === p.name));
 
   return (
-    <div className="mx-auto grid w-full max-w-2xl gap-3 pb-24">
+    <div className="mx-auto -mt-3 grid w-full max-w-2xl gap-2 pb-24"
+      onPointerDown={(e) => {
+        // Dismiss the keyboard as soon as anything but a field is tapped.
+        const el = e.target as HTMLElement;
+        if (!el.closest("input, textarea, select, label")) (document.activeElement as HTMLElement | null)?.blur?.();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT") (e.target as HTMLElement).blur();
+      }}>
       <ColorSuggestions />
       <datalist id="setup-categories">{categories.map((c) => <option key={c} value={c} />)}</datalist>
-      <Link href="/inventory" className="inline-flex min-h-11 w-fit items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
+      <Link href="/inventory" className="inline-flex min-h-8 w-fit items-center gap-1 text-[0.8125rem] text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-5 rtl:rotate-180" strokeWidth={1.5} /> {t("nav.inventory")}
       </Link>
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex items-end justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-semibold">{t("bulk.title")}</h1>
-          <p className="text-sm text-muted-foreground">{t("bulk.batchMeta", { count: Math.max(filled.length, 1) })}</p>
+          <h1 className="whitespace-nowrap text-[1.625rem] font-bold leading-tight tracking-tight">{t("bulk.title")}</h1>
+          <p className="text-[0.8125rem] text-brand-meta">{t("bulk.batchMeta", { count: Math.max(filled.length, 1) })}</p>
         </div>
         <button type="button" onClick={() => setPasteOpen((o) => !o)}
-          className="press min-h-11 shrink-0 rounded-full px-2 text-sm font-semibold text-primary">
+          className="press min-h-8 shrink-0 whitespace-nowrap rounded-full px-2 pb-1 text-[0.8125rem] font-semibold text-primary">
           {t("bulk.pasteLink")}
         </button>
       </div>
@@ -314,11 +326,13 @@ export function QuickSetupView({ stores, categories, items = [] }: {
           const totalVariations = (p.existing?.colors.length ?? 0) + p.colors.length;
           const earlier = Math.max(0, totalVariations - VISIBLE_VARIATIONS);
           return (
-            <li key={p.key} className={cn("overflow-hidden rounded-2xl bg-card", (issues.length || p.error) && "ring-1 ring-destructive/60")}>
+            <li key={p.key} className={cn("overflow-hidden rounded-2xl bg-card shadow-[0_1px_2px_rgba(19,63,46,0.05)]",
+              open && "border-2 border-primary shadow-[0_2px_10px_rgba(19,63,46,0.10)]",
+              (issues.length || p.error) && "ring-1 ring-destructive/60")}>
               <button type="button" aria-expanded={open}
                 onClick={() => { setOpenKey(open ? null : p.key); if (!open) setActiveColor(p.colors[p.colors.length - 1]?.key ?? null); }}
-                className="press flex min-h-16 w-full items-center gap-3 px-3 py-2 text-start">
-                <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-sand text-primary">
+                className={cn("press flex w-full items-center gap-2.5 px-3 text-start", open ? "min-h-14 pb-1 pt-2.5" : "min-h-16 py-2.5")}>
+                <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-xl bg-brand-pale text-primary">
                   {thumb
                     // eslint-disable-next-line @next/next/no-img-element -- user photos; no image optimizer on Workers
                     ? <img src={thumb} alt="" className="size-full object-cover" />
@@ -326,139 +340,164 @@ export function QuickSetupView({ stores, categories, items = [] }: {
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
-                    <bdi className="truncate font-semibold">{p.name.trim() || t("bulk.productN", { n: pi + 1 })}</bdi>
-                    <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[0.6875rem] font-bold",
-                      done ? "bg-brand-mint text-primary" : p.existing ? "bg-brand-sand text-brand-section" : "bg-brand-yellow text-brand-deep")}>
+                    <bdi className="truncate text-base font-semibold leading-tight">{p.name.trim() || t("bulk.productN", { n: pi + 1 })}</bdi>
+                    <span className={cn("shrink-0 rounded-full px-1.5 py-0.5 text-[0.625rem] font-extrabold tracking-wide",
+                      done ? "bg-brand-ink text-white" : p.existing ? "bg-brand-mint text-primary" : "bg-brand-yellow text-brand-ink")}>
                       {done ? t("bulk.badgeDone") : p.existing ? t("bulk.badgeExisting") : t("bulk.badgeNew")}
                     </span>
                   </span>
-                  <span className="block text-sm tabular-nums text-brand-meta">
+                  <span className="block text-[0.8125rem] leading-tight tabular-nums text-brand-meta">
                     {p.existing
                       ? t("bulk.newColorsPcs", { colors: p.colors.length, pcs: units })
                       : t("bulk.colorsPcs", { colors: p.colors.length, pcs: units })}
                   </span>
                 </span>
                 {!Number.isNaN(priceCents) && p.price.trim() && (
-                  <span className="shrink-0 font-semibold tabular-nums">{formatMoney(priceCents)}</span>
+                  <span className="shrink-0 text-[0.9375rem] font-bold tabular-nums">{formatMoney(priceCents)}</span>
                 )}
                 <ChevronDown aria-hidden strokeWidth={2}
                   className={cn("size-5 shrink-0 text-brand-meta transition-transform duration-300", open && "rotate-180")} />
               </button>
 
               {open && (
-                <div className="border-t px-3 pb-3 pt-2">
-                  <div className="flex items-start gap-2">
-                    {/* One photo button: saves to the variation being added. */}
-                    {current && (
-                      <SizePhotoButton
-                        value={current.photo}
-                        label={current.color || p.name || t("bulk.productN", { n: pi + 1 })}
-                        businessId={store?.business_id}
-                        storeId={storeId}
-                        onChange={(photo) => updateColor(p.key, current.key, { photo })}
-                        className="size-11"
-                      />
-                    )}
-                    <div className="grid min-w-0 flex-1 gap-2">
-                      <div className="flex gap-2">
-                        <Input id={`name-${p.key}`} value={p.name} disabled={!!p.existing}
-                          onChange={(e) => updateProduct(p.key, { name: e.target.value })}
-                          placeholder={t("bulk.namePlaceholder")} aria-label={t("bulk.colProduct")} maxLength={200}
-                          aria-invalid={showErrors && !p.name.trim()} className="min-w-0 flex-1 font-medium" />
-                        <Button type="button" variant="ghost" size="icon" aria-label={t("bulk.removeProduct", { name: p.name || pi + 1 })}
-                          onClick={() => setDraft((d) => (d.length > 1 ? d.filter((x) => x.key !== p.key) : [emptyProduct()]))}>
-                          <Trash2 className="size-5 text-muted-foreground" strokeWidth={1.5} />
-                        </Button>
-                      </div>
-                      <div className="grid grid-cols-3 gap-2">
-                        <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.price} disabled={!!p.existing}
-                          onChange={(e) => updateProduct(p.key, { price: e.target.value })}
-                          placeholder={`₪ ${t("bulk.price")}`} aria-label={t("form.priceLabel")} aria-invalid={showErrors && !p.price.trim()} />
-                        <Input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.cost} disabled={!!p.existing}
-                          onChange={(e) => updateProduct(p.key, { cost: e.target.value })}
-                          placeholder={t("bulk.cost")} aria-label={t("form.costLabel")} />
-                        <Input list="setup-categories" value={p.category} disabled={!!p.existing}
-                          onChange={(e) => updateProduct(p.key, { category: e.target.value })}
-                          placeholder={t("fields.category")} aria-label={t("fields.category")} maxLength={100} />
-                      </div>
+                <div className="px-3 pb-3 pt-1">
+                  {/* Name + Price, then Category + Cost + photo icon: 48px cream fields. */}
+                  <div className="mb-2 flex gap-2">
+                    <label className="min-h-12 min-w-0 flex-1 rounded-xl border border-brand-sand bg-[#f6f5f0] px-2.5 py-1.5">
+                      <span className="block text-[0.625rem] font-bold uppercase tracking-wide text-brand-meta">{t("bulk.colProduct")}</span>
+                      <input id={`name-${p.key}`} value={p.name} disabled={!!p.existing}
+                        onChange={(e) => updateProduct(p.key, { name: e.target.value })}
+                        placeholder={t("bulk.namePlaceholder")} maxLength={200}
+                        aria-invalid={showErrors && !p.name.trim()}
+                        className="w-full bg-transparent text-[0.9375rem] font-semibold outline-none placeholder:font-normal placeholder:text-brand-meta disabled:opacity-70" />
+                    </label>
+                    <label className="min-h-12 w-[5.75rem] shrink-0 rounded-xl border border-brand-sand bg-[#f6f5f0] px-2.5 py-1.5">
+                      <span className="block text-[0.625rem] font-bold uppercase tracking-wide text-brand-meta">{t("bulk.price")} ₪</span>
+                      <input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.price} disabled={!!p.existing}
+                        onChange={(e) => updateProduct(p.key, { price: e.target.value })}
+                        placeholder="0" aria-label={t("form.priceLabel")} aria-invalid={showErrors && !p.price.trim()}
+                        className="w-full bg-transparent text-[0.9375rem] font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-brand-meta disabled:opacity-70" />
+                    </label>
+                    <button type="button" aria-label={t("bulk.removeProduct", { name: p.name || pi + 1 })}
+                      onClick={() => setDraft((d) => (d.length > 1 ? d.filter((x) => x.key !== p.key) : [emptyProduct()]))}
+                      className="press grid w-9 shrink-0 place-items-center self-center text-brand-meta">
+                      <Trash2 className="size-4.5" strokeWidth={1.5} aria-hidden />
+                    </button>
+                  </div>
+                  <div className="mb-1 flex gap-2">
+                    <label className="min-h-12 min-w-0 flex-1 rounded-xl border border-brand-sand bg-[#f6f5f0] px-2.5 py-1.5">
+                      <span className="block text-[0.625rem] font-bold uppercase tracking-wide text-brand-meta">{t("fields.category")}</span>
+                      <input list="setup-categories" value={p.category} disabled={!!p.existing}
+                        onChange={(e) => updateProduct(p.key, { category: e.target.value })}
+                        placeholder="—" maxLength={100}
+                        className="w-full bg-transparent text-[0.9375rem] font-semibold outline-none placeholder:font-normal placeholder:text-brand-meta disabled:opacity-70" />
+                    </label>
+                    <label className="min-h-12 w-[5.75rem] shrink-0 rounded-xl border border-brand-sand bg-[#f6f5f0] px-2.5 py-1.5">
+                      <span className="block text-[0.625rem] font-bold uppercase tracking-wide text-brand-meta">{t("bulk.cost")}</span>
+                      <input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.cost} disabled={!!p.existing}
+                        onChange={(e) => updateProduct(p.key, { cost: e.target.value })}
+                        placeholder="0" aria-label={t("form.costLabel")}
+                        className="w-full bg-transparent text-[0.9375rem] font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-brand-meta disabled:opacity-70" />
+                    </label>
+                    {/* One photo icon: saves to the variation being added. */}
+                    <div className="grid min-h-12 w-[5.75rem] shrink-0 place-items-center rounded-xl border border-brand-sand bg-[#f6f5f0] px-2.5 py-1.5">
+                      {current && (
+                        <SizePhotoButton
+                          value={current.photo}
+                          label={current.color || p.name || t("bulk.productN", { n: pi + 1 })}
+                          businessId={store?.business_id}
+                          storeId={storeId}
+                          onChange={(photo) => updateColor(p.key, current.key, { photo })}
+                          className="size-8"
+                        />
+                      )}
                     </div>
                   </div>
 
                   {/* Variations: capped scroll area, last two fully visible. */}
-                  <div className="relative mt-2">
+                  <div className="relative">
                     {earlier > 0 && (
                       <>
-                        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-10 bg-gradient-to-b from-card to-transparent" />
+                        <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 z-10 h-11 bg-gradient-to-b from-card to-transparent" />
                         <button type="button"
                           onClick={() => varScrollRef.current?.scrollTo({ top: 0, behavior: "smooth" })}
-                          className="press absolute left-1/2 top-1 z-20 min-h-8 -translate-x-1/2 whitespace-nowrap rounded-full bg-brand-deep px-3 text-xs font-bold text-white shadow">
+                          className="press absolute left-1/2 top-0.5 z-20 min-h-7 -translate-x-1/2 whitespace-nowrap rounded-full bg-brand-ink px-3 text-xs font-bold text-white shadow">
                           {t("bulk.earlierVariations", { count: earlier })}
                         </button>
                       </>
                     )}
-                    <div ref={varScrollRef} className="max-h-[19rem] overflow-y-auto overscroll-contain">
-                      <div className="grid gap-2 pt-1">
-                        {p.existing?.colors.map((ec) => (
-                          <div key={`ex-${ec.color}`} className="rounded-xl bg-brand-sand/60 p-2 opacity-60">
-                            <div className="flex items-center gap-2 px-1">
-                              <bdi className="font-medium">{ec.color || t("common.noColor")}</bdi>
-                              <span className="text-xs text-brand-meta">{t("bulk.inStore")}</span>
-                              <span className="ms-auto text-xs tabular-nums text-brand-meta">
-                                {ec.sizes.map((s) => `${s.size || "·"} ${s.quantity}`).join(" · ")}
-                              </span>
-                            </div>
+                    <div ref={varScrollRef} className="max-h-[11.5rem] overflow-y-auto overscroll-contain">
+                      {p.existing?.colors.map((ec) => (
+                        <div key={`ex-${ec.color}`} className="flex items-center gap-2 border-t border-[#f0ede1] py-[0.4375rem] opacity-55">
+                          <span aria-hidden className="size-[1.125rem] shrink-0 rounded-full border border-black/10 bg-brand-sand" />
+                          <bdi className="w-16 shrink-0 truncate text-sm font-semibold">{ec.color || t("common.noColor")}</bdi>
+                          <span className="text-xs text-brand-meta">{t("bulk.inStore")}</span>
+                          <span className="ms-auto text-xs tabular-nums text-brand-meta">
+                            {ec.sizes.map((sz) => `${sz.size || "·"} ${sz.quantity}`).join(" · ")}
+                          </span>
+                        </div>
+                      ))}
+                      {p.colors.map((c) => (
+                        <div key={c.key} className={cn("flex items-center gap-2 border-t border-[#f0ede1] py-[0.4375rem] transition-colors duration-700",
+                          c.key === newColorKey && "-mx-2 rounded-xl bg-brand-pale px-2 shadow-[inset_0_0_0_1.5px_var(--color-brand-yellow)]")}>
+                          <span aria-hidden className="size-[1.125rem] shrink-0 rounded-full border border-black/10 bg-brand-sand" />
+                          <input id={`color-${c.key}`} value={c.color}
+                            onFocus={() => setActiveColor(c.key)}
+                            onChange={(e) => updateColor(p.key, c.key, { color: e.target.value })}
+                            placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
+                            className="w-16 shrink-0 bg-transparent text-sm font-semibold outline-none placeholder:font-normal placeholder:text-brand-meta" />
+                          <div className="flex min-w-0 flex-1 gap-1.5">
+                            {p.sizes.map((size) => {
+                              const on = size in c.qty;
+                              return (
+                                <div key={size} className="min-w-0 flex-1 rounded-[0.625rem] bg-[#f6f5f0] px-0.5 pb-1 pt-0.5 text-center">
+                                  <button type="button" aria-pressed={on} onClick={() => { setActiveColor(c.key); toggleSize(p, c, size); }}
+                                    className={cn("block w-full text-[0.625rem] font-extrabold leading-tight", on ? "text-brand-meta" : "text-brand-meta/50")}>
+                                    {size}
+                                  </button>
+                                  {on ? (
+                                    <span className="flex items-center justify-between">
+                                      <button type="button" aria-label={`${t("picker.quantityFor", { size })} −`}
+                                        disabled={Number(c.qty[size] || 0) <= 0}
+                                        onClick={() => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: String(Math.max(0, Number(c.qty[size] || 0) - 1)) } })}
+                                        className="press grid h-7 w-[1.375rem] place-items-center text-base font-bold text-primary disabled:opacity-30">−</button>
+                                      <input type="number" inputMode="numeric" pattern="[0-9]*" min={0} value={c.qty[size]}
+                                        aria-label={t("picker.quantityFor", { size })}
+                                        onFocus={(e) => { setActiveColor(c.key); e.target.select(); }}
+                                        onChange={(e) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: e.target.value.replace(/\D/g, "").slice(0, 5) } })}
+                                        className="h-7 w-6 min-w-0 bg-transparent text-center text-sm font-semibold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
+                                      <button type="button" aria-label={`${t("picker.quantityFor", { size })} +`}
+                                        onClick={() => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: String(Number(c.qty[size] || 0) + 1) } })}
+                                        className="press grid h-7 w-[1.375rem] place-items-center text-base font-bold text-primary">+</button>
+                                    </span>
+                                  ) : (
+                                    <button type="button" aria-label={t("picker.quantityFor", { size })}
+                                      onClick={() => { setActiveColor(c.key); toggleSize(p, c, size); }}
+                                      className="press grid h-7 w-full place-items-center text-sm text-brand-meta/50">·</button>
+                                  )}
+                                </div>
+                              );
+                            })}
+                            <AddSize onAdd={(sz) => addSize(p, sz)} />
                           </div>
-                        ))}
-                        {p.colors.map((c) => (
-                          <div key={c.key} className={cn("rounded-xl border p-2 transition-colors duration-700",
-                            c.key === newColorKey && "border-brand-yellow bg-brand-yellow/20")}>
-                            <div className="flex items-center gap-2">
-                              <Input id={`color-${c.key}`} value={c.color}
-                                onFocus={() => setActiveColor(c.key)}
-                                onChange={(e) => updateColor(p.key, c.key, { color: e.target.value })}
-                                placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
-                                className="min-w-0 flex-1 font-medium" />
-                              <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{t("bulk.pcs", { count: colorUnits(c) })}</span>
-                              <Button type="button" variant="ghost" size="icon" aria-label={t("bulk.removeColor", { color: c.color || "—" })}
-                                onClick={() => updateProduct(p.key, { colors: p.colors.filter((x) => x.key !== c.key) })}>
-                                <X className="size-5 text-muted-foreground" strokeWidth={1.5} />
-                              </Button>
-                            </div>
-                            <div className="mt-2 flex flex-wrap gap-1.5">
-                              {p.sizes.map((size) => {
-                                const on = size in c.qty;
-                                return (
-                                  <div key={size} className={cn("flex flex-col overflow-hidden rounded-md border",
-                                    on ? "w-24 border-brand-olive/50" : "w-14 bg-card")}>
-                                    <button type="button" aria-pressed={on} onClick={() => { setActiveColor(c.key); toggleSize(p, c, size); }}
-                                      className={cn("min-h-11 truncate px-1 text-sm font-semibold", on ? "bg-brand-yellow text-brand-deep" : "hover:bg-muted")}>
-                                      {size}
-                                    </button>
-                                    {on && (
-                                      <QtyStepper value={c.qty[size]}
-                                        ariaLabel={t("picker.quantityFor", { size })}
-                                        onChange={(v) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: v } })}
-                                        className="rounded-none border-0 border-t" inputClassName="w-8" />
-                                    )}
-                                  </div>
-                                );
-                              })}
-                              <AddSize onAdd={(s) => addSize(p, s)} />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
+                          <button type="button" aria-label={t("bulk.removeColor", { color: c.color || "—" })}
+                            onClick={() => updateProduct(p.key, { colors: p.colors.filter((x) => x.key !== c.key) })}
+                            className="press grid size-7 shrink-0 place-items-center text-brand-meta">
+                            <X className="size-4" strokeWidth={1.5} aria-hidden />
+                          </button>
+                        </div>
+                      ))}
                     </div>
                   </div>
 
-                  <div className="mt-2 flex items-center justify-between gap-2 border-t pt-2">
+                  <div className="mt-0.5 flex items-center justify-between gap-2 border-t border-[#f0ede1] pt-2">
                     <span className="text-xs tabular-nums text-brand-meta">
                       {totalVariations > VISIBLE_VARIATIONS
                         ? t("bulk.showingLast", { shown: VISIBLE_VARIATIONS, total: totalVariations })
                         : ""}
                     </span>
                     <button type="button" onClick={() => addVariation(p)}
-                      className="press min-h-11 rounded-xl bg-brand-yellow px-4 text-[0.9375rem] font-bold text-brand-deep">
+                      className="press min-h-11 rounded-xl bg-brand-yellow px-4 text-[0.9375rem] font-extrabold text-brand-ink">
                       {t("bulk.addVariationBtn")}
                     </button>
                   </div>
@@ -474,11 +513,12 @@ export function QuickSetupView({ stores, categories, items = [] }: {
       </ul>
 
       {/* Sticky batch bar above the phone tab bar. */}
-      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 -mx-4 border-t bg-card px-4 py-2 md:bottom-0 md:mx-0 md:rounded-2xl md:border">
-        <div className="flex items-center gap-2">
-          <Button variant="outline" size="lg" className="shrink-0" onClick={addNew}>{t("bulk.addNew")}</Button>
-          <Button variant="outline" size="lg" className="shrink-0" onClick={() => setPickerOpen(true)}>{t("bulk.addExisting")}</Button>
-          <Button size="lg" variant="success" className="ms-auto shrink-0" disabled={saving || totals.products === 0} onClick={saveAll} aria-busy={saving}>
+      <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 border-t border-brand-sand bg-card/95 px-3 py-2.5 md:bottom-0"><div className="mx-auto flex w-full max-w-2xl items-center gap-2">
+          <button type="button" onClick={addNew}
+            className="press min-h-12 shrink-0 rounded-[0.875rem] bg-[#efece2] px-3.5 text-[0.9375rem] font-bold text-brand-ink">{t("bulk.addNew")}</button>
+          <button type="button" onClick={() => setPickerOpen(true)}
+            className="press min-h-12 shrink-0 rounded-[0.875rem] bg-[#efece2] px-3.5 text-[0.9375rem] font-bold text-brand-ink">{t("bulk.addExisting")}</button>
+          <Button variant="success" className="ms-auto h-12 min-h-12 flex-1 rounded-[0.875rem] text-[0.9375rem]" disabled={saving || totals.products === 0} onClick={saveAll} aria-busy={saving}>
             {saving ? <Spinner size="sm" shade="inherit" aria-label={t("common.saving")} /> : null}
             <span className="grid text-start leading-tight">
               <span>{saving ? t("common.saving") : t("bulk.save")}</span>
@@ -535,8 +575,8 @@ function AddSize({ onAdd }: { onAdd: (size: string) => void }) {
   if (!open) {
     return (
       <button type="button" onClick={() => setOpen(true)} aria-label={t("picker.customSize")}
-        className="grid min-h-11 w-14 place-items-center rounded-md border border-dashed bg-card text-muted-foreground hover:bg-muted">
-        <Plus className="size-5" strokeWidth={1.5} />
+        className="press grid min-h-11 w-8 shrink-0 place-items-center self-center rounded-[0.625rem] border border-dashed border-brand-sand text-brand-meta">
+        <Plus className="size-4" strokeWidth={1.5} />
       </button>
     );
   }
@@ -545,6 +585,6 @@ function AddSize({ onAdd }: { onAdd: (size: string) => void }) {
     <input autoFocus value={v} onChange={(e) => setV(e.target.value)} onBlur={done}
       onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); done(); } if (e.key === "Escape") setOpen(false); }}
       placeholder={t("picker.otherSize")} maxLength={40}
-      className="h-11 w-28 rounded-md border bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40" />
+      className="h-11 w-20 shrink-0 self-center rounded-[0.625rem] border bg-card px-2 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/40" />
   );
 }

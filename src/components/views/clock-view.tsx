@@ -456,7 +456,7 @@ function ShiftDetail({
                 <div key={`${x.at}-${i}`} className="flex min-h-12 items-center justify-between gap-3 py-2">
                   <span className="text-[15px] tabular-nums text-muted-foreground">
                     {new Date(x.at).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit", hourCycle: "h23", timeZone: zone })}
-                    {" · "}{x.method === "other" && x.other ? <bdi>{x.other}</bdi> : t(`payment.${x.method}`)}
+                    {" · "}{x.method === "other" && x.other ? <bdi>{x.other}</bdi> : t(`payment.${x.method}` as "payment.cash" | "payment.credit" | "payment.split" | "payment.other")}
                   </span>
                   <span className="text-[15px] font-semibold tabular-nums text-brand-ink">{formatMoney(x.total)}</span>
                 </div>

@@ -56,6 +56,9 @@ export function clearCart() { save([]); }
 export const cartTotal = (ls: CartLine[]) => ls.reduce((n, l) => n + l.quantity * l.item.price_cents, 0);
 export const cartUnits = (ls: CartLine[]) => ls.reduce((n, l) => n + l.quantity, 0);
 
+/** Live cart quantity for one item, safe between rapid repeat scans. */
+export function cartQty(itemId: string) { load(); return lines.find((l) => l.item.id === itemId)?.quantity ?? 0; }
+
 /** How many of this item are already in the cart. */
 export const inCart = (ls: CartLine[], itemId: string) => ls.find((l) => l.item.id === itemId)?.quantity ?? 0;
 

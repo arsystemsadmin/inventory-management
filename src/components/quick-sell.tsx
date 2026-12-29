@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { useT } from "@/i18n/client";
 import { createClient } from "@/lib/supabase/client";
 import { formatMoney, isolate } from "@/lib/format";
-import { addToCart, cartTotal, cartUnits, clearCart, inCart, onOpenCart, onOpenSell, openCart, refreshCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
+import { addToCart, cartQty, cartTotal, cartUnits, clearCart, inCart, onOpenCart, onOpenSell, openCart, refreshCart, removeFromCart, setCartQty, useCart } from "@/lib/cart";
 import { useActions } from "@/lib/actions-context";
 import { Button } from "@/components/ui/button";
 import { PaymentPicker, usePayment } from "@/components/sales/payment-picker";
@@ -28,7 +28,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { announceSale, receiptToastAction, SellDialog } from "@/components/inventory/sell-dialog";
 import { ItemThumb } from "@/components/inventory/item-thumb";
-import { CameraScanner, useScannerGun } from "@/components/barcodes/camera-scanner";
+import { CameraScanner, scanBeep, useScannerGun } from "@/components/barcodes/camera-scanner";
 import { StockBadge } from "@/components/stock-badge";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
@@ -93,13 +93,14 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const addByCode = (code: string, items: Item[], store: string) => {
     const c = code.trim().toLowerCase();
     const item = items.find((i) => i.store_id === store && !i.archived && (i.sku ?? "").toLowerCase() === c);
-    if (!item) { toast.error(t("scan.notFound", { code })); return false; }
+    if (!item) { scanBeep(false); toast.error(t("scan.notFound", { code })); return false; }
     const v = names.variant(item.size, item.color);
     const label = `${isolate(item.name)}${v ? ` (${v})` : ""}`;
-    if (item.quantity <= 0) { toast.error(t("scan.outOfStock", { name: label })); return false; }
-    const before = cart.find((l) => l.item.id === item.id)?.quantity ?? 0;
+    if (item.quantity <= 0) { scanBeep(false); toast.error(t("scan.outOfStock", { name: label })); return false; }
+    const before = cartQty(item.id);
     const now = addToCart(item, 1);
-    if (now === before) { toast.warning(t("scan.noMore", { name: label })); return false; }
+    if (now === before) { scanBeep(false); toast.warning(t("scan.noMore", { name: label })); return false; }
+    scanBeep(true);
     toast.success(t("scan.added", { name: label }), {
       description: `${formatMoney(item.price_cents)} · ${t("cart.items", { count: units + 1 })}`,
       action: { label: t("cart.view"), onClick: () => openCart() },
@@ -108,6 +109,8 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   };
 
   // A scanner gun used while the sell sheet is closed: add straight to the cart.
+  // On the Sell tab the tab itself owns the gun (its items are already loaded
+  // for the active store), so this stands down there — one scan, one add.
   useScannerGun(async (code) => {
     if (open && view === "browse" && data) { addByCode(code, data.items, storeId); return; }
     try {
@@ -119,7 +122,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     } catch {
       toast.error(t("quickSell.loadFailed"));
     }
-  });
+  }, pathname !== "/sell");
 
   const openPicker = async (startOn: "browse" | "cart" = "browse") => {
     setOpen(true);

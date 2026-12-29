@@ -3,8 +3,14 @@
 export const STANDARD_SIZES = ["XS", "S", "M", "L", "XL"];
 
 export type DraftColor = { key: string; color: string; photo: string | null; qty: Record<string, string> };
+/** An existing product in the batch: name/price locked, current colors greyed. */
+export type ExistingInfo = {
+  image_path: string | null;
+  colors: { color: string; sizes: { size: string; quantity: number }[] }[];
+};
 export type DraftProduct = {
   key: string; name: string; price: string; cost: string; category: string; photo: string | null;
+  existing?: ExistingInfo;
   /** Size options offered on this card (standard + any custom ones). */
   sizes: string[];
   colors: DraftColor[];

@@ -179,6 +179,12 @@ const he = {
     pasteNothing: "לא נמצאו שורות עם שם מוצר.",
     ...pl("pasteAdded", "נוספה שורה אחת — בדקו את הכרטיסים ואז שמרו הכול.", "נוספו {{count}} שורות — בדקו את הכרטיסים ואז שמרו הכול.", "נוספו {{count}} שורות — בדקו את הכרטיסים ואז שמרו הכול."),
     warn_noName: "חסר שם", warn_noPrice: "חסר מחיר", warn_noSizes: "אין מידות",
+    addNew: "הוספת חדש", addExisting: "+ קיים", badgeNew: "חדש", badgeExisting: "קיים", badgeDone: "✓ מוכן",
+    colorsPcs: "{{colors}} צבעים · {{pcs}} יח׳", newColorsPcs: "+{{colors}} צבעים חדשים · {{pcs}} יח׳",
+    earlierVariations: "▲ {{count}} וריאציות קודמות", showingLast: "מוצגות {{shown}} האחרונות מתוך {{total}}",
+    addVariationBtn: "+ וריאציה", pickExisting: "הוספת וריאציות ל…", searchProducts: "חיפוש מוצרים",
+    inStore: "בחנות", pasteLink: "יש רשימה? הדביקו אותה במקום", batchMeta: "אצווה · {{count}} פריטים · הקישו לעריכה",
+    needNewColor: "וריאציות חדשות צריכות צבע שעוד לא בחנות", noProductsFound: "לא נמצאו מוצרים",
   },
   proof: {
     title: "אסמכתה לתשלום", add: "הוספת אסמכתה לתשלום (רשות)", attached: "אסמכתה צורפה",

@@ -24,6 +24,27 @@ async function clockInImpl(storeId: string): Promise<ActionResult> {
   return { ok: true, message: tr("toasts.clockedIn") };
 }
 
+/**
+ * Save the opening float (cash counted in the register) on the caller's
+ * open shift. Optional and skippable in the UI; until migration 36 runs
+ * this reports that plainly instead of failing the clock-in.
+ */
+async function setOpeningFloatImpl(cents: number): Promise<ActionResult> {
+  const tr = await getTr();
+  if (!z.number().int().min(0).max(100_000_000).safeParse(cents).success) {
+    return { ok: false, error: tr("errors.INVALID_AMOUNT") };
+  }
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_opening_float", { p_cents: cents });
+  if (error) {
+    if (error.code === "PGRST202" || error.code === "42883") return { ok: false, error: tr("clock.floatNeedsUpdate") };
+    return { ok: false, error: friendlyError(error, tr) };
+  }
+  revalidateTime();
+  revalidatePath("/closing");
+  return { ok: true, message: tr("clock.floatSaved") };
+}
+
 async function clockOutImpl(): Promise<ActionResult> {
   const tr = await getTr();
   const supabase = await createClient();
@@ -69,6 +90,7 @@ async function deleteTimeEntryImpl(id: string): Promise<ActionResult> {
 
 // Failures are recorded in the developer error log (see src/lib/error-log.ts).
 export const clockIn = logged("clockIn", clockInImpl);
+export const setOpeningFloat = logged("setOpeningFloat", setOpeningFloatImpl);
 export const clockOut = logged("clockOut", clockOutImpl);
 export const saveTimeEntry = logged("saveTimeEntry", saveTimeEntryImpl);
 export const deleteTimeEntry = logged("deleteTimeEntry", deleteTimeEntryImpl);

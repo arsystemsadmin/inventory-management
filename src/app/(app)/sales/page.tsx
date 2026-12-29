@@ -23,10 +23,15 @@ export async function generateMetadata() {
 export default async function SalesPage({ searchParams }: { searchParams: Promise<{ store?: string; range?: string; from?: string; to?: string }> }) {
   const sp = await searchParams;
   // No store in the link: use the store you're working in (an explicit "All stores" sends store=).
-  const raw = sp.store ?? (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
-  const store = raw && /^[0-9a-f-]{36}$/i.test(raw) ? raw : undefined;
-  if (isDemoMode) return <DemoSalesPage store={store} range={sp.range} from={sp.from} to={sp.to} />;
+  const cookieStore = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
+  const raw = sp.store ?? cookieStore;
+  const linkedStore = raw && /^[0-9a-f-]{36}$/i.test(raw) ? raw : undefined;
+  if (isDemoMode) return <DemoSalesPage store={linkedStore} range={sp.range} from={sp.from} to={sp.to} />;
   const profile = await requireProfile();
+  // Only owners get a Sales store filter; employees always follow the
+  // top-nav store, so a stale ?store= link cannot move them.
+  const activeStore = cookieStore && /^[0-9a-f-]{36}$/i.test(cookieStore) ? cookieStore : undefined;
+  const store = profile.role === "owner" ? linkedStore : activeStore;
   const range = parseSalesRange(sp.range);
   const supabase = await createClient();
 

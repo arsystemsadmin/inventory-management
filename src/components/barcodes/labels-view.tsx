@@ -7,13 +7,13 @@ import { ArrowLeft, Minus, Plus, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
 import { formatMoney } from "@/lib/format";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
+import { useWorkingStoreId } from "@/lib/active-store";
 
 /** The barcode itself: EAN-13 when the code is a valid one, Code 128 for anything else. */
 export function BarcodeSvg({ code, height = 40, className }: { code: string; height?: number; className?: string }) {
@@ -43,7 +43,9 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
 }) {
   const names = useNames();
   const t = useT();
-  const [store, setStore] = useState(initialStore);
+  // Follows the top-nav store selector; initialStore (a deep link's store)
+  // is only the fallback while "All stores" is picked.
+  const store = useWorkingStoreId(stores, initialStore);
   const [q, setQ] = useState(initialName);
   const [layout, setLayout] = useState<Layout>("sheet");
   const [showPrice, setShowPrice] = useState(true);
@@ -77,12 +79,7 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
         </div>
         <Card>
           <CardContent className="grid gap-3 pt-6 sm:grid-cols-2">
-            {stores.length > 1 && (
-              <NativeSelect value={store} onChange={(e) => setStore(e.target.value)} aria-label={t("dashboard.store")}>
-                {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-              </NativeSelect>
-            )}
-            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("labels.search")} />
+            <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t("labels.search")} className="sm:col-span-2" />
             <div className="flex gap-2 sm:col-span-2">
               {(["sheet", "roll"] as const).map((l) => (
                 <Button key={l} type="button" variant={layout === l ? "default" : "outline"} className="flex-1" onClick={() => setLayout(l)}>

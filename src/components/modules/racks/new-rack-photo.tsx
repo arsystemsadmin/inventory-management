@@ -9,12 +9,11 @@ import { Camera, ChevronDown, FlipHorizontal2, Loader2, PenSquare, RotateCcw } f
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { NativeSelect } from "@/components/ui/native-select";
 import { TagPicker } from "@/components/inventory/tag-picker";
 import { BrandInput } from "@/components/inventory/brand-input";
 import { UploadPhotoButton } from "@/components/inventory/upload-photo-button";
 import { useActions } from "@/lib/actions-context";
-import { storeTypeOf, useActiveStore } from "@/lib/active-store";
+import { storeTypeOf, useActiveStore, useWorkingStoreId } from "@/lib/active-store";
 import { storeModule } from "@/lib/store-modules";
 import { itemImageUrl, uploadImageBlob, uploadItemImage } from "@/lib/item-images";
 import { cutOut, detectInImage, loadImage, matchBack, photoForUpload } from "@/lib/rack-photo-image";
@@ -60,8 +59,11 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
   const lang = useLang();
   const router = useRouter();
   const actions = useActions();
-  const { activeStoreId, stores: typed } = useActiveStore();
-  const [storeId, setStoreId] = useState(existing?.store_id ?? stores.find((s) => s.id === activeStoreId)?.id ?? stores[0]?.id ?? "");
+  const { stores: typed } = useActiveStore();
+  // An existing rack keeps its own store; a new one goes to the store in
+  // the top-nav selector. No second picker here.
+  const workingStoreId = useWorkingStoreId(stores);
+  const storeId = existing?.store_id ?? workingStoreId;
   const store = stores.find((s) => s.id === storeId);
   const type = storeTypeOf(typed, storeId);
   const st = useStockT(type);
@@ -277,19 +279,9 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
         <h1 className="text-2xl font-semibold">{st("racks.newTitle")}</h1>
         <p className="text-sm text-muted-foreground">{st("racks.newHint")}</p>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="grid gap-1.5">
-          <Label htmlFor="rack-name">{st("racks.name")}</Label>
-          <Input id="rack-name" value={name} maxLength={60} dir="auto" onChange={(e) => setName(e.target.value)} placeholder={st("racks.namePlaceholder")} />
-        </div>
-        {stores.length > 1 && (
-          <div className="grid gap-1.5">
-            <Label htmlFor="rack-store">{t("pieces.store")}</Label>
-            <NativeSelect id="rack-store" value={storeId} onChange={(e) => setStoreId(e.target.value)}>
-              {stores.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-            </NativeSelect>
-          </div>
-        )}
+      <div className="grid gap-1.5">
+        <Label htmlFor="rack-name">{st("racks.name")}</Label>
+        <Input id="rack-name" value={name} maxLength={60} dir="auto" onChange={(e) => setName(e.target.value)} placeholder={st("racks.namePlaceholder")} />
       </div>
       <label className="grid aspect-[4/3] cursor-pointer place-items-center rounded-lg border-2 border-dashed bg-muted/40 transition-transform active:scale-[0.99]">
         {busy ? <Loader2 className="size-8 animate-spin text-muted-foreground" /> : (

@@ -20,11 +20,16 @@ type SP = { store?: string; period?: string; from?: string; to?: string };
 
 export default async function SoldRestockPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
-  const raw = sp.store ?? (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
-  const store = raw && /^[0-9a-f-]{36}$/i.test(raw) ? raw : undefined;
+  const cookieStore = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
+  const raw = sp.store ?? cookieStore;
+  const linkedStore = raw && /^[0-9a-f-]{36}$/i.test(raw) ? raw : undefined;
   const period = parseSoldPeriod(sp.period);
-  if (isDemoMode) return <DemoSoldRestockPage store={store} period={period} from={sp.from} to={sp.to} />;
+  if (isDemoMode) return <DemoSoldRestockPage store={linkedStore} period={period} from={sp.from} to={sp.to} />;
   const profile = await requireProfile();
+  // Only owners get a store filter here; employees always follow the
+  // top-nav store, so a stale ?store= link cannot move them.
+  const activeStore = cookieStore && /^[0-9a-f-]{36}$/i.test(cookieStore) ? cookieStore : undefined;
+  const store = profile.role === "owner" ? linkedStore : activeStore;
   const supabase = await createClient();
   const now = new Date();
 

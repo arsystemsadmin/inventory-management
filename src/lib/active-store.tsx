@@ -26,6 +26,28 @@ type Ctx = {
 const ActiveStoreContext = createContext<Ctx>({ activeStoreId: "", stores: [], defaultStoreId: null, setActiveStore: () => {} });
 export const useActiveStore = () => useContext(ActiveStoreContext);
 
+/**
+ * The one store a screen works in. The top-nav dropdown is the only store
+ * selector: screens derive their store from it and follow it silently.
+ * "All stores" (""), a closed store, or a store this screen cannot use
+ * falls back to `fallbackId` when usable, else the first candidate
+ * (callers pass only editable/open stores, in display order).
+ */
+export function resolveWorkingStoreId(
+  activeStoreId: string,
+  candidates: readonly { id: string }[],
+  fallbackId?: string,
+): string {
+  if (candidates.some((c) => c.id === activeStoreId)) return activeStoreId;
+  if (fallbackId && candidates.some((c) => c.id === fallbackId)) return fallbackId;
+  return candidates[0]?.id ?? "";
+}
+
+export function useWorkingStoreId(candidates: readonly { id: string }[], fallbackId?: string): string {
+  const { activeStoreId } = useActiveStore();
+  return resolveWorkingStoreId(activeStoreId, candidates, fallbackId);
+}
+
 export function readActiveStoreCookie(): string | undefined {
   if (typeof document === "undefined") return undefined;
   const m = document.cookie.match(new RegExp(`(?:^|; )${ACTIVE_STORE_COOKIE}=([^;]*)`));

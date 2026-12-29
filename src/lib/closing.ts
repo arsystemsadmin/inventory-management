@@ -13,6 +13,8 @@ export interface DaySummary {
   refund_cents?: number;
   refund_cash_cents?: number;
   people: { profile_id: string; name: string | null; total_cents: number; count: number }[];
+  /** First opening float counted at clock-in that day (migration 36); null = none/skipped. */
+  opening_float_cents?: number | null;
 }
 
 export interface StoreClosing {

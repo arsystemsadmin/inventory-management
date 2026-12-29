@@ -146,8 +146,11 @@ export function DemoSellPage() {
   return <SellView items={visibleItems(state, user)} stores={inventoryStores(state, user)} />;
 }
 
-export function DemoSalesPage({ store, range: rangeParam, from, to }: { store?: string; range?: string; from?: string; to?: string }) {
+export function DemoSalesPage({ store: linkedStore, range: rangeParam, from, to }: { store?: string; range?: string; from?: string; to?: string }) {
   const { state, user, now } = useDemoSession();
+  const { activeStoreId } = useActiveStore();
+  // Employees follow the top-nav store; only owners use the store filter.
+  const store = isOwner(user) ? linkedStore : activeStoreId || undefined;
   const range = parseSalesRange(rangeParam);
   const ymdOk = (s?: string) => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
   const fromOk = ymdOk(from) && ymdOk(to) && from! <= to! ? from : undefined;
@@ -387,8 +390,10 @@ export function DemoNewRackPage({ add }: { add?: string }) {
   return <NewRackPhoto key={existing?.id ?? "new"} stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} brands={brandList(items)} existing={existing} />;
 }
 
-export function DemoSoldRestockPage({ store, period, from, to }: { store?: string; period: SoldPeriod; from?: string; to?: string }) {
+export function DemoSoldRestockPage({ store: linkedStore, period, from, to }: { store?: string; period: SoldPeriod; from?: string; to?: string }) {
   const { state, user, now } = useDemoSession();
+  const { activeStoreId } = useActiveStore();
+  const store = isOwner(user) ? linkedStore : activeStoreId || undefined;
   const at = new Date(now);
   const timeZone = state.businesses.find((b) => b.id === user.business_id)?.timezone || "Asia/Jerusalem";
   const stores = inventoryStores(state, user);

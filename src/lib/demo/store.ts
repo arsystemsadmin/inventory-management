@@ -26,6 +26,8 @@ export type DemoMovement = {
 export type DemoShift = {
   id: string; business_id: string; store_id: string; profile_id: string; clock_in: string; clock_out: string | null;
   hourly_rate_cents_snapshot: number; note: string | null; edited_by: string | null;
+  /** Cash counted in the register at clock-in; null = skipped. */
+  opening_float_cents?: number | null;
 };
 export type DemoApproval = {
   id: string; business_id: string; store_id: string; kind: "archive_item" | "void_sale" | "edit_item";

@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronDown, ImagePlus, Plus, ScanLine, Search, Sheet, Trash2, Undo2, X } from "lucide-react";
+import { ArrowLeft, Barcode, ChevronDown, ChevronRight, CopyPlus, Ellipsis, ImagePlus, Plus, ScanLine, Search, Sheet, Trash2, Undo2, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { toast } from "sonner";
@@ -84,6 +84,11 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
   const [countLog, setCountLog] = useState<CountEntry[]>([]);
   const [countScanning, setCountScanning] = useState(false);
   const [unknownCode, setUnknownCode] = useState<string | null>(null);
+  // Compact "More" folder inside the open card: scan actions live here,
+  // hidden by default so the card is just product + variations.
+  const [moreOpenKey, setMoreOpenKey] = useState<string | null>(null);
+  const [copyOpenKey, setCopyOpenKey] = useState<string | null>(null);
+  const [copyingTo, setCopyingTo] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [pickerQ, setPickerQ] = useState("");
   const focusRef = useRef<string | null>(null);
@@ -360,6 +365,27 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
     return [...groups.values()];
   }, [countLog]);
 
+  // Copy this product's saved variations from the active store to another
+  // store (quantities stay behind). Unsaved drafts have nothing to copy yet.
+  const copyToStore = async (p: DraftProduct, target: InventoryStore) => {
+    const ids = items
+      .filter((i) => i.store_id === storeId && !i.archived
+        && i.name.trim().toLowerCase() === p.name.trim().toLowerCase())
+      .map((i) => i.id);
+    if (!ids.length) { toast.warning(t("scan.copySaveFirst")); return; }
+    setCopyingTo(target.id);
+    const res = await actions.copyInventory({
+      fromStoreId: storeId, toStoreId: target.id, itemIds: ids, includeQuantities: false,
+    });
+    setCopyingTo(null);
+    if (!res.ok) { toast.error(res.error); return; }
+    const { copied, skipped } = res.data ?? { copied: 0, skipped: 0 };
+    toast.success(t("stores.copyDone", { count: copied, name: target.name })
+      + (skipped ? ` · ${t("stores.copySkipped", { count: skipped })}` : ""));
+    setCopyOpenKey(null);
+    router.refresh();
+  };
+
   // The gun belongs to this screen (QuickSell stands down on this page):
   // scan-to-adopt normally, +1 received in count mode. Paused while a
   // dialog owns the screen; focus never moves.
@@ -527,69 +553,6 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
           className="press min-h-8 shrink-0 whitespace-nowrap rounded-full px-2 pb-1 text-[0.8125rem] font-semibold text-primary">
           {t("bulk.pasteLink")}
         </button>
-      </div>
-
-      {/* Count mode: receiving / stocktake by scanning. Follows the
-          top-nav active store; no store picker here either. */}
-      <div className="grid gap-2 rounded-2xl bg-card p-3" data-testid="count-mode">
-        <div className="flex items-center gap-2">
-          <button type="button" aria-pressed={countMode}
-            onClick={() => { setCountMode((m) => !m); setCountScanning(false); }}
-            className={cn("press flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold",
-              countMode ? "bg-brand-ink text-white" : "bg-[#efece2] text-brand-ink")}>
-            <ScanLine className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.countMode")}
-          </button>
-          <p className="min-w-0 text-xs leading-snug text-brand-meta">{t("scan.countHint")}</p>
-          {countLog.length > 0 && (
-            <span className="ms-auto shrink-0 rounded-full bg-brand-yellow px-2.5 py-1 text-xs font-extrabold tabular-nums text-brand-ink">
-              {t("scan.countTotal", { count: countLog.length })}
-            </span>
-          )}
-        </div>
-        {countMode && (
-          <>
-            {countTally.length === 0
-              ? <p className="text-sm text-brand-meta">{t("scan.countEmpty")}</p>
-              : (
-                <ul className="grid divide-y divide-[#f0ede1]" data-testid="count-tally">
-                  {countTally.map((g) => (
-                    <li key={`${g.kind}-${g.label}`} className="flex min-h-11 items-center gap-2 py-1.5">
-                      <span className="min-w-0 flex-1">
-                        <bdi className="block truncate text-sm font-semibold">{g.label}</bdi>
-                        <span className="block text-xs text-brand-meta">
-                          {t(g.kind === "draft" ? "scan.countInBatch" : g.kind === "copied" ? "scan.countAlreadyIn" : "scan.countToStock")}
-                        </span>
-                      </span>
-                      <span className="shrink-0 text-base font-extrabold tabular-nums">×{g.count}</span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            <div className="flex flex-wrap gap-2">
-              <button type="button" aria-pressed={countScanning}
-                onClick={() => setCountScanning((v) => !v)}
-                className={cn("press flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold",
-                  countScanning ? "bg-brand-ink text-white" : "bg-[#efece2] text-brand-ink")}>
-                <ScanLine className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.countScanButton")}
-              </button>
-              <button type="button" disabled={!countLog.length || applying} onClick={undoLastScan}
-                className="press flex min-h-11 items-center gap-1.5 rounded-xl bg-[#efece2] px-3.5 text-sm font-bold text-brand-ink disabled:opacity-40">
-                <Undo2 className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.countUndo")}
-              </button>
-              {pendingReceived.length > 0 && (
-                <Button variant="success" className="ms-auto min-h-11 rounded-xl" disabled={applying}
-                  onClick={applyReceived} aria-busy={applying}>
-                  {applying ? <Spinner size="sm" shade="inherit" aria-label={t("common.saving")} /> : null}
-                  {t("scan.countApply", { count: pendingReceived.length })}
-                </Button>
-              )}
-            </div>
-            {countScanning && (
-              <CameraScanner hint={t("scan.countCameraHint")}
-                onCode={countScan} onClose={() => setCountScanning(false)} />
-            )}
-          </>
-        )}
       </div>
 
       {pasteOpen && (
@@ -804,23 +767,110 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
                     </div>
                   </div>
 
-                  {/* Scan-to-adopt: the maker's barcode becomes the code of
-                      the variation being added (active color, first size
-                      without a code). Chips show adopted codes; X removes. */}
-                  <div className="mt-2 grid gap-2 border-t border-[#f0ede1] pt-2.5" data-testid="adopt-scan">
-                    <div className="flex items-center gap-2">
-                      <button type="button" aria-pressed={scanningKey === p.key}
-                        onClick={() => setScanningKey(scanningKey === p.key ? null : p.key)}
-                        className={cn("press flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold",
-                          scanningKey === p.key ? "bg-brand-ink text-white" : "bg-[#efece2] text-brand-ink")}>
-                        <ScanLine className="size-5" strokeWidth={1.5} aria-hidden /> {t(countMode ? "scan.countScanButton" : "scan.adoptButton")}
-                      </button>
-                      <p className="min-w-0 text-xs leading-snug text-brand-meta">{t(countMode ? "scan.countHint" : "scan.adoptHint")}</p>
-                    </div>
-                    {scanningKey === p.key && (
-                      <CameraScanner hint={t(countMode ? "scan.countCameraHint" : "scan.adoptCameraHint")}
-                        onCode={countMode ? countScan : adoptCode} onClose={() => setScanningKey(null)} />
-                    )}
+                  <div className="mt-0.5 flex items-center justify-between gap-2 border-t border-[#f0ede1] pt-2">
+                    <span className="text-xs tabular-nums text-brand-meta">
+                      {totalVariations > VISIBLE_VARIATIONS
+                        ? t("bulk.showingLast", { shown: VISIBLE_VARIATIONS, total: totalVariations })
+                        : ""}
+                    </span>
+                    <button type="button" onClick={() => addVariation(p)}
+                      className="press min-h-11 rounded-xl bg-brand-yellow px-4 text-[0.9375rem] font-extrabold text-brand-ink">
+                      {t("bulk.addVariationBtn")}
+                    </button>
+                  </div>
+
+
+                  {/* More: scan actions folded away by default so the card
+                      stays product + variations. Count in progress shows
+                      its tally on the collapsed row. */}
+                  <div className="mt-1 border-t border-[#f0ede1]" data-testid="quick-more">
+                    <button type="button" aria-expanded={moreOpenKey === p.key}
+                      onClick={() => setMoreOpenKey(moreOpenKey === p.key ? null : p.key)}
+                      className="press flex min-h-11 w-full items-center gap-2 text-start">
+                      <Ellipsis className="size-5 text-brand-meta" strokeWidth={1.5} aria-hidden />
+                      <span className="text-sm font-semibold text-brand-ink">{t("nav.more")}</span>
+                      {(countMode || countLog.length > 0) && (
+                        <span className="rounded-full bg-brand-yellow px-2 py-0.5 text-xs font-extrabold tabular-nums text-brand-ink">
+                          {t("scan.countTotal", { count: countLog.length })}
+                        </span>
+                      )}
+                      <ChevronDown aria-hidden strokeWidth={2}
+                        className={cn("ms-auto size-4 text-brand-meta transition-transform duration-300", moreOpenKey === p.key && "rotate-180")} />
+                    </button>
+                    {moreOpenKey === p.key && (
+                      <div className="grid pb-1" data-testid="count-mode">
+                        <button type="button" aria-pressed={countMode}
+                          onClick={() => { setCountMode((m) => !m); setCountScanning(false); setScanningKey(null); }}
+                          className={cn("press flex min-h-11 items-center gap-2.5 border-t border-[#f0ede1] py-1 text-start", countMode && "text-primary")}>
+                          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-mint text-primary">
+                            <ScanLine className="size-4.5" strokeWidth={1.5} aria-hidden />
+                          </span>
+                          <span className="flex-1 text-sm font-semibold">{t("scan.countScanButton")}</span>
+                          {countLog.length > 0 && (
+                            <span className="rounded-full bg-brand-yellow px-2 py-0.5 text-xs font-extrabold tabular-nums text-brand-ink">{countLog.length}</span>
+                          )}
+                          <ChevronRight aria-hidden strokeWidth={2} className="size-4 text-brand-meta rtl:rotate-180" />
+                        </button>
+                        {countMode && (
+                          <div className="grid gap-2 pb-2 ps-10">
+        {countTally.length === 0
+          ? <p className="text-sm text-brand-meta">{t("scan.countEmpty")}</p>
+          : (
+            <ul className="grid divide-y divide-[#f0ede1]" data-testid="count-tally">
+              {countTally.map((g) => (
+                <li key={`${g.kind}-${g.label}`} className="flex min-h-11 items-center gap-2 py-1.5">
+                  <span className="min-w-0 flex-1">
+                    <bdi className="block truncate text-sm font-semibold">{g.label}</bdi>
+                    <span className="block text-xs text-brand-meta">
+                      {t(g.kind === "draft" ? "scan.countInBatch" : g.kind === "copied" ? "scan.countAlreadyIn" : "scan.countToStock")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-base font-extrabold tabular-nums">×{g.count}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        <div className="flex flex-wrap gap-2">
+          <button type="button" aria-pressed={countScanning}
+            onClick={() => setCountScanning((v) => !v)}
+            className={cn("press flex min-h-11 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold",
+              countScanning ? "bg-brand-ink text-white" : "bg-[#efece2] text-brand-ink")}>
+            <ScanLine className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.countScanButton")}
+          </button>
+          <button type="button" disabled={!countLog.length || applying} onClick={undoLastScan}
+            className="press flex min-h-11 items-center gap-1.5 rounded-xl bg-[#efece2] px-3.5 text-sm font-bold text-brand-ink disabled:opacity-40">
+            <Undo2 className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.countUndo")}
+          </button>
+          {pendingReceived.length > 0 && (
+            <Button variant="success" className="ms-auto min-h-11 rounded-xl" disabled={applying}
+              onClick={applyReceived} aria-busy={applying}>
+              {applying ? <Spinner size="sm" shade="inherit" aria-label={t("common.saving")} /> : null}
+              {t("scan.countApply", { count: pendingReceived.length })}
+            </Button>
+          )}
+        </div>
+        {countScanning && (
+          <CameraScanner hint={t("scan.countCameraHint")}
+            onCode={countScan} onClose={() => setCountScanning(false)} />
+        )}
+                          </div>
+                        )}
+                        <button type="button" aria-pressed={scanningKey === p.key}
+                          onClick={() => { setCountMode(false); setCountScanning(false); setScanningKey(scanningKey === p.key ? null : p.key); }}
+                          className="press flex min-h-11 items-center gap-2.5 border-t border-[#f0ede1] py-1 text-start">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-brand-pale text-brand-ink">
+                            <Barcode className="size-4.5" strokeWidth={1.5} aria-hidden />
+                          </span>
+                          <span className="flex-1 text-sm font-semibold">{t("scan.adoptButton")}</span>
+                          <ChevronRight aria-hidden strokeWidth={2} className="size-4 text-brand-meta rtl:rotate-180" />
+                        </button>
+                        {scanningKey === p.key && (
+                          <div className="pb-2 ps-10" data-testid="adopt-scan">
+                            <CameraScanner hint={t("scan.adoptCameraHint")}
+                              onCode={adoptCode} onClose={() => setScanningKey(null)} />
+                          </div>
+                        )}
+                        <div className="pb-2 ps-10">
                     {p.colors.some((c) => c.pendingCode || Object.keys(c.codes ?? {}).length) && (
                       <ul className="flex flex-wrap gap-1.5">
                         {p.colors.flatMap((c) => [
@@ -844,18 +894,33 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
                         ))}
                       </ul>
                     )}
-                  </div>
-
-                  <div className="mt-0.5 flex items-center justify-between gap-2 border-t border-[#f0ede1] pt-2">
-                    <span className="text-xs tabular-nums text-brand-meta">
-                      {totalVariations > VISIBLE_VARIATIONS
-                        ? t("bulk.showingLast", { shown: VISIBLE_VARIATIONS, total: totalVariations })
-                        : ""}
-                    </span>
-                    <button type="button" onClick={() => addVariation(p)}
-                      className="press min-h-11 rounded-xl bg-brand-yellow px-4 text-[0.9375rem] font-extrabold text-brand-ink">
-                      {t("bulk.addVariationBtn")}
-                    </button>
+                        </div>
+                        <button type="button" aria-expanded={copyOpenKey === p.key}
+                          disabled={editable.length < 2}
+                          onClick={() => setCopyOpenKey(copyOpenKey === p.key ? null : p.key)}
+                          className="press flex min-h-11 items-center gap-2.5 border-t border-[#f0ede1] py-1 text-start disabled:opacity-40">
+                          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#efece2] text-brand-ink">
+                            <CopyPlus className="size-4.5" strokeWidth={1.5} aria-hidden />
+                          </span>
+                          <span className="flex-1 text-sm font-semibold">{t("scan.copyToOtherStores")}</span>
+                          <ChevronRight aria-hidden strokeWidth={2} className="size-4 text-brand-meta rtl:rotate-180" />
+                        </button>
+                        {copyOpenKey === p.key && (
+                          <ul className="grid pb-1 ps-10">
+                            {editable.filter((x) => x.id !== storeId).map((target) => (
+                              <li key={target.id}>
+                                <button type="button" disabled={copyingTo !== null}
+                                  onClick={() => void copyToStore(p, target)}
+                                  className="press flex min-h-11 w-full items-center gap-2 text-start text-sm font-medium disabled:opacity-40">
+                                  <bdi className="min-w-0 flex-1 truncate">{target.name}</bdi>
+                                  {copyingTo === target.id && <Spinner size="sm" aria-label={t("common.saving")} />}
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   {(issues.length > 0 || p.error) && (

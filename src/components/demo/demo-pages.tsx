@@ -347,14 +347,14 @@ export function DemoAddPiecesPage() {
   const items = visibleItems(state, user);
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
   const stores = inventoryStores(state, user).filter((s) => s.status !== "closed");
-  return <AddPiecesView stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} brands={brandList(items)} />;
+  return <AddPiecesView stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} brands={brandList(items)} items={items} />;
 }
 
-export function DemoQuickSetupPage() {
+export function DemoQuickSetupPage({ initialCode }: { initialCode?: string }) {
   const { state, user } = useDemoSession();
   const items = visibleItems(state, user);
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
-  return <QuickSetupView stores={inventoryStores(state, user)} categories={categories} items={items} />;
+  return <QuickSetupView stores={inventoryStores(state, user)} categories={categories} items={items} initialCode={initialCode} />;
 }
 
 export function DemoReportsPage({ period }: { period: ReportPeriod }) {

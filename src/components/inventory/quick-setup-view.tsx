@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, ChevronDown, ImagePlus, Plus, Search, Sheet, Trash2, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ImagePlus, Plus, ScanLine, Search, Sheet, Trash2, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { toast } from "sonner";
@@ -23,8 +23,12 @@ import {
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { COLOR_LIST_ID, ColorSuggestions } from "@/components/inventory/color-suggestions";
+import { CameraScanner, scanBeep, useScannerGun } from "@/components/barcodes/camera-scanner";
 
 const draftKey = (storeId: string) => `binventory-setup-${storeId}`;
+const isBlankDraft = (p: DraftProduct) => !p.existing && !p.name.trim() && !p.price.trim()
+  && p.colors.every((c) => !c.color.trim() && !colorPieces(c).length && !c.pendingCode
+    && !Object.keys(c.codes ?? {}).length);
 /** Variations fully visible inside the capped card; older ones scroll. */
 const VISIBLE_VARIATIONS = 2;
 
@@ -35,8 +39,10 @@ const VISIBLE_VARIATIONS = 2;
  * product already in the store (current colors greyed, nothing overwritten).
  * Paste stays as a quiet link. Draft kept on this device per store.
  */
-export function QuickSetupView({ stores, categories, items = [] }: {
+export function QuickSetupView({ stores, categories, items = [], initialCode }: {
   stores: InventoryStore[]; categories: string[]; items?: Item[];
+  /** Unknown barcode from the Sell tab: start a card carrying this code. */
+  initialCode?: string;
 }) {
   const t = useT();
   const actions = useActions();
@@ -58,20 +64,55 @@ export function QuickSetupView({ stores, categories, items = [] }: {
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [scanningKey, setScanningKey] = useState<string | null>(null);
   const [pickerQ, setPickerQ] = useState("");
   const focusRef = useRef<string | null>(null);
   const varScrollRef = useRef<HTMLDivElement | null>(null);
 
+  const appliedCodeRef = useRef<{ code: string; storeId: string } | null>(null);
   useEffect(() => {
     if (!storeId) return;
+    let parsed: DraftProduct[];
     try {
       const raw = window.localStorage.getItem(draftKey(storeId));
-      const parsed = raw ? (JSON.parse(raw) as DraftProduct[]) : [emptyProduct()];
-      setDraft(parsed.length ? parsed : [emptyProduct()]);
+      parsed = raw ? (JSON.parse(raw) as DraftProduct[]) : [emptyProduct()];
+      if (!parsed.length) parsed = [emptyProduct()];
+    } catch { parsed = [emptyProduct()]; }
+    // A code handed over from the Sell tab (unknown barcode -> Add new
+    // item): open a fresh card carrying it, once, without wiping the draft.
+    const code = initialCode?.trim();
+    // Idempotent per store: a remount that reloads the draft before the
+    // prefill was persisted re-applies it; switching stores does not.
+    if (code && (!appliedCodeRef.current
+      || (appliedCodeRef.current.code === code && appliedCodeRef.current.storeId === storeId))) {
+      appliedCodeRef.current = { code, storeId };
+      window.history.replaceState(null, "", window.location.pathname);
+      const norm = code.toLowerCase();
+      const inDraft = parsed.find((x) => x.colors.some((c) =>
+        c.pendingCode?.toLowerCase() === norm || Object.values(c.codes ?? {}).some((v) => v.toLowerCase() === norm)));
+      const clash = items.find((i) => i.store_id === storeId && !i.archived && (i.sku ?? "").toLowerCase() === norm);
+      if (inDraft) {
+        setOpenKey(inDraft.key);
+        setActiveColor(inDraft.colors[inDraft.colors.length - 1]?.key ?? null);
+      } else if (clash) {
+        toast.warning(t("scan.adoptDuplicate", { code, name: clash.name }));
+        setOpenKey(parsed[0]?.key ?? null);
+      } else {
+        const c = { ...emptyColor(), pendingCode: code };
+        const fresh: DraftProduct = { ...emptyProduct(), colors: [c] };
+        parsed = [...parsed.filter((x) => !isBlankDraft(x)), fresh];
+        setOpenKey(fresh.key);
+        setActiveColor(c.key);
+        toast.success(t("scan.adoptPending", { code }), { id: `adopt-${code}` });
+      }
+    } else {
       setOpenKey(parsed[0]?.key ?? null);
-    } catch { const p = emptyProduct(); setDraft([p]); setOpenKey(p.key); }
+    }
+    setDraft(parsed);
     setLoadedStore(storeId);
     setShowErrors(false);
+    // items/t only read for the one-time prefill above.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [storeId]);
   useEffect(() => {
     if (!storeId || loadedStore !== storeId) return;
@@ -101,8 +142,15 @@ export function QuickSetupView({ stores, categories, items = [] }: {
       ? { ...p, error: undefined, colors: p.colors.map((c) => (c.key === cKey ? { ...c, ...patch } : c)) } : p)));
   const toggleSize = (p: DraftProduct, c: DraftColor, size: string) => {
     const qty = { ...c.qty };
-    if (size in qty) delete qty[size]; else qty[size] = "1";
-    updateColor(p.key, c.key, { qty });
+    if (size in qty) { delete qty[size]; updateColor(p.key, c.key, { qty }); return; }
+    qty[size] = "1";
+    // A scanned code waiting for its size lands on the size just picked.
+    if (c.pendingCode && !c.codes?.[size]) {
+      updateColor(p.key, c.key, { qty, codes: { ...c.codes, [size]: c.pendingCode }, pendingCode: null });
+      toast.success(t("scan.adopted", { code: c.pendingCode, label: [c.color, size].filter(Boolean).join(" ") || size }));
+    } else {
+      updateColor(p.key, c.key, { qty });
+    }
   };
   const addVariation = (p: DraftProduct) => {
     const prev = p.colors[p.colors.length - 1];
@@ -125,6 +173,59 @@ export function QuickSetupView({ stores, categories, items = [] }: {
     if (!size || p.sizes.some((s) => s.toLowerCase() === size.toLowerCase())) return;
     updateProduct(p.key, { sizes: [...p.sizes, size] });
   };
+
+  /**
+   * Scan-to-adopt: a maker's barcode (scanner gun or camera) becomes the
+   * SKU of the variation being added — the open card's active color, on
+   * its first picked size without a code yet. No size picked: the code
+   * waits and lands on the size picked next. A code already used in this
+   * store or elsewhere in the batch warns and changes nothing.
+   */
+  const adoptCode = (raw: string) => {
+    const code = raw.trim();
+    const p = draft.find((x) => x.key === openKey);
+    if (!code || !p) return;
+    const c = p.colors.find((x) => x.key === activeColor) ?? p.colors[p.colors.length - 1];
+    if (!c) return;
+    const norm = code.toLowerCase();
+    const clash = items.find((i) => i.store_id === storeId && !i.archived && (i.sku ?? "").toLowerCase() === norm);
+    if (clash) {
+      scanBeep(false);
+      toast.warning(t("scan.adoptDuplicate", { code, name: clash.name }));
+      return;
+    }
+    const mine = c.pendingCode?.toLowerCase() === norm
+      || Object.values(c.codes ?? {}).some((v) => v.toLowerCase() === norm);
+    const elsewhere = draft.some((x) => x.colors.some((y) => y.key !== c.key && (
+      y.pendingCode?.toLowerCase() === norm
+      || Object.values(y.codes ?? {}).some((v) => v.toLowerCase() === norm))));
+    if (elsewhere) {
+      scanBeep(false);
+      toast.warning(t("scan.adoptDuplicateDraft", { code }));
+      return;
+    }
+    if (mine) { scanBeep(true); toast.success(t("scan.adopted", { code, label: c.color || p.name || code })); return; }
+    const picked = p.sizes.filter((s) => s in c.qty);
+    const size = picked.find((s) => !c.codes?.[s]);
+    if (size) {
+      updateColor(p.key, c.key, { codes: { ...c.codes, [size]: code } });
+      scanBeep(true);
+      toast.success(t("scan.adopted", { code, label: [p.name, c.color, size].filter(Boolean).join(" ") || size }));
+    } else if (!picked.length && !c.pendingCode) {
+      updateColor(p.key, c.key, { pendingCode: code });
+      scanBeep(true);
+      toast.success(t("scan.adoptPending", { code }));
+    } else if (c.pendingCode) {
+      scanBeep(false);
+      toast.warning(t("scan.adoptPending", { code: c.pendingCode }));
+    } else {
+      scanBeep(false);
+      toast.warning(t("scan.adoptAllCoded"));
+    }
+  };
+  // The gun belongs to the open card here (QuickSell stands down on this
+  // page). Paused while a dialog owns the screen; focus never moves.
+  useScannerGun(adoptCode, !!openKey && !pickerOpen && !pasteOpen && !saving);
 
   const existingProducts = useMemo(
     () => groupProducts(items.filter((i) => i.store_id === storeId && !i.archived)),
@@ -174,11 +275,23 @@ export function QuickSetupView({ stores, categories, items = [] }: {
       if (p.colors.some((c) => taken.has(c.color.trim().toLowerCase()))) out.push(t("bulk.needNewColor"));
     }
     if (p.colors.some((c) => colorPieces(c).length === 0)) out.push(t("bulk.needSizes"));
+    for (const c of p.colors) if (c.pendingCode) out.push(t("scan.adoptPending", { code: c.pendingCode }));
+    const myCodes = p.colors.flatMap((c) => Object.entries(c.codes ?? {})
+      .filter(([size]) => size in c.qty).map(([, v]) => v));
+    for (const code of myCodes) {
+      const norm = code.toLowerCase();
+      if (items.some((i) => i.store_id === storeId && !i.archived && (i.sku ?? "").toLowerCase() === norm)
+        || draft.some((x) => x.key !== p.key && x.colors.some((y) =>
+          Object.values(y.codes ?? {}).some((v) => v.toLowerCase() === norm) || y.pendingCode?.toLowerCase() === norm))
+        || myCodes.filter((v) => v.toLowerCase() === norm).length > 1) {
+        out.push(t("scan.duplicateInStore", { code }));
+        break;
+      }
+    }
     if (p.colors.reduce((n, c) => n + colorPieces(c).length, 0) > 60) out.push(t("bulk.tooMany"));
     return out;
   };
-  const isBlank = (p: DraftProduct) => !p.existing && !p.name.trim() && !p.price.trim()
-    && p.colors.every((c) => !c.color.trim() && !colorPieces(c).length);
+  const isBlank = isBlankDraft;
   const filled = draft.filter((p) => !isBlank(p));
   const totals = useMemo(() => ({
     products: filled.length,
@@ -204,7 +317,7 @@ export function QuickSetupView({ stores, categories, items = [] }: {
       const itemPhoto = p.colors.find((x) => x.photo)?.photo ?? p.photo ?? p.existing?.image_path ?? null;
       const rows = p.colors.flatMap((c) => colorPieces(c).map(([size, q]) => ({
         store_id: store.id, name: p.name.trim(), category: p.category.trim(), color: c.color.trim(), size,
-        sku: "", price_cents: parseMoneyToCents(p.price), cost_cents: p.cost.trim() ? parseMoneyToCents(p.cost) : 0,
+        sku: c.codes?.[size] ?? "", price_cents: parseMoneyToCents(p.price), cost_cents: p.cost.trim() ? parseMoneyToCents(p.cost) : 0,
         quantity: parseInt(q || "0", 10) || 0, low_stock_threshold: 1,
         image_path: itemPhoto, variation_image_path: c.photo,
       })));
@@ -484,6 +597,48 @@ export function QuickSetupView({ stores, categories, items = [] }: {
                         </div>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Scan-to-adopt: the maker's barcode becomes the code of
+                      the variation being added (active color, first size
+                      without a code). Chips show adopted codes; X removes. */}
+                  <div className="mt-2 grid gap-2 border-t border-[#f0ede1] pt-2.5" data-testid="adopt-scan">
+                    <div className="flex items-center gap-2">
+                      <button type="button" aria-pressed={scanningKey === p.key}
+                        onClick={() => setScanningKey(scanningKey === p.key ? null : p.key)}
+                        className={cn("press flex min-h-11 shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-sm font-bold",
+                          scanningKey === p.key ? "bg-brand-ink text-white" : "bg-[#efece2] text-brand-ink")}>
+                        <ScanLine className="size-5" strokeWidth={1.5} aria-hidden /> {t("scan.adoptButton")}
+                      </button>
+                      <p className="min-w-0 text-xs leading-snug text-brand-meta">{t("scan.adoptHint")}</p>
+                    </div>
+                    {scanningKey === p.key && (
+                      <CameraScanner hint={t("scan.adoptCameraHint")}
+                        onCode={adoptCode} onClose={() => setScanningKey(null)} />
+                    )}
+                    {p.colors.some((c) => c.pendingCode || Object.keys(c.codes ?? {}).length) && (
+                      <ul className="flex flex-wrap gap-1.5">
+                        {p.colors.flatMap((c) => [
+                          ...(c.pendingCode ? [{ c, size: null as string | null, code: c.pendingCode }] : []),
+                          ...Object.entries(c.codes ?? {})
+                            .filter(([size]) => size in c.qty)
+                            .map(([size, code]) => ({ c, size: size as string | null, code })),
+                        ]).map(({ c, size, code }) => (
+                          <li key={`${c.key}-${size ?? "pending"}`}
+                            className="flex min-h-9 items-center gap-1.5 rounded-full bg-brand-pale py-1 pe-1.5 ps-3 text-xs font-semibold text-brand-ink">
+                            <span>{[c.color, size].filter(Boolean).join(" ")}{size || c.color ? " · " : ""}<bdi dir="ltr" className="tabular-nums">{code}</bdi>
+                              {!size && <span className="font-medium text-brand-meta"> · {t("scan.pickSizeForCode")}</span>}</span>
+                            <button type="button" aria-label={t("scan.removeCode", { code })}
+                              onClick={() => size
+                                ? updateColor(p.key, c.key, { codes: Object.fromEntries(Object.entries(c.codes ?? {}).filter(([s]) => s !== size)) })
+                                : updateColor(p.key, c.key, { pendingCode: null })}
+                              className="press grid size-7 place-items-center rounded-full text-brand-meta">
+                              <X className="size-4" strokeWidth={1.5} aria-hidden />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
 
                   <div className="mt-0.5 flex items-center justify-between gap-2 border-t border-[#f0ede1] pt-2">

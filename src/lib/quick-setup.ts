@@ -2,7 +2,13 @@
 
 export const STANDARD_SIZES = ["XS", "S", "M", "L", "XL"];
 
-export type DraftColor = { key: string; color: string; photo: string | null; qty: Record<string, string> };
+export type DraftColor = {
+  key: string; color: string; photo: string | null; qty: Record<string, string>;
+  /** Maker barcodes adopted per size; saved as that variation's SKU. */
+  codes?: Record<string, string>;
+  /** A scanned code waiting for its size to be picked. */
+  pendingCode?: string | null;
+};
 /** An existing product in the batch: name/price locked, current colors greyed. */
 export type ExistingInfo = {
   image_path: string | null;

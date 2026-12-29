@@ -167,5 +167,7 @@ export const newPieceSchema = z.object({
   tags: tagsSchema,
   location: locationSchema,
   brand: brandSchema,
+  // Maker barcode adopted by scanning; empty = a generated in-store code.
+  sku: optText(64),
   image_path: z.string().max(300_000).nullable().optional().transform((v) => v || null),
 });

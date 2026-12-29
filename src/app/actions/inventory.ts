@@ -30,6 +30,20 @@ async function receiptFor(saleRef: string) {
 
 const badImage = (p: string | null | undefined) => !!p && !STORAGE_IMAGE_PATH.test(p);
 
+/**
+ * A maker's barcode belongs to one variation per store: scanning the same
+ * code onto a second item would make every later scan ambiguous. Returns
+ * the item already carrying the code in that store, if any.
+ */
+async function skuTaken(
+  supabase: Awaited<ReturnType<typeof createClient>>, storeId: string, sku: string, exceptId?: string,
+) {
+  const { data } = await supabase.from("items").select("id, name, sku")
+    .eq("store_id", storeId).eq("archived", false)
+    .ilike("sku", sku.replace(/[%_\\]/g, "\\$&"));
+  return (data ?? []).find((r) => r.id !== exceptId && (r.sku ?? "").trim().toLowerCase() === sku.trim().toLowerCase()) ?? null;
+}
+
 function revalidateInventory() {
   revalidatePath("/inventory");
   revalidatePath("/stores", "layout");
@@ -125,6 +139,9 @@ async function createItemImpl(input: unknown): Promise<ActionResult> {
     return { ok: false, error: tr("errors.invalidPhoto") };
   }
   const supabase = await createClient();
+  if (parsed.data.sku && await skuTaken(supabase, parsed.data.store_id, parsed.data.sku)) {
+    return { ok: false, error: tr("scan.duplicateInStore", { code: parsed.data.sku }) };
+  }
   // business_id is filled by trigger from the store; RLS checks membership.
   const { variation_image_path, tags, location, ...row } = parsed.data;
   // Optional columns only when set, so inserts work before their migrations.
@@ -155,7 +172,7 @@ async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariatio
   const keyOf = (r: { store_id: string; name: string; size?: string | null; color?: string | null }) =>
     [r.store_id, norm(r.name), norm(r.size), norm(r.color)].join("|");
   const storeIds = [...new Set(parsed.data.map((r) => r.store_id))];
-  const { data: existing } = await supabase.from("items").select("store_id, name, size, color")
+  const { data: existing } = await supabase.from("items").select("store_id, name, size, color, sku")
     .in("store_id", storeIds).eq("archived", false);
   const taken = new Set((existing ?? []).map(keyOf));
   const fresh = parsed.data.filter((r) => !taken.has(keyOf(r)));
@@ -163,6 +180,15 @@ async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariatio
 
   if (fresh.length === 0) {
     return { ok: false, error: tr("errors.allVariantsExist", { list: skipped.join(", ") }) };
+  }
+  // Adopted maker barcodes must be unique in the store, and within the
+  // batch — never silently overwrite or share a code between variations.
+  const takenSkus = new Set((existing ?? []).map((r) => `${r.store_id}|${norm(r.sku)}`).filter((k) => !k.endsWith("|")));
+  for (const r of fresh) {
+    if (!r.sku) continue;
+    const k = `${r.store_id}|${norm(r.sku)}`;
+    if (takenSkus.has(k)) return { ok: false, error: tr("scan.duplicateInStore", { code: r.sku }) };
+    takenSkus.add(k);
   }
   // Only send the variation photo when set, so inserts work even before the
   // variation_image_path column exists (migration 20261120000010).
@@ -230,6 +256,10 @@ async function saveItemEditImpl(input: { itemId: string; changes: unknown; reaso
   const { data: itemRow } = await supabase.from("items").select("*").eq("id", id.data).single();
   const item = itemRow as { store_id: string; catalog_id?: string | null } | null;
   if (!item) return { ok: false, error: tr("errors.ITEM_NOT_FOUND") };
+  if (typeof diff.sku === "string" && diff.sku.trim()
+    && await skuTaken(supabase, item.store_id, diff.sku, id.data)) {
+    return { ok: false, error: tr("scan.duplicateInStore", { code: diff.sku.trim() }) };
+  }
 
   // Shared product info follows the catalog copies in other stores;
   // quantity, size, color, SKU and rack stay per store.
@@ -416,8 +446,12 @@ async function createPieceImpl(input: unknown): Promise<ActionResult<{ id: strin
     number = Math.max(0, ...(same ?? []).map((r) => Number(r.name.slice(prefix.length)) || 0)) + 1;
     name = `${prefix}${number}`;
   }
+  if (v.sku && await skuTaken(supabase, v.store_id, v.sku)) {
+    return { ok: false, error: tr("scan.duplicateInStore", { code: v.sku }) };
+  }
   const row: Record<string, unknown> = {
     store_id: v.store_id, name, category, price_cents: v.price_cents, cost_cents: v.cost_cents,
+    ...(v.sku ? { sku: v.sku } : {}),
     quantity: v.quantity, low_stock_threshold: 0, image_path: v.image_path,
     ...(v.tags?.length ? { tags: v.tags } : {}),
     ...(v.location ? { location: v.location } : {}),

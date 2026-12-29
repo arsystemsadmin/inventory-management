@@ -10,10 +10,15 @@ export async function generateMetadata() {
   return { title: `${t("bulk.title")} · Binventory` };
 }
 
-export default async function QuickSetupPage() {
-  if (isDemoMode) return <DemoQuickSetupPage />;
+export default async function QuickSetupPage({ searchParams }: {
+  searchParams: Promise<{ code?: string }>;
+}) {
+  // Unknown barcode from the Sell tab: ?code= prefills a new card.
+  const { code } = await searchParams;
+  const initialCode = code?.trim().slice(0, 64) || undefined;
+  if (isDemoMode) return <DemoQuickSetupPage initialCode={initialCode} />;
   await requireProfile();
   const { items, stores } = await loadInventory();
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
-  return <QuickSetupView stores={stores} categories={categories} items={items} />;
+  return <QuickSetupView stores={stores} categories={categories} items={items} initialCode={initialCode} />;
 }

@@ -21,6 +21,7 @@ export default async function AddPiecesPage() {
       stores={stores.filter((s) => s.status !== "closed").map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))}
       categories={categories}
       brands={brandList(items)}
+      items={items}
     />
   );
 }

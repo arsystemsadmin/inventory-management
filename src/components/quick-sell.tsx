@@ -111,6 +111,8 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   // A scanner gun used while the sell sheet is closed: add straight to the cart.
   // On the Sell tab the tab itself owns the gun (its items are already loaded
   // for the active store), so this stands down there — one scan, one add.
+  // Same on Quick setup / Add pieces, where a scan adopts the maker's
+  // barcode onto the variation being added instead of selling.
   useScannerGun(async (code) => {
     if (open && view === "browse" && data) { addByCode(code, data.items, storeId); return; }
     try {
@@ -122,7 +124,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     } catch {
       toast.error(t("quickSell.loadFailed"));
     }
-  }, pathname !== "/sell");
+  }, pathname !== "/sell" && pathname !== "/inventory/setup" && pathname !== "/inventory/add");
 
   const openPicker = async (startOn: "browse" | "cart" = "browse") => {
     setOpen(true);

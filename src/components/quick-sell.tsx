@@ -1,7 +1,10 @@
 "use client";
 
+import { matchesSearch } from "@/lib/normalize";
+import { ProductName } from "@/components/inventory/product-name";
+
 import { searchableCategory, searchableTags } from "@/lib/tags";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ArrowLeft, Minus, Plus, ScanLine, Search, ShoppingBag, ShoppingCart, Trash2 } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
@@ -33,8 +36,9 @@ import { StockBadge } from "@/components/stock-badge";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
 import { markOwnMutation } from "@/lib/refresh-discipline";
-import { fetchAllPages, ITEM_COLUMNS, ITEM_COLUMNS_CORE, missingColumn, normalizeItem, stockStatusOf } from "@/lib/catalog";
+import { fetchAllPages, ITEM_COLUMNS, ITEM_COLUMNS_CORE, ITEM_COLUMNS_NO_ALT, missingColumn, normalizeItem, stockStatusOf } from "@/lib/catalog";
 import { mergeCatalogRows, seedCatalog } from "@/lib/catalog-cache";
+import { useRequestId } from "@/lib/request-id";
 
 export type QuickSellStore = { id: string; name: string; status: string };
 export type QuickSellData = { items: Item[]; stores: QuickSellStore[] };
@@ -51,8 +55,11 @@ export const loadFromDatabase: QuickSellLoader = async () => {
     supabase.from("items_with_status").select(columns).eq("archived", false)
       .order("name").order("id").range(from, to) as never);
   const [itemsRes, stores] = await Promise.all([
-    load(ITEM_COLUMNS).then(async (r) =>
-      (r.error && missingColumn(r.error) ? load(ITEM_COLUMNS_CORE) : r)),
+    load(ITEM_COLUMNS).then(async (r) => {
+      if (r.error && missingColumn(r.error)) r = await load(ITEM_COLUMNS_NO_ALT);
+      if (r.error && missingColumn(r.error)) r = await load(ITEM_COLUMNS_CORE);
+      return r;
+    }),
     supabase.from("stores").select("id, name, status, business_id").order("name"),
   ]);
   if (itemsRes.error || stores.error) throw itemsRes.error ?? stores.error;
@@ -74,6 +81,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<"browse" | "cart">("browse");
   const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [data, setData] = useState<QuickSellData | null>(null);
   const [q, setQ] = useState("");
   // While the phone keyboard is up, the results list shrinks so the sheet
@@ -81,6 +89,8 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const [searchFocused, setSearchFocused] = useState(false);
   const [picking, setPicking] = useState<{ item: Item; variants: Item[] } | null>(null);
   const [pending, startTransition] = useTransition();
+  const checkoutRequest = useRequestId();
+  const checkoutBusy = useRef(false);
   const { activeStoreId } = useActiveStore();
   // Follows the top-nav store selector; no second picker in this sheet.
   const storeId = useWorkingStoreId(data?.stores ?? []);
@@ -145,14 +155,15 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
     setView(startOn);
     setQ("");
     setLoading(true);
+    setLoadError(false);
     try {
       const d = await load();
       const openStores = d.stores.filter((s) => s.status !== "closed");
       setData({ ...d, stores: openStores });
       refreshCart(d.items); // latest prices and stock for what's already in the cart
     } catch {
-      toast.error(t("quickSell.loadFailed"));
-      setOpen(false);
+      // Stay open with an error + retry; never an empty product list.
+      setLoadError(true);
     } finally {
       setLoading(false);
     }
@@ -165,10 +176,11 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
 
   const products = useMemo(() => {
     if (!data || !storeId) return [] as (Product & { held: number; left: number })[];
-    const needle = q.trim().toLowerCase();
     return groupProducts(data.items.filter((i) => i.store_id === storeId))
-      .filter((p) => !needle || p.name.toLowerCase().includes(needle) || searchableCategory(p.category).includes(needle)
-        || p.variants.some((v) => [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags), v.brand].some((x) => x?.toLowerCase().includes(needle))))
+      .filter((p) => matchesSearch(q, [
+        p.name, p.alt_name, searchableCategory(p.category),
+        ...p.variants.flatMap((v) => [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags), v.brand]),
+      ]))
       .map((p) => {
         // What's in the cart is set aside: show what's left, and drop products that are all in the cart.
         const held = p.variants.reduce((n, v) => n + Math.min(v.quantity, inCart(cart, v.id)), 0);
@@ -190,10 +202,12 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
   const donePicking = () => { setPicking(null); setOpen(true); };
 
   const checkout = (cardApproved = false) => {
-    if (!cart.length || !pay.valid || !pay.method) return;
+    if (!cart.length || !pay.valid || !pay.method || checkoutBusy.current) return;
     const method = pay.method;
     if (pay.cardCents > 0 && !cardApproved) { setCharging(true); return; }
+    checkoutBusy.current = true;
     startTransition(async () => {
+     try {
       if (method === "terminal") {
         const req = await actions.createPaymentRequest({ terminalId: pay.terminalId, lines: cart.map((l) => ({ itemId: l.item.id, quantity: l.quantity })) });
         if (!req.ok) { toast.error(req.error); return; }
@@ -201,10 +215,11 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
           terminalName: terminals.find((x) => x.id === pay.terminalId)?.name ?? "" });
         return;
       }
+      const lines = cart.map((l) => ({ itemId: l.item.id, quantity: l.quantity }));
+      const payment = pay.input();
       const res = await actions.sellCart({
-        lines: cart.map((l) => ({ itemId: l.item.id, quantity: l.quantity })),
-        payment: pay.input(),
-        proofPath: proof,
+        lines, payment, proofPath: proof,
+        requestId: checkoutRequest.idFor(JSON.stringify({ lines, payment, proof })),
       });
       if (!res.ok) { toast.error(res.error); return; }
       const r = res.data!;
@@ -221,11 +236,13 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
         return line ? { ...i, quantity: line.quantity_after, stock_status: stockStatusOf(line.quantity_after, i.low_stock_threshold) } : i;
       }) });
       r.lines.forEach((l) => announceSale(l, method, t, true)); // low / out warnings only
+      checkoutRequest.reset();
       clearCart();
       pay.reset();
       setProof(null);
       setCharging(false);
       setOpen(false);
+     } finally { checkoutBusy.current = false; }
     });
   };
 
@@ -358,7 +375,14 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                 <DialogTitle>{t("quickSell.title")}</DialogTitle>
                 <DialogDescription className="sr-only">{t("cart.browseNote")}</DialogDescription>
               </DialogHeader>
-              {loading || !data ? (
+              {loadError && !data ? (
+                <div className="grid justify-items-center gap-3 py-10 text-center">
+                  <p role="alert" className="text-sm text-muted-foreground">{t("quickSell.loadFailed")}</p>
+                  <Button type="button" variant="outline" onClick={() => void openPicker(view)}>
+                    {t("common.retry")}
+                  </Button>
+                </div>
+              ) : loading || !data ? (
                 <div className="grid place-items-center py-10" role="status" aria-busy="true">
                   <Spinner size="lg" aria-label={t("common.loading")} label={t("common.loading")} />
                 </div>
@@ -403,11 +427,14 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                       {products.map((p) => {
                         return (
                           <li key={p.key}>
-                            <button type="button" disabled={p.left === 0} onClick={() => pick(p)}
-                              className={cn("flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-start transition-colors", p.left === 0 ? "bg-muted/50 text-muted-foreground" : "hover:bg-muted")}>
-                              <ItemThumb path={p.image_path} alt={p.name} className="size-11" />
+                            <div className={cn("flex min-h-12 w-full items-center gap-3 px-3 py-2.5 text-start transition-colors", p.left === 0 ? "bg-muted/50 text-muted-foreground" : "hover:bg-muted")}>
+                              <button type="button" disabled={p.left === 0} onClick={() => pick(p)}
+                                aria-label={`${t("cart.addItems")}: ${p.name}`}
+                                className="press shrink-0">
+                                <ItemThumb path={p.image_path} alt={p.name} className="size-11" />
+                              </button>
                               <span className="min-w-0 flex-1">
-                                <bdi className="block truncate font-medium">{p.name}</bdi>
+                                <ProductName name={p.name} altName={p.alt_name} nameClassName="font-medium" />
                                 <span className="block text-xs tabular-nums text-muted-foreground">
                                   {p.minPrice === p.maxPrice ? formatMoney(p.minPrice) : `${formatMoney(p.minPrice)}–${formatMoney(p.maxPrice)}`}
                                   {" · "}{t("sell.inStock", { count: p.left })}
@@ -419,7 +446,12 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                                 </span>
                               )}
                               {p.status !== "OK" && <StockBadge status={p.status} />}
-                            </button>
+                              <button type="button" disabled={p.left === 0} onClick={() => pick(p)}
+                                aria-label={`${t("cart.addItems")}: ${p.name}`}
+                                className="press grid size-11 shrink-0 place-items-center rounded-full bg-brand-yellow text-brand-deep disabled:bg-brand-sand disabled:text-brand-meta">
+                                <Plus className="size-5" strokeWidth={2} />
+                              </button>
+                            </div>
                           </li>
                         );
                       })}

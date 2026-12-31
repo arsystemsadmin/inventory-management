@@ -1,6 +1,8 @@
 "use client";
+import { matchesSearch } from "@/lib/normalize";
+import { ProductName } from "@/components/inventory/product-name";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { ChevronDown, Minus, Plus, ScanLine, Search, ShoppingBag, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/i18n/client";
@@ -31,6 +33,7 @@ import { clientLang } from "@/i18n/client";
 import { markOwnMutation } from "@/lib/refresh-discipline";
 import { useCatalogItems } from "@/lib/catalog-cache";
 import { stockStatusOf } from "@/lib/catalog";
+import { useRequestId } from "@/lib/request-id";
 
 export type SellStore = { id: string; name: string; status: string };
 
@@ -58,6 +61,8 @@ export function SellView({ items: initialItems, stores }: { items: Item[]; store
   const [cartOpen, setCartOpen] = useState(false);
   const [payOpen, setPayOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  const checkoutRequest = useRequestId();
+  const checkoutBusy = useRef(false);
   const [proof, setProof] = useState<string | null>(null);
   const [waiting, setWaiting] = useState<{ id: string; amountCents: number; terminalName: string; units: number } | null>(null);
   const [charging, setCharging] = useState(false);
@@ -81,12 +86,12 @@ export function SellView({ items: initialItems, stores }: { items: Item[]; store
   }, [allProducts]);
 
   const products = useMemo(() => {
-    const needle = q.trim().toLowerCase();
     return allProducts
       .filter((p) => !category || p.category === category)
-      .filter((p) => !needle || p.name.toLowerCase().includes(needle) || searchableCategory(p.category).includes(needle)
-        || p.variants.some((v) => [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags), v.brand]
-          .some((x) => x?.toLowerCase().includes(needle))))
+      .filter((p) => matchesSearch(q, [
+        p.name, p.alt_name, searchableCategory(p.category),
+        ...p.variants.flatMap((v) => [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags), v.brand]),
+      ]))
       .map((p) => {
         const held = p.variants.reduce((n, v) => n + Math.min(v.quantity, inCart(cart, v.id)), 0);
         return { ...p, held, left: p.quantity - held };
@@ -157,10 +162,12 @@ export function SellView({ items: initialItems, stores }: { items: Item[]; store
   useEffect(() => { if (scanBlocked) setScanning(false); }, [scanBlocked]);
 
   const checkout = (cardApproved = false) => {
-    if (!cart.length || !pay.valid || !pay.method) return;
+    if (!cart.length || !pay.valid || !pay.method || checkoutBusy.current) return;
     const method = pay.method;
     if (pay.cardCents > 0 && !cardApproved) { setCharging(true); return; }
+    checkoutBusy.current = true;
     startTransition(async () => {
+     try {
       if (method === "terminal") {
         const req = await actions.createPaymentRequest({
           terminalId: pay.terminalId,
@@ -171,10 +178,11 @@ export function SellView({ items: initialItems, stores }: { items: Item[]; store
           terminalName: terminals.find((x) => x.id === pay.terminalId)?.name ?? "" });
         return;
       }
+      const lines = cart.map((l) => ({ itemId: l.item.id, quantity: l.quantity }));
+      const payment = pay.input();
       const res = await actions.sellCart({
-        lines: cart.map((l) => ({ itemId: l.item.id, quantity: l.quantity })),
-        payment: pay.input(),
-        proofPath: proof,
+        lines, payment, proofPath: proof,
+        requestId: checkoutRequest.idFor(JSON.stringify({ lines, payment, proof })),
       });
       if (!res.ok) { toast.error(res.error); return; }
       const r = res.data!;
@@ -189,9 +197,11 @@ export function SellView({ items: initialItems, stores }: { items: Item[]; store
         return prev ? [{ ...prev, quantity: l.quantity_after, stock_status: stockStatusOf(l.quantity_after, prev.low_stock_threshold) }] : [];
       }));
       r.lines.forEach((l) => announceSale(l, method, t, true));
+      checkoutRequest.reset();
       clearCart(); pay.reset(); setProof(null); setCharging(false); setPayOpen(false); setCartOpen(false);
       // No router.refresh: the sell action revalidates /sell, so its
       // response already carries the updated stock (demo state is reactive).
+     } finally { checkoutBusy.current = false; }
     });
   };
 
@@ -264,7 +274,8 @@ export function SellView({ items: initialItems, stores }: { items: Item[]; store
                 <div className="grid min-h-16 grid-cols-[3rem_minmax(0,1fr)_auto] items-center gap-3 px-3 py-2.5">
                   <ItemThumb path={p.image_path} alt={p.name} className="size-12" />
                   <div className="min-w-0">
-                    <bdi className="block truncate text-[1.0625rem] font-semibold leading-snug text-brand-ink">{p.name}</bdi>
+                    <ProductName name={p.name} altName={p.alt_name}
+                      nameClassName="text-[1.0625rem] font-semibold leading-snug text-brand-ink" />
                     <span className={cn("block truncate text-sm tabular-nums", out ? "font-semibold text-brand-red" : "text-brand-meta")}>
                       {out ? t("stock.OUT") : t("sell.inStock", { count: p.left })} · {price}
                       {p.held > 0 && <span className="font-semibold text-primary"> · {t("cart.inCartNow", { count: p.held })}</span>}

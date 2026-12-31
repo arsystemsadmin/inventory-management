@@ -13,7 +13,8 @@ import {
 import { HeroProof } from "@/components/landing/hero-proof";
 import { PLANS } from "@/lib/plans";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import { DemoLandingRedirect } from "@/components/demo/demo-landing-redirect";
+import dynamic from "next/dynamic";
+const DemoLandingRedirect = dynamic(() => import("@/components/demo/demo-landing-redirect").then((m) => m.DemoLandingRedirect), { ssr: false });
 import { useT } from "@/i18n/client";
 import type { TFunction } from "i18next";
 
@@ -56,8 +57,8 @@ const HOW = [
   { n: 5, k: "warn", ui: (t: TFunction) => <span className="rounded-md bg-[var(--pale)] px-4 py-2.5 text-sm font-semibold text-[var(--olive)]">{t("sell.nowCritical", { name: "Bucket Hat (Black)" })}</span> },
   { n: 6, k: "charge", ui: (t: TFunction) => <span className="flex items-center gap-2 rounded-md bg-white px-4 py-2.5 text-sm text-[var(--ink)]"><Bell className="size-4 text-[var(--green)]" /> {t("toasts.newSale", { label: "2 × Denim Jacket" })} · ₪360</span> },
 ] as const;
-const FEATURES = [[Smartphone, "twoTap"], [Shirt, "variants"], [Bell, "alerts"], [ShieldCheck, "approvals"], [Clock, "payroll"], [Store, "stores"]] as const;
-const NEXT = [[ScanBarcode, "barcode"], [WifiOff, "offline"], [CreditCard, "cards"], [Layers, "transfers"], [FileDown, "reports"], [UserCog, "managers"]] as const;
+const FEATURES = [[Smartphone, "twoTap"], [ScanBarcode, "barcode"], [Shirt, "variants"], [Bell, "alerts"], [ShieldCheck, "approvals"], [Clock, "payroll"], [Store, "stores"]] as const;
+const NEXT = [[WifiOff, "offline"], [CreditCard, "cards"], [Layers, "transfers"], [FileDown, "reports"], [UserCog, "managers"]] as const;
 const FAQ = ["training", "payment", "founding", "lastOne", "prices", "pay", "separate", "internet", "export", "hebrew"] as const;
 const MOBILE_NAV = [["how", "#how"], ["pricing", "#pricing"], ["faq", "#faq"]] as const;
 
@@ -81,8 +82,8 @@ export function LandingView() {
           </nav>
           <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
             <LanguageSwitcher className="bg-white [&_button]:min-h-11 [&_button]:min-w-9 [&_button]:px-2" />
-            <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green-soft)] sm:px-3">{t("landing.logIn")}</Link>
-            <Link href="/signup" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-[var(--green)] px-3 text-sm font-semibold text-white hover:bg-[var(--green-deep)] sm:px-4">{t("landing.getStarted")}</Link>
+            <Link prefetch={false} href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green-soft)] sm:px-3">{t("landing.logIn")}</Link>
+            <Link prefetch={false} href="/signup" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-[var(--green)] px-3 text-sm font-semibold text-white hover:bg-[var(--green-deep)] sm:px-4">{t("landing.getStarted")}</Link>
           </div>
         </div>
         <nav className="border-t border-[var(--line-soft)] lg:hidden" aria-label={t("landing.nav.how")}>
@@ -101,7 +102,7 @@ export function LandingView() {
           <p className="mt-3 text-base leading-relaxed text-[var(--muted)] sm:mt-4 sm:text-2xl">{t("landing.heroBody")}</p>
           <p className="mt-2 text-sm leading-relaxed text-[var(--muted)] sm:text-base">{t("landing.paymentNote")}</p>
           <div className="mt-5 flex flex-col gap-2 sm:mt-6 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-            <Link href="/signup" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--green)] px-7 text-base font-semibold text-white hover:bg-[var(--green-deep)] sm:w-auto">
+            <Link prefetch={false} href="/signup" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[var(--green)] px-7 text-base font-semibold text-white hover:bg-[var(--green-deep)] sm:w-auto">
               {t("landing.getStarted")} <ArrowRight className="size-5 rtl:rotate-180" />
             </Link>
             <a href="#how" className="inline-flex min-h-12 w-full items-center justify-center rounded-lg border border-[var(--line)] bg-[var(--surface)] px-7 text-base font-semibold hover:bg-[var(--pale)] sm:w-auto">{t("landing.seeHow")}</a>
@@ -157,7 +158,7 @@ export function LandingView() {
         <div className="mt-8 flex flex-wrap items-center gap-4 rounded-xl border border-[var(--olive)]/40 bg-[var(--pale)] p-5">
           <span className="mono rounded bg-[var(--yellow)] px-2 py-1 text-xs font-medium text-[var(--deep)]">{t("landing.pricing.foundingPlaces")}</span>
           <p className="min-w-56 flex-1 text-base font-semibold">{t("landing.pricing.founding")}</p>
-          <Link href="/signup" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--green)] px-5 text-sm font-semibold text-white hover:bg-[var(--green-deep)]">
+          <Link prefetch={false} href="/signup" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--green)] px-5 text-sm font-semibold text-white hover:bg-[var(--green-deep)]">
             {t("landing.getStarted")} <ArrowRight className="size-4 rtl:rotate-180" />
           </Link>
         </div>
@@ -179,7 +180,7 @@ export function LandingView() {
               </div>
               <p className="mt-1 text-sm text-[var(--muted)]">{t(`plans.who_${p.id}`)}</p>
               </div>
-              <Link href={`/signup?plan=${p.id}`} aria-label={`${t("landing.pricing.startWith")} ${t(`plans.name_${p.id}`)}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--green)] px-5 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green)] hover:text-white">
+              <Link prefetch={false} href={`/signup?plan=${p.id}`} aria-label={`${t("landing.pricing.startWith")} ${t(`plans.name_${p.id}`)}`} className="inline-flex min-h-11 items-center justify-center rounded-lg border border-[var(--green)] px-5 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green)] hover:text-white">
                 {t("landing.pricing.startWith")}
               </Link>
             </div>
@@ -231,10 +232,10 @@ export function LandingView() {
           <h2 className="max-w-2xl text-3xl font-semibold tracking-tight text-white sm:text-5xl">{t("landing.cta.title")}</h2>
           <p className="mt-3 text-lg text-white/70">{t("landing.cta.body")}</p>
           <div className="mt-7 flex flex-wrap gap-3">
-            <Link href="/signup" className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[var(--yellow)] px-7 text-base font-semibold text-[var(--deep)] hover:bg-[var(--pale)]">
+            <Link prefetch={false} href="/signup" className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-[var(--yellow)] px-7 text-base font-semibold text-[var(--deep)] hover:bg-[var(--pale)]">
               {t("landing.getStarted")} <ArrowRight className="size-5 rtl:rotate-180" />
             </Link>
-            <Link href="/login" className="inline-flex min-h-12 items-center rounded-lg border border-white/40 px-7 text-base font-semibold text-white hover:bg-white/10">{t("landing.logIn")}</Link>
+            <Link prefetch={false} href="/login" className="inline-flex min-h-12 items-center rounded-lg border border-white/40 px-7 text-base font-semibold text-white hover:bg-white/10">{t("landing.logIn")}</Link>
           </div>
         </div>
       </section>
@@ -252,10 +253,10 @@ export function LandingView() {
               <a href="https://arsystems.dev" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">arsystems.dev</a>
               <a href="#pricing" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("landing.nav.pricing")}</a>
               <a href="mailto:info@arsystems.dev" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">info@arsystems.dev</a>
-              <Link href="/login" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("landing.logIn")}</Link>
+              <Link prefetch={false} href="/login" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("landing.logIn")}</Link>
               <span className="inline-flex min-h-11 items-center">{t("landing.brand.support")}</span>
-              <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("legal.privacy.title")}</Link>
-              <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("legal.terms.title")}</Link>
+              <Link prefetch={false} href="/privacy" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("legal.privacy.title")}</Link>
+              <Link prefetch={false} href="/terms" className="inline-flex min-h-11 items-center hover:text-[var(--yellow)]">{t("legal.terms.title")}</Link>
             </div>
           </div>
           <p className="mt-8 text-xs text-white/50">{t("landing.brand.copyright", { year: new Date().getFullYear() })}</p>

@@ -2,6 +2,7 @@
 
 import { useStockT } from "@/lib/stock-words";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useRequestId } from "@/lib/request-id";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -224,9 +225,12 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
     if (idx + 1 >= ordered.length) finish(); else setIdx(idx + 1);
   };
 
+  const pieceId = useRequestId();
+  const saveBusy = useRef(false);
   const saveItem = async () => {
-    if (!store || !photoId) return;
+    if (!store || !photoId || saveBusy.current) return;
     if (!priceOk) { toast.error(t("pieces.priceRequired")); priceRef.current?.focus(); return; }
+    saveBusy.current = true;
     setBusy(true);
     try {
       let image = closeUp;
@@ -238,15 +242,19 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
           image = up.path;
         }
       }
-      const r = await actions.createPiece({
+      const payload = {
         store_id: store.id, title: title.trim(), category: category ? storedCategory(category) : null, price_cents: cents,
         cost_cents: 0, quantity: 1, tags, image_path: image,
         ...(mod.tracksLocation && name.trim() ? { location: name.trim().slice(0, 40) } : {}),
         ...(brand.trim() ? { brand: brand.trim() } : {}),
-      });
+      };
+      const r = await actions.createPiece({ ...payload, id: pieceId.idFor(`${idx}|${JSON.stringify(payload)}`) });
       if (!r.ok) { toast.error(r.error); return; }
+      pieceId.reset();
       const b = ordered[idx];
-      spotsRef.current = [...spotsRef.current, { item_id: r.data!.id, x: b.x, y: b.y, w: b.w, h: b.h }];
+      if (!spotsRef.current.some((sp) => sp.item_id === r.data!.id)) {
+        spotsRef.current = [...spotsRef.current, { item_id: r.data!.id, x: b.x, y: b.y, w: b.w, h: b.h }];
+      }
       const s = await actions.saveRackSpots({ id: photoId, spots: spotsRef.current });
       if (!s.ok) { toast.error(s.error); return; }
       setAdded((n) => n + 1);
@@ -255,6 +263,7 @@ export function NewRackPhoto({ stores, categories, brands: knownBrands = [], exi
       toast.success(t("pieces.added", { name: r.data!.name }));
       next();
     } finally {
+      saveBusy.current = false;
       setBusy(false);
     }
   };

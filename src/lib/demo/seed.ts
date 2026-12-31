@@ -111,6 +111,28 @@ export function seedSampleData(s: DemoState, ownerId: string, employeePasswordHa
     if (!catalogByKey.has(k)) catalogByKey.set(k, newId());
     it.catalog_id = catalogByKey.get(k);
   }
+  // Other-language names (REQ-1): manual Hebrew names for a few products.
+  const altByName: Record<string, string> = {
+    "Linen Shirt": "חולצת פשתן",
+    "Selvedge Jeans": "ג'ינס",
+    "Wool Beanie": "כובע צמר",
+    "Canvas Tote": "תיק בד",
+    "Denim Jacket": "ז'קט ג'ינס",
+    "Bucket Hat": "כובע דלי",
+  };
+  for (const it of s.items) {
+    const alt = altByName[it.name];
+    it.alt_name = alt ?? null;
+    it.alt_lang = alt ? "he" : null;
+    it.alt_source = alt ? "manual" : null;
+  }
+  // A removed product: archived everywhere, still in the catalog.
+  const scarf = createItem(s, ownerId, { store_id: main.id, name: "Silk Scarf", sku: "SS-RED",
+    category: "Accessories", size: "One size", color: "Red", price_cents: 12900,
+    cost_cents: 4200, quantity: 3, low_stock_threshold: 2,
+    alt_name: "צעיף משי", alt_lang: "he", alt_source: "manual" });
+  scarf.catalog_id = newId();
+  scarf.archived = true;
   setSetupLocked(s, ownerId, main.id, true);
   setSetupLocked(s, ownerId, flea.id, true);
 

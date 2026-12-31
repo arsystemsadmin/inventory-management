@@ -8,7 +8,7 @@ export interface SaleLine {
   cash_cents: number; credit_cents: number; other_cents: number; payment_other: string | null;
 }
 export interface StoreItemOption {
-  id: string; name: string; size: string | null; color: string | null; price_cents: number; quantity: number; sku: string | null;
+  id: string; name: string; alt_name?: string | null; size: string | null; color: string | null; price_cents: number; quantity: number; sku: string | null;
 }
 export interface SaleChangeData { saleRef: string; storeId: string; lines: SaleLine[]; items: StoreItemOption[] }
 

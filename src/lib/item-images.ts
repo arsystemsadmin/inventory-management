@@ -16,6 +16,19 @@ export function itemImageUrl(path: string | null | undefined): string | null {
   return `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${BUCKET}/${path}`;
 }
 
+/**
+ * Small thumbnail URL for list rows (48px), instead of the 900px upload.
+ * Uses Supabase image transformations, which need a plan that includes
+ * them: opt in with NEXT_PUBLIC_SUPABASE_IMAGE_TRANSFORM=1 once confirmed,
+ * otherwise this is exactly itemImageUrl and nothing can break.
+ */
+export function itemThumbUrl(path: string | null | undefined, size = 160): string | null {
+  const url = itemImageUrl(path);
+  if (!url || process.env.NEXT_PUBLIC_SUPABASE_IMAGE_TRANSFORM !== "1") return url;
+  if (!url.includes("/storage/v1/object/public/")) return url;
+  return `${url.replace("/storage/v1/object/public/", "/storage/v1/render/image/public/")}?width=${size}&height=${size}&resize=cover&quality=70`;
+}
+
 /** Shrinks a photo on the phone before upload (keeps uploads fast on market data). */
 async function compress(file: File, maxDim: number, quality: number): Promise<Blob> {
   const url = URL.createObjectURL(file);
@@ -82,7 +95,8 @@ export async function uploadItemImage(
       void reportClientError({ action: "photo-process", message: e instanceof Error ? e.message : String(e),
         path: window.location.pathname, details: { type: file.type, size: file.size } }).catch(() => undefined);
     }
-    return { ok: false, error: e instanceof Error ? e.message : tr("photo.useFailed") };
+    // Plain message only: the raw detail is in the developer log above.
+    return { ok: false, error: tr("photo.useFailed") };
   }
 }
 
@@ -107,7 +121,11 @@ export async function uploadImageBlob(
     }
     return { ok: true, path };
   } catch (e) {
-    return { ok: false, error: e instanceof Error ? e.message : tr("photo.useFailed") };
+    if (!isDemoMode) {
+      void reportClientError({ action: "photo-process", message: e instanceof Error ? e.message : String(e),
+        path: window.location.pathname, details: { type: blob.type, size: blob.size } }).catch(() => undefined);
+    }
+    return { ok: false, error: tr("photo.useFailed") };
   }
 }
 

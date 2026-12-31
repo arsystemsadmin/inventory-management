@@ -30,10 +30,10 @@ export function LegalShell({ children }: { children: React.ReactNode }) {
           </Link>
           <div className="ms-auto flex shrink-0 items-center gap-1 sm:gap-1.5">
             <LanguageSwitcher className="bg-white [&_button]:min-h-11 [&_button]:min-w-9 [&_button]:px-2" />
-            <Link href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green-soft)] sm:px-3">
+            <Link prefetch={false} href="/login" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-2 text-sm font-semibold text-[var(--green)] hover:bg-[var(--green-soft)] sm:px-3">
               {t("landing.logIn")}
             </Link>
-            <Link href="/signup" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-[var(--green)] px-3 text-sm font-semibold text-white hover:bg-[var(--green-deep)] sm:px-4">
+            <Link prefetch={false} href="/signup" className="inline-flex min-h-11 items-center whitespace-nowrap rounded-lg bg-[var(--green)] px-3 text-sm font-semibold text-white hover:bg-[var(--green-deep)] sm:px-4">
               {t("landing.getStarted")}
             </Link>
           </div>
@@ -45,11 +45,11 @@ export function LegalShell({ children }: { children: React.ReactNode }) {
       <footer className="mt-16 bg-[var(--deep)] px-4 py-10 text-sm text-white/70">
         <div className="mx-auto max-w-6xl">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link href="/privacy" className="inline-flex min-h-11 items-center px-2 hover:text-[var(--yellow)]">
+            <Link prefetch={false} href="/privacy" className="inline-flex min-h-11 items-center px-2 hover:text-[var(--yellow)]">
               {t("legal.privacy.title")}
             </Link>
             <span aria-hidden="true" className="text-white/40">·</span>
-            <Link href="/terms" className="inline-flex min-h-11 items-center px-2 hover:text-[var(--yellow)]">
+            <Link prefetch={false} href="/terms" className="inline-flex min-h-11 items-center px-2 hover:text-[var(--yellow)]">
               {t("legal.terms.title")}
             </Link>
             <span aria-hidden="true" className="text-white/40">·</span>

@@ -3,7 +3,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { requireOwner } from "@/lib/auth";
+import { ownerProfile } from "@/lib/auth";
 import { simulatorEnabled } from "@/lib/payments/flags";
 import { handleProviderWebhook } from "@/lib/payments/process";
 import { hmacHex, SIGNATURE_HEADER } from "@/lib/payments/providers";
@@ -17,7 +17,7 @@ type SimResult = { ok: boolean; error?: string; status?: string };
 
 async function simTerminal(terminalId: string) {
   if (!(await simulatorEnabled())) return { error: "The simulator is off on this site." } as const;
-  await requireOwner();
+  if (!(await ownerProfile())) return { error: "Only the owner can use the simulator." } as const;
   if (!uuid.safeParse(terminalId).success) return { error: "Unknown terminal." } as const;
   const supabase = await createClient();
   const { data: t } = await supabase.from("payment_terminals")
@@ -29,7 +29,7 @@ async function simTerminal(terminalId: string) {
 
 async function send(conn: { id: string; webhook_secret: string }, message: Record<string, unknown>): Promise<SimResult> {
   const admin = await createAdminClient();
-  if (!admin) return { ok: false, error: "The server secret key isn't set." };
+  if (!admin) return { ok: false, error: "The simulator is not available right now." };
   const raw = JSON.stringify(message);
   const headers = new Headers({ [SIGNATURE_HEADER]: await hmacHex(conn.webhook_secret, raw) });
   const res = await handleProviderWebhook(admin, "simulator", conn.id, raw, headers);

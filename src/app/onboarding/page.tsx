@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { isDemoMode } from "@/lib/mode";
 import { getT } from "@/i18n/server";
 import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
-import { DemoOnboarding } from "@/components/onboarding/demo-onboarding";
+import { DemoOnboarding } from "@/components/demo/demo-lazy";
 
 export async function generateMetadata() {
   const t = await getT();

@@ -99,25 +99,25 @@ export function AppNav({
   if (variant === "desktop") return (
       // Every label stays visible; the bar scrolls inside itself rather than
       // ever widening the page.
-      <nav className="hidden md:flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+      <nav className="hidden md:flex min-w-0 items-center gap-0.5 overflow-x-auto [scrollbar-width:thin] xl:gap-1">
         {items.filter((i) => i.href !== "/messages").map(({ href, label, icon: Icon }) => {
           const text = t(label as never);
           const active = isActive(href);
           return (
-            <Link
+            <Link prefetch={false}
               key={href}
               href={href}
               title={named(text, href)}
               aria-label={named(text, href)}
               aria-current={active ? "page" : undefined}
               className={cn(
-                "relative flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-md px-3 text-sm transition-colors",
+                "relative flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-[13px] transition-colors 2xl:px-3 2xl:text-sm",
                 active
                   ? "font-semibold text-primary"
                   : "font-medium text-muted-foreground hover:bg-muted hover:text-foreground active:bg-muted",
               )}
             >
-              <Icon className="size-5 shrink-0" strokeWidth={1.5} aria-hidden />
+              <Icon className="hidden size-5 shrink-0 2xl:block" strokeWidth={1.5} aria-hidden />
               {text}
               {badge(href)}
               {active && <span aria-hidden className="absolute inset-x-3 bottom-1 h-[3px] rounded-t-sm bg-brand-yellow" />}
@@ -213,7 +213,7 @@ function MobileNav({
             const active = isActive(href);
             return primary ? (
               // The main action of the store (e.g. photograph a new piece): a raised flat square.
-              <Link
+              <Link prefetch={false}
                 key={href}
                 href={href}
                 aria-label={named(text, href)}
@@ -229,7 +229,7 @@ function MobileNav({
                 {active && <span aria-hidden className="absolute bottom-1 h-[3px] w-10 rounded-t-sm bg-brand-yellow" />}
               </Link>
             ) : (
-              <Link
+              <Link prefetch={false}
                 key={href}
                 href={href}
                 aria-label={named(text, href)}

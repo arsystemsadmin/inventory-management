@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Check, ChevronDown, Minus, Plus, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
+import { useRequestId } from "@/lib/request-id";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { PaymentPicker, usePayment } from "@/components/sales/payment-picker";
@@ -138,6 +139,8 @@ export function SellDialog({
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [qty, setQty] = useState(1);
   const [pending, startTransition] = useTransition();
+  const sellRequest = useRequestId();
+  const sellBusy = useRef(false);
   const actions = useActions();
   const t = useT();
   const selectedPrice = variants.find((v) => v.id === selectedId)?.price_cents ?? item?.price_cents ?? 0;
@@ -222,11 +225,13 @@ export function SellDialog({
   );
 
   const confirm = (cardApproved = false) => {
-    if (!pay.valid || !pay.method) return;
+    if (!pay.valid || !pay.method || sellBusy.current) return;
     const method = pay.method;
     if (pay.cardCents > 0 && !cardApproved) { setCharging(true); return; }
     const label = `${qty} × ${isolate(selected.name)}${names.variant(selected.size, selected.color) ? ` (${names.variant(selected.size, selected.color)})` : ""}`;
+    sellBusy.current = true;
     startTransition(async () => {
+     try {
       if (method === "terminal") {
         // Send the total to the card terminal; the sale is recorded when the card is approved.
         const res = await actions.createPaymentRequest({ terminalId: pay.terminalId, lines: [{ itemId: selected.id, quantity: qty }] });
@@ -235,10 +240,16 @@ export function SellDialog({
           terminalName: terminals.find((x) => x.id === pay.terminalId)?.name ?? "" });
         return;
       }
-      const res = await actions.sellItem({ itemId: selected.id, quantity: qty, payment: pay.input(), proofPath: proof });
+      const payment = pay.input();
+      const res = await actions.sellItem({
+        itemId: selected.id, quantity: qty, payment, proofPath: proof,
+        requestId: sellRequest.idFor(JSON.stringify({ itemId: selected.id, qty, payment, proof })),
+      });
       if (!res.ok) { toast.error(res.error); return; }
+      sellRequest.reset();
       announceSale(res.data!, method, t);
       onClose();
+     } finally { sellBusy.current = false; }
     });
   };
 

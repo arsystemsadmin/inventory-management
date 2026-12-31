@@ -47,7 +47,7 @@ export default async function DevPlansPage({ searchParams }: { searchParams: Pro
           <Link href="/app" className="underline">Back to app</Link>
         </nav>
       </header>
-      {error && <p className="text-red-700">{error.message}</p>}
+      {error && <p className="text-red-700">Couldn&apos;t load businesses. Check the server log for details.</p>}
       {!migrated && <p className="rounded-md border border-brand-yellow/70 bg-brand-pale p-3 text-brand-olive">Run migration 17 (plans) in Supabase to enable plans.</p>}
       <div className="flex flex-wrap items-center gap-4">
         <span><b>{rows.length}</b> businesses</span>

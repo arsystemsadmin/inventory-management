@@ -2,12 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireOwner } from "@/lib/auth";
+import { ownerProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { adminKeyMissingMessage, createAdminClient } from "@/lib/supabase/admin";
 import { getTr } from "@/i18n/server";
 import { logged } from "@/lib/error-log";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError, validationMessage } from "@/lib/errors";
 import { planById } from "@/lib/plans";
 import { uuid } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
@@ -21,7 +21,8 @@ export interface InviteRow {
 
 async function createInviteImpl(input: { storeIds: string[]; hourlyRateCents: number; maxUses?: number; days?: number }): Promise<ActionResult<InviteRow>> {
   const tr = await getTr();
-  const owner = await requireOwner();
+  const owner = await ownerProfile();
+  if (!owner) return { ok: false, error: tr("errors.OWNER_ONLY") };
   const parsed = z.object({
     storeIds: z.array(uuid).max(200),
     hourlyRateCents: z.number().int().min(0).max(100000),
@@ -46,7 +47,7 @@ async function createInviteImpl(input: { storeIds: string[]; hourlyRateCents: nu
 
 async function revokeInviteImpl(id: string): Promise<ActionResult> {
   const tr = await getTr();
-  await requireOwner();
+  if (!(await ownerProfile())) return { ok: false, error: tr("errors.OWNER_ONLY") };
   if (!uuid.safeParse(id).success) return { ok: false, error: tr("invites.invalid") };
   const supabase = await createClient();
   const { error } = await supabase.from("employee_invites").update({ revoked_at: new Date().toISOString() }).eq("id", id);
@@ -88,11 +89,11 @@ async function acceptInviteImpl(input: { token: string; full_name: string; email
   const tr = await getTr();
   const parsed = z.object({
     token: z.string().regex(TOKEN),
-    full_name: z.string().trim().min(1, "validation.nameRequired").max(200),
+    full_name: z.string().trim().min(1, "validation.nameRequired").max(200, "validation.nameTooLong"),
     email: z.string().trim().toLowerCase().email("validation.email"),
-    password: z.string().min(8, "invites.passwordShort").max(72),
+    password: z.string().min(8, "invites.passwordShort").max(72, "validation.passwordTooLong"),
   }).safeParse(input);
-  if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { ok: false, error: validationMessage(parsed.error, tr) };
   const v = parsed.data;
   const admin = await createAdminClient();
   if (!admin) return { ok: false, error: await adminKeyMissingMessage() };

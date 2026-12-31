@@ -1,7 +1,7 @@
 import { requireProfile } from "@/lib/auth";
 import { isDemoMode } from "@/lib/mode";
 import { loadInventory } from "@/lib/queries";
-import { DemoQuickSetupPage } from "@/components/demo/demo-pages";
+import { DemoQuickSetupPage } from "@/components/demo/demo-lazy";
 import { QuickSetupView } from "@/components/inventory/quick-setup-view";
 import { getT } from "@/i18n/server";
 
@@ -17,8 +17,8 @@ export default async function QuickSetupPage({ searchParams }: {
   const { code } = await searchParams;
   const initialCode = code?.trim().slice(0, 64) || undefined;
   if (isDemoMode) return <DemoQuickSetupPage initialCode={initialCode} />;
-  await requireProfile();
+  const profile = await requireProfile();
   const { items, stores } = await loadInventory();
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
-  return <QuickSetupView stores={stores} categories={categories} items={items} initialCode={initialCode} />;
+  return <QuickSetupView stores={stores} categories={categories} items={items} initialCode={initialCode} isOwner={profile.role === "owner"} />;
 }

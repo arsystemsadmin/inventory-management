@@ -4,7 +4,7 @@ import { isDemoMode } from "@/lib/mode";
 import { InventoryView } from "@/components/inventory/inventory-view";
 import { RackView } from "@/components/modules/pieces/rack-view";
 import { LiveRefresh } from "@/components/live-refresh";
-import { DemoInventoryPage } from "@/components/demo/demo-pages";
+import { DemoInventoryPage } from "@/components/demo/demo-lazy";
 import { STOCK_STATUSES, type StockStatus } from "@/lib/types";
 import { activeStoreContext } from "@/lib/store-type-server";
 import { getT } from "@/i18n/server";

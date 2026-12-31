@@ -42,6 +42,8 @@ export type DemoState = {
   /** Added later: missing in older saved demos. */
   tagOptions?: DemoTagOption[];
   rackPhotos?: (import("@/lib/rack-photos").RackPhoto & { business_id: string })[];
+  /** Idempotent client requests (F-14): request id -> stored result. */
+  clientRequests?: Record<string, unknown>;
   businesses: DemoBusiness[];
   users: DemoUser[];
   pay: DemoPay[];

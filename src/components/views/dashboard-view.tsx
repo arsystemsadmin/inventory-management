@@ -10,7 +10,7 @@ import { StoreStatusBadge } from "@/components/stores/store-badges";
 import { formatMinutes, formatMoney, STOCK_ORDER } from "@/lib/format";
 import type { ShiftWithPay } from "@/lib/time";
 import type { Item, Sale, Store } from "@/lib/types";
-import { useT } from "@/i18n/client";
+import { useLang, useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { cn } from "@/lib/utils";
 
@@ -32,6 +32,7 @@ export function DashboardView({
 }) {
   const names = useNames();
   const t = useT();
+  const lang = useLang();
   const sortedAlerts = [...alerts].sort((a, b) => STOCK_ORDER[a.stock_status] - STOCK_ORDER[b.stock_status] || a.quantity - b.quantity);
   const storeName = new Map(summary.map((s) => [s.store_id, s.store_name]));
   const todayCents = summary.reduce((n, s) => n + Number(s.today_cents), 0);
@@ -171,7 +172,7 @@ export function DashboardView({
                   </div>
                   <div className="shrink-0 text-end">
                     <div className="font-semibold tabular-nums">{formatMoney(Number(s.amount_cents))}</div>
-                    <div className="text-xs text-muted-foreground">{formatMinutes(Number(s.worked_minutes))} · {t("common.perHour", { rate: formatMoney(s.hourly_rate_cents_snapshot) })}</div>
+                    <div className="text-xs text-muted-foreground">{formatMinutes(Number(s.worked_minutes), lang)} · {t("common.perHour", { rate: formatMoney(s.hourly_rate_cents_snapshot) })}</div>
                   </div>
                 </li>
               ))}

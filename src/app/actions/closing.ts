@@ -52,7 +52,7 @@ async function closeDayImpl(input: {
     storeId: uuid, day,
     openingCents: z.number().int().min(0).max(100_000_000),
     countedCents: z.number().int().min(0).max(100_000_000),
-    notes: z.string().max(1000).optional(),
+    notes: z.string().max(1000, "validation.fieldTooLong").optional(),
   }).safeParse(input);
   if (!parsed.success) return { ok: false, error: tr("errors.INVALID_AMOUNT") };
   const v = parsed.data;

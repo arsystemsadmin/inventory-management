@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireOwner } from "@/lib/auth";
+import { ownerProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { friendlyError } from "@/lib/errors";
 import { getTr } from "@/i18n/server";
@@ -17,15 +17,15 @@ export interface CardImportResult {
 const row = z.object({
   occurred_at: z.string().datetime(),
   amount_cents: z.number().int().positive().max(100_000_000),
-  card_last4: z.string().max(40).optional(),
-  card_brand: z.string().max(40).optional(),
-  external_id: z.string().max(120).optional(),
+  card_last4: z.string().max(40, "validation.fieldTooLong").optional(),
+  card_brand: z.string().max(40, "validation.fieldTooLong").optional(),
+  external_id: z.string().max(120, "validation.fieldTooLong").optional(),
 });
 
 /** Owner uploads the card company's transaction report; each line is matched to a card sale. */
 async function importCardReportImpl(input: { storeId: string; rows: unknown[]; windowMinutes?: number }): Promise<ActionResult<CardImportResult>> {
   const tr = await getTr();
-  await requireOwner();
+  if (!(await ownerProfile())) return { ok: false, error: tr("errors.OWNER_ONLY") };
   const parsed = z.object({
     storeId: uuid,
     rows: z.array(row).min(1).max(5000),

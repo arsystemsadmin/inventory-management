@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowLeft, Barcode, ChevronDown, ChevronRight, CopyPlus, Ellipsis, ImagePlus, Plus, ScanLine, Search, Sheet, Trash2, Undo2, X } from "lucide-react";
+import { ArrowLeft, Barcode, ChevronDown, ChevronRight, Ellipsis, ImagePlus, Plus, ScanLine, Search, Sheet, Trash2, Undo2, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
 import { toast } from "sonner";
@@ -19,14 +19,23 @@ import { itemImageUrl } from "@/lib/item-images";
 import { groupProducts, usualPrice } from "@/lib/products";
 import type { Item } from "@/lib/types";
 import {
-  colorPieces, colorUnits, emptyColor, emptyProduct, mergeParsed, parsePaste,
+  colorPieces, colorUnits, duplicateVariations, emptyColor, emptyProduct,
+  mergeDuplicateColors, mergeParsed, parsePaste,
   type DraftColor, type DraftProduct,
 } from "@/lib/quick-setup";
+import { matchesSearch, normalizeIdentity } from "@/lib/normalize";
+import { searchableName } from "@/lib/color-names";
+import { searchableCategory, searchableTags } from "@/lib/tags";
+import { useRowIds } from "@/lib/request-id";
 import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { COLOR_LIST_ID, ColorSuggestions } from "@/components/inventory/color-suggestions";
 import { CameraScanner, scanBeep, useScannerGun } from "@/components/barcodes/camera-scanner";
 import { UnknownBarcodeSheet } from "@/components/barcodes/unknown-barcode-sheet";
+import { StorePicker, extraStoresLabel, pickedStoreIds, type StorePicks } from "./store-picker";
+import { AltNameField } from "./alt-name-field";
+import { ProductName } from "./product-name";
+import { altNamesEnabled } from "@/lib/alt-name";
 
 const draftKey = (storeId: string) => `binventory-setup-${storeId}`;
 const countKey = (storeId: string) => `binventory-count-${storeId}`;
@@ -53,8 +62,9 @@ const VISIBLE_VARIATIONS = 2;
  * product already in the store (current colors greyed, nothing overwritten).
  * Paste stays as a quiet link. Draft kept on this device per store.
  */
-export function QuickSetupView({ stores, categories, items: initialItems = [], initialCode }: {
+export function QuickSetupView({ stores, categories, items: initialItems = [], initialCode, isOwner = true }: {
   stores: InventoryStore[]; categories: string[]; items?: Item[];
+  isOwner?: boolean;
   /** Unknown barcode from the Sell tab: start a card carrying this code. */
   initialCode?: string;
 }) {
@@ -93,11 +103,15 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
   // Compact "More" folder inside the open card: scan actions live here,
   // hidden by default so the card is just product + variations.
   const [moreOpenKey, setMoreOpenKey] = useState<string | null>(null);
-  const [copyOpenKey, setCopyOpenKey] = useState<string | null>(null);
-  const [copyingTo, setCopyingTo] = useState<string | null>(null);
   const [applying, setApplying] = useState(false);
   const [pickerQ, setPickerQ] = useState("");
   const focusRef = useRef<string | null>(null);
+  const savingBusy = useRef(false);
+  const applyingBusy = useRef(false);
+  const countRequestIds = useRowIds();
+  // Latest store, for save completion after a mid-save store switch.
+  const storeIdRef = useRef(storeId);
+  storeIdRef.current = storeId;
   const varScrollRef = useRef<HTMLDivElement | null>(null);
 
   const appliedCodeRef = useRef<{ code: string; storeId: string } | null>(null);
@@ -215,7 +229,7 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
   };
   const addSize = (p: DraftProduct, raw: string) => {
     const size = raw.trim().slice(0, 40);
-    if (!size || p.sizes.some((s) => s.toLowerCase() === size.toLowerCase())) return;
+    if (!size || p.sizes.some((s) => normalizeIdentity(s) === normalizeIdentity(size))) return;
     updateProduct(p.key, { sizes: [...p.sizes, size] });
   };
 
@@ -342,15 +356,26 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
   };
   const pendingReceived = countLog.filter((e) => e.kind === "existing");
   const applyReceived = async () => {
-    if (!pendingReceived.length || applying) return;
+    if (!pendingReceived.length || applyingBusy.current) return;
+    applyingBusy.current = true;
     setApplying(true);
-    const byItem = new Map<string, number>();
-    for (const e of pendingReceived) byItem.set(e.itemId!, (byItem.get(e.itemId!) ?? 0) + 1);
+    const byItem = new Map<string, { quantity: number; entryIds: string[] }>();
+    for (const e of pendingReceived) {
+      const g = byItem.get(e.itemId!) ?? { quantity: 0, entryIds: [] };
+      g.quantity += 1;
+      g.entryIds.push(e.id);
+      byItem.set(e.itemId!, g);
+    }
     const done = new Set<string>();
     let added = 0;
     const patched: Item[] = [];
-    for (const [itemId, quantity] of byItem) {
-      const res = await actions.addStock({ itemId, quantity });
+    for (const [itemId, { quantity, entryIds }] of byItem) {
+      // Same tally = same request id: retrying after a lost response
+      // does not add the received stock twice (F-14).
+      const res = await actions.addStock({
+        itemId, quantity,
+        requestId: countRequestIds.idFor(`${itemId}|${[...entryIds].sort().join(",")}`),
+      });
       if (res.ok) {
         done.add(itemId); added += quantity;
         const prev = items.find((i) => i.id === itemId);
@@ -359,6 +384,7 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
         }
       } else toast.error(res.error);
     }
+    applyingBusy.current = false;
     setApplying(false);
     if (done.size) {
       mergeItems(patched);
@@ -377,27 +403,6 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
     }
     return [...groups.values()];
   }, [countLog]);
-
-  // Copy this product's saved variations from the active store to another
-  // store (quantities stay behind). Unsaved drafts have nothing to copy yet.
-  const copyToStore = async (p: DraftProduct, target: InventoryStore) => {
-    const ids = items
-      .filter((i) => i.store_id === storeId && !i.archived
-        && i.name.trim().toLowerCase() === p.name.trim().toLowerCase())
-      .map((i) => i.id);
-    if (!ids.length) { toast.warning(t("scan.copySaveFirst")); return; }
-    setCopyingTo(target.id);
-    const res = await actions.copyInventory({
-      fromStoreId: storeId, toStoreId: target.id, itemIds: ids, includeQuantities: false,
-    });
-    setCopyingTo(null);
-    if (!res.ok) { toast.error(res.error); return; }
-    const { copied, skipped } = res.data ?? { copied: 0, skipped: 0 };
-    mergeItems(res.data?.items ?? []);
-    toast.success(t("stores.copyDone", { count: copied, name: target.name })
-      + (skipped ? ` · ${t("stores.copySkipped", { count: skipped })}` : ""));
-    setCopyOpenKey(null);
-  };
 
   // The gun belongs to this screen (QuickSell stands down on this page):
   // scan-to-adopt normally, +1 received in count mode. Paused while a
@@ -423,6 +428,7 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
     const p: DraftProduct = {
       ...emptyProduct(),
       name: prod.name,
+      altName: prod.alt_name ?? "",
       price: centsToInput(usualPrice(prod.variants)),
       cost: centsToInput(usualPrice(prod.variants, "cost_cents")),
       category: prod.category ?? "",
@@ -444,14 +450,25 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
   const problems = (p: DraftProduct) => {
     const out: string[] = [];
     if (!p.name.trim()) out.push(t("bulk.needName"));
+    if (p.name.trim().length > 200) out.push(t("validation.nameTooLong"));
+    if (p.category.trim().length > 100) out.push(t("validation.categoryTooLong"));
     const price = parseMoneyToCents(p.price || "x");
     if (!p.price.trim() || Number.isNaN(price)) out.push(t("bulk.needPrice"));
-    if (p.cost.trim() && Number.isNaN(parseMoneyToCents(p.cost))) out.push(t("form.priceFormat"));
+    else if (price > 100_000_000) out.push(t("validation.priceTooBig"));
+    const cost = p.cost.trim() ? parseMoneyToCents(p.cost) : 0;
+    if (p.cost.trim() && Number.isNaN(cost)) out.push(t("form.priceFormat"));
+    else if (cost > 100_000_000) out.push(t("validation.priceTooBig"));
     if (p.colors.length === 0) out.push(t("bulk.needColor"));
     if ((p.colors.length > 1 || p.existing) && p.colors.some((c) => !c.color.trim())) out.push(t("bulk.needColorName"));
+    if (p.colors.some((c) => c.color.trim().length > 40)) out.push(t("validation.colorTooLong"));
+    if (p.sizes.some((sz) => sz.trim().length > 40)) out.push(t("validation.sizeTooLong"));
+    if (p.colors.some((c) => colorPieces(c).some(([, q]) => {
+      const n = parseInt(q || "0", 10);
+      return !Number.isFinite(n) || n < 0 || n > 100000;
+    }))) out.push(t("validation.qtyTooBig"));
     if (p.existing) {
-      const taken = new Set(p.existing.colors.map((c) => c.color.trim().toLowerCase()));
-      if (p.colors.some((c) => taken.has(c.color.trim().toLowerCase()))) out.push(t("bulk.needNewColor"));
+      const taken = new Set(p.existing.colors.map((c) => normalizeIdentity(c.color)));
+      if (p.colors.some((c) => taken.has(normalizeIdentity(c.color)))) out.push(t("bulk.needNewColor"));
     }
     if (p.colors.some((c) => colorPieces(c).length === 0)) out.push(t("bulk.needSizes"));
     for (const c of p.colors) if (c.pendingCode) out.push(t("scan.adoptPending", { code: c.pendingCode }));
@@ -478,7 +495,7 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
   }), [filled]);
 
   const saveAll = async () => {
-    if (!store) return;
+    if (!store || savingBusy.current) return;
     setShowErrors(true);
     if (filled.length === 0) { toast.error(t("bulk.nothingToSave")); return; }
     const bad = filled.find((p) => problems(p).length);
@@ -486,45 +503,128 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
     const zero = filled.filter((p) => parseMoneyToCents(p.price) === 0);
     if (zero.length && !window.confirm(t("bulk.confirmZero", { list: zero.map((p) => p.name).join(", ") }))) return;
 
+    // Mint stable row ids per variation and persist them with the draft
+    // BEFORE saving (F-14): if the response is lost after the save
+    // committed, the retry sends the same ids and the card clears as
+    // already-saved instead of duplicating or erroring.
+    const savingStoreId = store.id;
+    const picksOf = (p: DraftProduct): StorePicks => p.storePicks ?? {};
+    const withIds = filled.map((p) => {
+      const saveIds = { ...(p.saveIds ?? {}) };
+      for (const sid of pickedStoreIds(editable, picksOf(p), savingStoreId)) {
+        for (const c of p.colors) {
+          for (const [size] of colorPieces(c)) {
+            const key = `${sid}|${normalizeIdentity(c.color)}|${normalizeIdentity(size)}`;
+            const legacy = `${normalizeIdentity(c.color)}|${normalizeIdentity(size)}`;
+            if (!saveIds[key]) {
+              saveIds[key] = sid === savingStoreId && saveIds[legacy]
+                ? saveIds[legacy] : crypto.randomUUID();
+            }
+          }
+        }
+      }
+      return { ...p, saveIds };
+    });
+    const draftWithIds = draft.map((p) => withIds.find((x) => x.key === p.key) ?? p);
+    setDraft(draftWithIds);
+    try {
+      window.localStorage.setItem(draftKey(savingStoreId), JSON.stringify(draftWithIds));
+    } catch { /* quota */ }
+
+    savingBusy.current = true;
     setSaving(true);
     // One batched call for every card (BIN-13); returned rows merge into
     // catalog state so picker/clash/count/copy see them at once (BIN-04).
-    const cards = filled.map((p) => {
+    const cards = withIds.map((p) => {
       const itemPhoto = p.colors.find((x) => x.photo)?.photo ?? p.photo ?? p.existing?.image_path ?? null;
-      return p.colors.flatMap((c) => colorPieces(c).map(([size, q]) => ({
-        store_id: store.id, name: p.name.trim(), category: p.category.trim(), color: c.color.trim(), size,
-        sku: c.codes?.[size] ?? "", price_cents: parseMoneyToCents(p.price), cost_cents: p.cost.trim() ? parseMoneyToCents(p.cost) : 0,
-        quantity: parseInt(q || "0", 10) || 0, low_stock_threshold: 1,
-        image_path: itemPhoto, variation_image_path: c.photo,
-      })));
+      const picks = picksOf(p);
+      return pickedStoreIds(editable, picks, savingStoreId).flatMap((sid) =>
+        p.colors.flatMap((c) => colorPieces(c).map(([size, q]) => ({
+          id: p.saveIds?.[`${sid}|${normalizeIdentity(c.color)}|${normalizeIdentity(size)}`],
+          store_id: sid, name: p.name.trim(), category: p.category.trim(), color: c.color.trim(), size,
+          sku: c.codes?.[size] ?? "", price_cents: parseMoneyToCents(p.price), cost_cents: p.cost.trim() ? parseMoneyToCents(p.cost) : 0,
+          quantity: sid !== savingStoreId && picks[sid]?.qty
+            ? parseInt(picks[sid].qty, 10) || 0
+            : parseInt(q || "0", 10) || 0,
+          low_stock_threshold: 1,
+          image_path: itemPhoto, variation_image_path: c.photo,
+          alt_name: p.altName?.trim() ? p.altName.trim() : null,
+        }))));
     });
     const res = await actions.createItemsBatch(cards);
-    let savedProducts = 0, savedVariations = 0;
+    let savedProducts = 0, savedVariations = 0, alreadySavedProducts = 0;
     const skipped: string[] = [];
+    const storeLines: string[] = [];
+    let altNotSaved = false;
     const remaining: DraftProduct[] = [];
+    const savedKeys = new Set<string>();
     if (!res.ok) {
-      remaining.push(...filled.map((p) => ({ ...p, error: res.error })));
+      remaining.push(...withIds.map((p) => ({ ...p, error: res.error })));
     } else {
       const merged: Item[] = [];
-      filled.forEach((p, i) => {
+      withIds.forEach((p, i) => {
         const card = res.data?.cards[i];
         if (card?.ok) {
-          savedProducts++; savedVariations += card.added;
+          if (card.altUnavailable) altNotSaved = true;
+          for (const o of card.perStore ?? []) {
+            if (o.failed) storeLines.push(t("stores.outcomeFailed", { name: o.storeName, reason: o.failed }));
+            else if (o.skipped.length) storeLines.push(`${p.name} — ${t("stores.outcomeSkipped", { name: o.storeName, list: o.skipped.join(", ") })}`);
+            else if (o.added && (card.perStore?.length ?? 0) > 1) {
+              storeLines.push(`${p.name} — ${t("stores.outcomeAdded", { name: o.storeName, count: o.added })}`);
+            }
+          }
           merged.push(...card.items);
-          setCountLog((log) => log.filter((e) => !(e.kind === "draft" && e.productKey === p.key)));
-          skipped.push(...card.skipped.map((x) => `${p.name} ${x}`));
+          if (card.partial) {
+            // Some picked store failed: keep the card for a safe retry
+            // (saved variations skip), with the exact per-store summary.
+            remaining.push({
+              ...p,
+              error: (card.perStore ?? []).filter((o) => o.failed)
+                .map((o) => t("stores.outcomeFailed", { name: o.storeName, reason: o.failed }))
+                .join(" · "),
+            });
+            savedVariations += card.added;
+          } else {
+            savedKeys.add(p.key);
+            if (card.alreadySaved) alreadySavedProducts++;
+            else {
+              savedProducts++; savedVariations += card.added;
+              if (!(card.perStore?.length)) skipped.push(...card.skipped.map((x) => `${p.name} ${x}`));
+            }
+          }
         } else {
           remaining.push({ ...p, error: card && !card.ok ? card.error : t("errors.generic") });
         }
       });
       mergeItems(merged);
     }
+    savingBusy.current = false;
     setSaving(false);
     setShowErrors(false);
     const next = remaining.length ? remaining : [emptyProduct()];
-    setDraft(next);
-    setOpenKey(next[0].key);
+    if (storeIdRef.current !== savingStoreId) {
+      // Store switched mid-save (BIN-19): the result belongs to the old
+      // store's draft — write it there, never over the current store's.
+      try {
+        window.localStorage.setItem(draftKey(savingStoreId), JSON.stringify(next));
+        const rawCount = window.localStorage.getItem(countKey(savingStoreId));
+        if (rawCount) {
+          const savedCount = JSON.parse(rawCount) as { mode?: boolean; log?: CountEntry[] };
+          const log = (savedCount.log ?? []).filter(
+            (e) => !(e.kind === "draft" && e.productKey && savedKeys.has(e.productKey)));
+          window.localStorage.setItem(countKey(savingStoreId), JSON.stringify({ ...savedCount, log }));
+        }
+      } catch { /* quota */ }
+    } else {
+      setCountLog((log) => log.filter(
+        (e) => !(e.kind === "draft" && e.productKey && savedKeys.has(e.productKey))));
+      setDraft(next);
+      setOpenKey(next[0].key);
+    }
     if (savedProducts) toast.success(t("bulk.saved", { count: savedProducts, variations: savedVariations }));
+    if (alreadySavedProducts) toast.success(t("bulk.alreadySaved"));
+    if (storeLines.length) toast.warning(storeLines.join(" · "), { duration: 12000 });
+    if (altNotSaved) toast.warning(t("altName.notSavedYet"), { duration: 10000 });
     if (skipped.length) toast.warning(t("bulk.skipped", { list: skipped.join(", ") }), { duration: 10000 });
     if (remaining.length) toast.error(t("bulk.someFailed", { count: remaining.length }));
   };
@@ -548,8 +648,11 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
   }
 
   const pickerList = existingProducts.filter((p) =>
-    p.name.toLowerCase().includes(pickerQ.trim().toLowerCase())
-    && !draft.some((d) => d.existing && d.name === p.name));
+    matchesSearch(pickerQ, [
+      p.name, p.alt_name, searchableCategory(p.category),
+      ...p.variants.flatMap((v) => [searchableName(v.color), searchableName(v.size), v.sku, v.brand, searchableTags(v.tags)]),
+    ])
+    && !draft.some((d) => d.existing && normalizeIdentity(d.name) === normalizeIdentity(p.name)));
 
   return (
     <div className="mx-auto -mt-3 grid w-full max-w-2xl gap-2 pb-24"
@@ -566,13 +669,13 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
       <Link href="/inventory" className="inline-flex min-h-8 w-fit items-center gap-1 text-[0.8125rem] text-muted-foreground hover:text-foreground">
         <ArrowLeft className="size-5 rtl:rotate-180" strokeWidth={1.5} /> {t("nav.inventory")}
       </Link>
-      <div className="flex items-end justify-between gap-3">
-        <div>
-          <h1 className="whitespace-nowrap text-[1.625rem] font-bold leading-tight tracking-tight">{t("bulk.title")}</h1>
+      <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1">
+        <div className="min-w-0">
+          <h1 className="text-[1.625rem] font-bold leading-tight tracking-tight">{t("bulk.title")}</h1>
           <p className="text-[0.8125rem] text-brand-meta">{t("bulk.batchMeta", { count: Math.max(filled.length, 1) })}</p>
         </div>
         <button type="button" onClick={() => setPasteOpen((o) => !o)}
-          className="press min-h-8 shrink-0 whitespace-nowrap rounded-full px-2 pb-1 text-[0.8125rem] font-semibold text-primary">
+          className="press min-h-8 max-w-full rounded-full px-2 pb-1 text-start text-[0.8125rem] font-semibold text-primary">
           {t("bulk.pasteLink")}
         </button>
       </div>
@@ -613,6 +716,7 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
         </div>
       )}
 
+      <fieldset disabled={saving} aria-busy={saving} className="m-0 min-w-0 border-0 p-0">
       <ul className="grid gap-2">
         {draft.map((p, pi) => {
           const open = openKey === p.key;
@@ -647,8 +751,8 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                   </span>
                   <span className="block text-[0.8125rem] leading-tight tabular-nums text-brand-meta">
                     {p.existing
-                      ? t("bulk.newColorsPcs", { colors: p.colors.length, pcs: units })
-                      : t("bulk.colorsPcs", { colors: p.colors.length, pcs: units })}
+                      ? `${t("bulk.newColorsCount", { count: p.colors.length })} · ${t("bulk.pcs", { count: units })}`
+                      : `${t("bulk.colorsCount", { count: p.colors.length })} · ${t("bulk.pcs", { count: units })}`}
                   </span>
                 </span>
                 {!Number.isNaN(priceCents) && p.price.trim() && (
@@ -674,7 +778,7 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                       <span className="block text-[0.625rem] font-bold uppercase tracking-wide text-brand-meta">{t("bulk.price")} ₪</span>
                       <input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.price} disabled={!!p.existing}
                         onChange={(e) => updateProduct(p.key, { price: e.target.value })}
-                        placeholder="0" aria-label={t("form.priceLabel")} aria-invalid={showErrors && !p.price.trim()}
+                        placeholder="0" maxLength={12} aria-label={t("form.priceLabel")} aria-invalid={showErrors && !p.price.trim()}
                         className="w-full bg-transparent text-[0.9375rem] font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-brand-meta disabled:opacity-70" />
                     </label>
                     <button type="button" aria-label={t("bulk.removeProduct", { name: p.name || pi + 1 })}
@@ -695,7 +799,7 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                       <span className="block text-[0.625rem] font-bold uppercase tracking-wide text-brand-meta">{t("bulk.cost")}</span>
                       <input inputMode="decimal" pattern="[0-9]*[.,]?[0-9]*" value={p.cost} disabled={!!p.existing}
                         onChange={(e) => updateProduct(p.key, { cost: e.target.value })}
-                        placeholder="0" aria-label={t("form.costLabel")}
+                        placeholder="0" maxLength={12} aria-label={t("form.costLabel")}
                         className="w-full bg-transparent text-[0.9375rem] font-semibold tabular-nums outline-none placeholder:font-normal placeholder:text-brand-meta disabled:opacity-70" />
                     </label>
                     {/* One photo icon: saves to the variation being added. */}
@@ -743,7 +847,7 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                           <input id={`color-${c.key}`} value={c.color}
                             onFocus={() => setActiveColor(c.key)}
                             onChange={(e) => updateColor(p.key, c.key, { color: e.target.value })}
-                            placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={100} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
+                            placeholder={t("bulk.colorPlaceholder")} aria-label={t("fields.color")} maxLength={40} dir="auto" list={COLOR_LIST_ID} autoComplete="off"
                             className="w-16 shrink-0 bg-transparent text-sm font-semibold outline-none placeholder:font-normal placeholder:text-brand-meta" />
                           <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                             {p.sizes.map((size) => {
@@ -760,13 +864,13 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                                         disabled={Number(c.qty[size] || 0) <= 0}
                                         onClick={() => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: String(Math.max(0, Number(c.qty[size] || 0) - 1)) } })}
                                         className="press grid h-7 w-[1.375rem] place-items-center text-base font-bold text-primary disabled:opacity-30">−</button>
-                                      <input type="number" inputMode="numeric" pattern="[0-9]*" min={0} value={c.qty[size]}
+                                      <input type="number" inputMode="numeric" pattern="[0-9]*" min={0} max={100000} value={c.qty[size]}
                                         aria-label={t("picker.quantityFor", { size })}
                                         onFocus={(e) => { setActiveColor(c.key); e.target.select(); }}
-                                        onChange={(e) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: e.target.value.replace(/\D/g, "").slice(0, 5) } })}
+                                        onChange={(e) => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: e.target.value.replace(/\D/g, "").slice(0, 6) } })}
                                         className="h-7 w-7 min-w-0 bg-transparent text-center text-base font-bold tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" />
                                       <button type="button" aria-label={`${t("picker.quantityFor", { size })} +`}
-                                        onClick={() => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: String(Number(c.qty[size] || 0) + 1) } })}
+                                        onClick={() => updateColor(p.key, c.key, { qty: { ...c.qty, [size]: String(Math.min(100000, Number(c.qty[size] || 0) + 1)) } })}
                                         className="press grid h-7 w-[1.375rem] place-items-center text-base font-bold text-primary">+</button>
                                     </span>
                                   ) : (
@@ -802,6 +906,24 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                   </div>
 
 
+                  {duplicateVariations(p).length > 0 && (
+                    <div role="alert" className="mt-2 grid gap-1.5 rounded-xl bg-brand-pale px-3 py-2">
+                      <p className="text-xs font-medium text-brand-ink">
+                        {t("bulk.duplicateColor", { list: duplicateVariations(p).join(", ") })}
+                      </p>
+                      {mergeDuplicateColors(p) && (
+                        <button type="button"
+                          onClick={() => {
+                            const merged = mergeDuplicateColors(p);
+                            if (merged) updateProduct(p.key, { colors: merged.colors });
+                          }}
+                          className="press min-h-9 w-fit rounded-lg bg-brand-yellow px-3 text-xs font-extrabold text-brand-ink">
+                          {t("bulk.mergeDuplicates")}
+                        </button>
+                      )}
+                    </div>
+                  )}
+
                   {/* More: scan actions folded away by default so the card
                       stays product + variations. Count in progress shows
                       its tally on the collapsed row. */}
@@ -811,6 +933,11 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                       className="press flex min-h-11 w-full items-center gap-2 text-start">
                       <Ellipsis className="size-5 text-brand-meta" strokeWidth={1.5} aria-hidden />
                       <span className="text-sm font-semibold text-brand-ink">{t("nav.more")}</span>
+                      {extraStoresLabel((count) => t("stores.plusStores", { count }), editable, p.storePicks ?? {}, storeId) && (
+                        <span className="rounded-full bg-brand-mint px-2 py-0.5 text-xs font-bold text-primary">
+                          {extraStoresLabel((count) => t("stores.plusStores", { count }), editable, p.storePicks ?? {}, storeId)}
+                        </span>
+                      )}
                       {(countMode || countLog.length > 0) && (
                         <span className="rounded-full bg-brand-yellow px-2 py-0.5 text-xs font-extrabold tabular-nums text-brand-ink">
                           {t("scan.countTotal", { count: countLog.length })}
@@ -821,6 +948,24 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                     </button>
                     {moreOpenKey === p.key && (
                       <div className="grid pb-1" data-testid="count-mode">
+                        <div className="grid gap-3 border-t border-[#f0ede1] py-2">
+                          <StorePicker
+                            stores={editable}
+                            activeStoreId={storeId}
+                            picks={p.storePicks ?? {}}
+                            activeQty={false}
+                            employeeNote={!isOwner}
+                            onChange={(storePicks) => updateProduct(p.key, { storePicks })}
+                          />
+                          <AltNameField
+                            compact
+                            id={`alt-${p.key}`}
+                            name={p.name}
+                            value={p.altName ?? ""}
+                            enabled={items.length === 0 || altNamesEnabled(items)}
+                            onChange={(altName) => updateProduct(p.key, { altName })}
+                          />
+                        </div>
                         <button type="button" aria-pressed={countMode}
                           onClick={() => { setCountMode((m) => !m); setCountScanning(false); setScanningKey(null); }}
                           className={cn("press flex min-h-11 items-center gap-2.5 border-t border-[#f0ede1] py-1 text-start", countMode && "text-primary")}>
@@ -917,30 +1062,6 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                       </ul>
                     )}
                         </div>
-                        <button type="button" aria-expanded={copyOpenKey === p.key}
-                          disabled={editable.length < 2}
-                          onClick={() => setCopyOpenKey(copyOpenKey === p.key ? null : p.key)}
-                          className="press flex min-h-11 items-center gap-2.5 border-t border-[#f0ede1] py-1 text-start disabled:opacity-40">
-                          <span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[#efece2] text-brand-ink">
-                            <CopyPlus className="size-4.5" strokeWidth={1.5} aria-hidden />
-                          </span>
-                          <span className="flex-1 text-sm font-semibold">{t("scan.copyToOtherStores")}</span>
-                          <ChevronRight aria-hidden strokeWidth={2} className="size-4 text-brand-meta rtl:rotate-180" />
-                        </button>
-                        {copyOpenKey === p.key && (
-                          <ul className="grid pb-1 ps-10">
-                            {editable.filter((x) => x.id !== storeId).map((target) => (
-                              <li key={target.id}>
-                                <button type="button" disabled={copyingTo !== null}
-                                  onClick={() => void copyToStore(p, target)}
-                                  className="press flex min-h-11 w-full items-center gap-2 text-start text-sm font-medium disabled:opacity-40">
-                                  <bdi className="min-w-0 flex-1 truncate">{target.name}</bdi>
-                                  {copyingTo === target.id && <Spinner size="sm" aria-label={t("common.saving")} />}
-                                </button>
-                              </li>
-                            ))}
-                          </ul>
-                        )}
                       </div>
                     )}
                   </div>
@@ -954,12 +1075,13 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
           );
         })}
       </ul>
+      </fieldset>
 
       {/* Sticky batch bar above the phone tab bar. */}
       <div className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-30 border-t border-brand-sand bg-card/95 px-3 py-2.5 md:bottom-0"><div className="mx-auto flex w-full max-w-2xl items-center gap-2">
-          <button type="button" onClick={addNew}
+          <button type="button" onClick={addNew} disabled={saving}
             className="press min-h-12 shrink-0 rounded-[0.875rem] bg-[#efece2] px-3.5 text-[0.9375rem] font-bold text-brand-ink">{t("bulk.addNew")}</button>
-          <button type="button" onClick={() => setPickerOpen(true)}
+          <button type="button" onClick={() => setPickerOpen(true)} disabled={saving}
             className="press min-h-12 shrink-0 rounded-[0.875rem] bg-[#efece2] px-3.5 text-[0.9375rem] font-bold text-brand-ink">{t("bulk.addExisting")}</button>
           <Button variant="success" className="ms-auto h-12 min-h-12 flex-1 rounded-[0.875rem] text-[0.9375rem]" disabled={saving || totals.products === 0} onClick={saveAll} aria-busy={saving}>
             {saving ? <Spinner size="sm" shade="inherit" aria-label={t("common.saving")} /> : null}
@@ -1001,9 +1123,7 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
           </div>
           <ul className="max-h-[50dvh] divide-y overflow-y-auto">
             {pickerList.map((prod) => (
-              <li key={prod.key}>
-                <button type="button" onClick={() => addExisting(prod.name)}
-                  className="press flex min-h-14 w-full items-center gap-3 px-1 py-2 text-start">
+              <li key={prod.key} className="flex min-h-14 items-center gap-3 px-1 py-2">
                   <span className="grid size-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-brand-sand text-primary">
                     {itemImageUrl(prod.image_path)
                       // eslint-disable-next-line @next/next/no-img-element -- user photos
@@ -1011,13 +1131,16 @@ export function QuickSetupView({ stores, categories, items: initialItems = [], i
                       : <ImagePlus className="size-4" strokeWidth={1.5} aria-hidden />}
                   </span>
                   <span className="min-w-0 flex-1">
-                    <bdi className="block truncate font-medium">{prod.name}</bdi>
+                    <ProductName name={prod.name} altName={prod.alt_name} nameClassName="font-medium" />
                     <span className="block text-xs tabular-nums text-brand-meta">
-                      {t("bulk.colorsPcs", { colors: new Set(prod.variants.map((v) => v.color ?? "")).size, pcs: prod.quantity })}
+                      {`${t("bulk.colorsCount", { count: new Set(prod.variants.map((v) => v.color ?? "")).size })} · ${t("bulk.pcs", { count: prod.quantity })}`}
                     </span>
                   </span>
-                  <Plus className="size-5 shrink-0 text-primary" strokeWidth={2} aria-hidden />
-                </button>
+                  <button type="button" onClick={() => addExisting(prod.name)}
+                    aria-label={`${t("bulk.addExisting")}: ${prod.name}`}
+                    className="press grid size-11 shrink-0 place-items-center rounded-full bg-brand-mint text-primary">
+                    <Plus className="size-5" strokeWidth={2} aria-hidden />
+                  </button>
               </li>
             ))}
             {pickerList.length === 0 && <li className="py-6 text-center text-sm text-brand-meta">{t("bulk.noProductsFound")}</li>}

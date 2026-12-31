@@ -1,4 +1,5 @@
 "use client";
+import { matchesSearch } from "@/lib/normalize";
 
 import { useStockT } from "@/lib/stock-words";
 import { brandList } from "@/lib/brands";
@@ -101,7 +102,7 @@ export function RackView({ items, stores, role, sold }: {
   }, [mod.filterGroups, pool, type, lang]);
 
   const shown = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = q;
     const list = pool.filter((i) => {
       if (category && categoryKey(i.category) !== category) return false;
       if (!tagFilter.every((tg) => hasTag(i.tags ?? [], tg))) return false;
@@ -109,9 +110,7 @@ export function RackView({ items, stores, role, sold }: {
         const d = daysOut(i.created_at, now);
         if (d === null || ageBand(d) === "fresh" || ageBand(d) === "settling") return false;
       }
-      if (!needle) return true;
-      return [i.name.toLowerCase(), i.sku?.toLowerCase(), searchableCategory(i.category), searchableTags(i.tags), i.location?.toLowerCase(), i.brand?.toLowerCase()]
-        .some((v) => v?.includes(needle));
+      return matchesSearch(needle, [i.name, i.alt_name, i.sku, searchableCategory(i.category), searchableTags(i.tags), i.location, i.brand]);
     });
     const added = (i: Item) => Date.parse(i.created_at ?? i.updated_at) || 0;
     const soldAt = (i: Item) => Date.parse(sold[i.id]?.at ?? i.updated_at) || 0;

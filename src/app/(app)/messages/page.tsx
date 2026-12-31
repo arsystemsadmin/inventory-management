@@ -6,6 +6,7 @@ import { ChatInbox } from "@/components/chat/chat-inbox";
 import { ChatThread } from "@/components/chat/chat-thread";
 import { CHAT_PAGE, chatMissing, type ChatMessage, type ChatThreadRow } from "@/lib/chat";
 import { getT } from "@/i18n/server";
+import { DemoUnavailable, NoteText } from "@/components/demo-unavailable";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -13,14 +14,13 @@ export async function generateMetadata() {
 }
 
 export default async function MessagesPage() {
-  const t = await getT();
-  if (isDemoMode) return <p className="py-10 text-center text-muted-foreground">{t("chat.notInDemo")}</p>;
+  if (isDemoMode) return <DemoUnavailable k="chat.notInDemo" />;
   const profile = await requireProfile();
   const supabase = await createClient();
 
   if (profile.role === "owner") {
     const { data, error } = await supabase.rpc("chat_threads");
-    if (chatMissing(error)) return <p className="py-10 text-center text-muted-foreground">{t("chat.needsUpdate")}</p>;
+    if (chatMissing(error)) return <NoteText k="chat.needsUpdate" />;
     if (error) throw new Error("Could not load messages");
     return (
       <>
@@ -36,13 +36,13 @@ export default async function MessagesPage() {
       .eq("employee_id", profile.id).order("created_at", { ascending: false }).limit(CHAT_PAGE),
     supabase.from("businesses").select("name").eq("id", profile.business_id).maybeSingle(),
   ]);
-  if (chatMissing(error)) return <p className="py-10 text-center text-muted-foreground">{t("chat.needsUpdate")}</p>;
+  if (chatMissing(error)) return <NoteText k="chat.needsUpdate" />;
   if (error) throw new Error("Could not load messages");
   return (
     <>
       <ChatThread
         employeeId={profile.id} meId={profile.id}
-        title={biz?.name ?? t("common.owner")} subtitle={t("chat.withOwner")} otherName={t("common.owner")}
+        title={biz?.name} titleKey="common.owner" subtitleKey="chat.withOwner" otherNameKey="common.owner"
         messages={((data ?? []) as ChatMessage[]).reverse()} canSend
       />
       <LiveRefresh tables={["chat_messages"]} />

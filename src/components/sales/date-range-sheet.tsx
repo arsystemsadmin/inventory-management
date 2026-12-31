@@ -5,7 +5,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { clientLang, useT } from "@/i18n/client";
+import { useLang, useT } from "@/i18n/client";
 import type { SalesRange } from "@/lib/sales-range";
 
 export type DateChoice = { range: SalesRange } | { from: string; to: string };
@@ -27,7 +27,7 @@ export function DateRangeSheet({
   onApply: (choice: DateChoice) => void;
 }) {
   const t = useT();
-  const lang = clientLang();
+  const lang = useLang();
   const today = new Date(); today.setHours(0, 0, 0, 0);
   const [start, setStart] = useState<string | null>(from ?? null);
   const [end, setEnd] = useState<string | null>(to ?? null);

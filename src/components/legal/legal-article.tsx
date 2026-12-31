@@ -1,4 +1,7 @@
+"use client";
+
 import Link from "next/link";
+import { useT } from "@/i18n/client";
 
 export type LegalSection = { title: string; body: string };
 
@@ -86,5 +89,33 @@ export function LegalArticle({
         </Link>
       </p>
     </article>
+  );
+}
+
+/**
+ * A legal document by locale key, translated on the client so the EN/HE
+ * switch flips it in place with zero requests (BIN-03). First paint still
+ * comes from the server in the cookie language.
+ */
+export function LegalDocument({ kind, sectionKeys, seeAlsoHref, seeAlsoKind }: {
+  kind: "privacy" | "terms";
+  sectionKeys: readonly string[];
+  seeAlsoHref: string;
+  seeAlsoKind: "privacy" | "terms";
+}) {
+  const t = useT() as unknown as (key: string) => string;
+  return (
+    <LegalArticle
+      title={t(`legal.${kind}.title`)}
+      updated={t("legal.updated")}
+      intro={t(`legal.${kind}.intro`)}
+      sections={sectionKeys.map((k) => ({
+        title: t(`legal.${kind}.sections.${k}.title`),
+        body: t(`legal.${kind}.sections.${k}.body`),
+      }))}
+      seeAlsoLabel={t("legal.seeAlso")}
+      seeAlsoHref={seeAlsoHref}
+      seeAlsoText={t(`legal.${seeAlsoKind}.title`)}
+    />
   );
 }

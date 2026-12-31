@@ -15,6 +15,7 @@ import { UploadPhotoButton } from "@/components/inventory/upload-photo-button";
 import { TagPicker, TagChips } from "@/components/inventory/tag-picker";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useActions } from "@/lib/actions-context";
+import { mergeCatalogRows } from "@/lib/catalog-cache";
 import { storeTypeOf, useActiveStore, useWorkingStoreId } from "@/lib/active-store";
 import { storeModule } from "@/lib/store-modules";
 import { itemImageUrl, uploadItemImage } from "@/lib/item-images";
@@ -107,8 +108,12 @@ export function AddPiecesView({ stores, categories, brands = [], items = [] }: {
   const adoptCode = (raw: string) => {
     const code = raw.trim();
     if (!code) return;
+    // Session pieces count too (BIN-04): the items prop predates them, so
+    // scanning the same maker code twice must clash on the second piece.
     const clash = items.find((i) => i.store_id === storeId && !i.archived
-      && (i.sku ?? "").toLowerCase() === code.toLowerCase());
+      && (i.sku ?? "").toLowerCase() === code.toLowerCase())
+      ?? added.find((a) => a.store_id === storeId
+        && (a.sku ?? "").toLowerCase() === code.toLowerCase());
     if (clash) {
       scanBeep(false);
       toast.warning(t("scan.adoptDuplicate", { code, name: clash.name }));
@@ -135,6 +140,7 @@ export function AddPiecesView({ stores, categories, brands = [], items = [] }: {
         ...(sku ? { sku } : {}),
       });
       if (!res.ok) { toast.error(res.error); return; }
+      if (res.data?.item) mergeCatalogRows([res.data.item]);
       toast.success(res.message ?? t("pieces.added", { name: res.data!.name }));
       setAdded((a) => [{ id: res.data!.id, name: res.data!.name, price_cents: cents, image_path: photo, tags, store_id: store.id, sku: res.data!.sku }, ...a]);
       // Next piece: same category and tags, everything else fresh.

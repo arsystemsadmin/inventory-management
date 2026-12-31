@@ -21,6 +21,7 @@ import { FiltersSheet, ToolsSheet } from "./inventory-sheets";
 import { RestockExport } from "@/components/export/restock-export";
 import { colorKey, productHref } from "@/lib/product-links";
 import { useActiveStore } from "@/lib/active-store";
+import { useCatalogItems } from "@/lib/catalog-cache";
 import { useLang, useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
@@ -62,7 +63,7 @@ function ThumbWithDot({ path, alt, status }: { path: string | null | undefined; 
  * section headers and Restock badge always agree.
  */
 export function InventoryView({
-  items, stores, role, fixedStoreId, initialStatus, showTitle = true,
+  items: initialItems, stores, role, fixedStoreId, initialStatus, showTitle = true,
 }: {
   items: Item[];
   stores: InventoryStore[];
@@ -74,6 +75,11 @@ export function InventoryView({
 }) {
   const names = useNames();
   const lang = useLang();
+  // SWR catalog state: instant revisit, background refresh, merged
+  // add/edit/sell results and realtime row patches (BIN-04/10).
+  const [items] = useCatalogItems(
+    initialItems, stores[0]?.business_id ?? initialItems[0]?.business_id ?? "",
+    stores.map((x) => x.id));
   const piecesStore = isPiecesStore(useStoreType());
   const [q, setQ] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);

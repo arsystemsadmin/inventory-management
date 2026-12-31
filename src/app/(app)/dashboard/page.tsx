@@ -5,9 +5,10 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { DemoDashboardPage } from "@/components/demo/demo-pages";
 import { DashboardView, type DashboardSummary } from "@/components/views/dashboard-view";
 import { PAY_REFRESH_MS, type ShiftWithPay } from "@/lib/time";
-import type { Item, Sale } from "@/lib/types";
+import type { Sale } from "@/lib/types";
 import { getT } from "@/i18n/server";
 import { isPiecesStore, type StoreType } from "@/lib/tags";
+import { ITEM_COLUMNS, normalizeItem } from "@/lib/catalog";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -23,7 +24,7 @@ export default async function DashboardPage() {
 
   const [summaryRes, alertsRes, openRes, payrollRes, pendingRes, recentRes, peopleRes, storesRes, bizRes] = await Promise.all([
     supabase.rpc("sales_summary"),
-    supabase.from("items_with_status").select("*").eq("archived", false).neq("stock_status", "OK").limit(200),
+    supabase.from("items_with_status").select(ITEM_COLUMNS).eq("archived", false).neq("stock_status", "OK").order("name").order("id").limit(200),
     supabase.from("time_entries_with_pay").select("*").eq("is_open", true),
     supabase.rpc("payroll_report", { p_from: weekStart, p_to: tomorrow }),
     supabase.from("approval_requests").select("id", { count: "exact", head: true }).eq("status", "pending"),
@@ -35,7 +36,7 @@ export default async function DashboardPage() {
   // A sold one-of-a-kind piece (vintage, jewelry…) isn't something to restock.
   const piecesStores = new Set(((storesRes.data ?? []) as { id: string; store_type?: string | null }[])
     .filter((st) => isPiecesStore((st.store_type ?? bizRes.data?.store_type ?? "catalog") as StoreType)).map((st) => st.id));
-  const alerts = ((alertsRes.data ?? []) as Item[]).filter((i) => !piecesStores.has(i.store_id));
+  const alerts = ((alertsRes.data ?? []) as unknown as Record<string, unknown>[]).map(normalizeItem).filter((i) => !piecesStores.has(i.store_id));
 
   return (
     <>

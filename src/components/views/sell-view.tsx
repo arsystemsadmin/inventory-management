@@ -28,6 +28,9 @@ import { UnknownBarcodeSheet } from "@/components/barcodes/unknown-barcode-sheet
 import { searchableName } from "@/lib/color-names";
 import { categoryLabel, searchableCategory, searchableTags } from "@/lib/tags";
 import { clientLang } from "@/i18n/client";
+import { markOwnMutation } from "@/lib/refresh-discipline";
+import { useCatalogItems } from "@/lib/catalog-cache";
+import { stockStatusOf } from "@/lib/catalog";
 
 export type SellStore = { id: string; name: string; status: string };
 
@@ -36,12 +39,14 @@ export type SellStore = { id: string; name: string; status: string };
  * product has variations), cart in the footer, pay once. Payment starts
  * unselected — the seller must choose it before Confirm enables.
  */
-export function SellView({ items, stores }: { items: Item[]; stores: SellStore[] }) {
+export function SellView({ items: initialItems, stores }: { items: Item[]; stores: SellStore[] }) {
   const t = useT();
   const names = useNames();
   const actions = useActions();
   const router = useRouter();
   const cart = useCart();
+  const [items, mergeItems] = useCatalogItems(
+    initialItems, initialItems[0]?.business_id ?? "", stores.map((x) => x.id));
   const openStores = stores.filter((s) => s.status !== "closed");
   // Follows the top-nav store selector; no second picker here.
   const storeId = useWorkingStoreId(openStores);
@@ -177,9 +182,16 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
         description: `${formatMoney(r.total_cents)} · ${t(`payment.${method}`)}`,
         ...receiptToastAction(r.receipt, formatMoney(r.total_cents), t),
       });
+      // Patch sold quantities into catalog state at once; the atomic
+      // sell RPC already enforced stock server-side.
+      mergeItems(r.lines.flatMap((l) => {
+        const prev = items.find((i) => i.id === l.item_id);
+        return prev ? [{ ...prev, quantity: l.quantity_after, stock_status: stockStatusOf(l.quantity_after, prev.low_stock_threshold) }] : [];
+      }));
       r.lines.forEach((l) => announceSale(l, method, t, true));
       clearCart(); pay.reset(); setProof(null); setCharging(false); setPayOpen(false); setCartOpen(false);
-      router.refresh();
+      // No router.refresh: the sell action revalidates /sell, so its
+      // response already carries the updated stock (demo state is reactive).
     });
   };
 
@@ -331,7 +343,7 @@ export function SellView({ items, stores }: { items: Item[]; stores: SellStore[]
                 onApproved={() => {
                   toast.success(t("cart.sold", { count: waiting.units }),
                     { description: `${formatMoney(waiting.amountCents)} · ${t("payments.cardTerminal")}` });
-                  clearCart(); pay.reset(); setProof(null); router.refresh();
+                  clearCart(); pay.reset(); setProof(null); markOwnMutation(); router.refresh();
                   setTimeout(() => { setWaiting(null); setPayOpen(false); }, 900);
                 }} />
             </>

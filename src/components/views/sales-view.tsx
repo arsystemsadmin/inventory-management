@@ -24,7 +24,7 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { PAYMENT_METHODS, type PaymentMethod, type Sale } from "@/lib/types";
 import type { SalesRange } from "@/lib/sales-range";
-import { clientLang, useT } from "@/i18n/client";
+import { useLang, useT } from "@/i18n/client";
 import { DateRangeSheet, type DateChoice } from "@/components/sales/date-range-sheet";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
@@ -56,6 +56,7 @@ export function SalesView({
 }) {
   const names = useNames();
   const t = useT();
+  const lang = useLang();
   const router = useRouter();
   // Period and store reload the page: show the choice straight away and dim the old figures meanwhile.
   const [reloading, startReload] = useTransition();
@@ -67,7 +68,7 @@ export function SalesView({
   const shownFrom = reloading && chosen.from !== undefined ? chosen.from : from;
   const shownTo = reloading && chosen.to !== undefined ? chosen.to : to;
   const fmtDay = (d: string) => { const [y, m, dd] = d.split("-").map(Number);
-    return new Date(y, m - 1, dd).toLocaleDateString(clientLang() === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short" }); };
+    return new Date(y, m - 1, dd).toLocaleDateString(lang === "he" ? "he-IL" : "en-GB", { day: "numeric", month: "short" }); };
   const periodLabel = shownFrom && shownTo
     ? (shownFrom === shownTo ? fmtDay(shownFrom) : `${fmtDay(shownFrom)} – ${fmtDay(shownTo)}`)
     : t(`sales.range_${shownRange}`);

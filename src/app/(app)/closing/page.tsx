@@ -7,6 +7,7 @@ import { ClosingView } from "@/components/closing/closing-view";
 import { LiveRefresh } from "@/components/live-refresh";
 import { todayIn, type StoreClosing } from "@/lib/closing";
 import { getT } from "@/i18n/server";
+import { DemoUnavailable } from "@/components/demo-unavailable";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -15,8 +16,7 @@ export async function generateMetadata() {
 
 /** End of day: count the cash, check the totals, close the day. */
 export default async function ClosingPage() {
-  const t = await getT();
-  if (isDemoMode) return <p className="py-10 text-center text-muted-foreground">{t("closing.notInDemo")}</p>;
+  if (isDemoMode) return <DemoUnavailable k="closing.notInDemo" />;
   const profile = await requireProfile();
   const supabase = await createClient();
   const [{ data: biz }, { data: stores }, closingsRes, { data: people }] = await Promise.all([

@@ -21,6 +21,15 @@ export async function updateSession(request: NextRequest) {
   // Demo mode (no backend configured): auth happens in the browser.
   if (!supabaseConfigured) return response;
 
+  // Public page and no Supabase session cookie: there is no user to find,
+  // so skip the Auth round-trip entirely (BIN-12). With a session cookie
+  // present we still validate it below, including the signed-in redirects
+  // from "/" and the auth pages.
+  const hasSessionCookie = request.cookies.getAll().some(
+    (c) => c.name.startsWith("sb-") && c.name.includes("auth-token"),
+  );
+  if (isPublic && !hasSessionCookie) return response;
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,

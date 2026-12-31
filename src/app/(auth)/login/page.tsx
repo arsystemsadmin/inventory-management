@@ -8,6 +8,5 @@ export async function generateMetadata() {
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string; error?: string }> }) {
   const { next, error } = await searchParams;
-  const t = await getT();
-  return <LoginForm next={next} notice={error === "inactive" ? t("auth.deactivated") : error === "link" ? t("auth.linkExpired") : undefined} />;
+  return <LoginForm next={next} noticeKey={error === "inactive" ? "auth.deactivated" : error === "link" ? "auth.linkExpired" : undefined} />;
 }

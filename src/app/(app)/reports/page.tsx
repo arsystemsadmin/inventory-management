@@ -9,6 +9,7 @@ import { DemoReportsPage } from "@/components/demo/demo-pages";
 import { LiveRefresh } from "@/components/live-refresh";
 import type { Item } from "@/lib/types";
 import { getT } from "@/i18n/server";
+import { fetchAllPages, ITEM_COLUMNS, normalizeItem } from "@/lib/catalog";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -26,16 +27,14 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
 
   const supabase = await createClient();
   const since = new Date(Date.now() - period * 86_400_000).toISOString();
-  const loadItems = async () => {
-    const all: Item[] = [];
-    for (let from = 0; from < 20000; from += 1000) {
-      let q = supabase.from("items_with_status").select("*").eq("archived", false).order("created_at").range(from, from + 999);
+  const loadItems = async (): Promise<Item[]> => {
+    const { rows } = await fetchAllPages<Record<string, unknown>>((from, to) => {
+      let q = supabase.from("items_with_status").select(ITEM_COLUMNS)
+        .eq("archived", false).order("created_at").order("id").range(from, to);
       if (ctx.storeId) q = q.eq("store_id", ctx.storeId);
-      const { data } = await q;
-      all.push(...((data ?? []) as Item[]));
-      if (!data || data.length < 1000) break;
-    }
-    return all;
+      return q as never;
+    });
+    return rows.map(normalizeItem);
   };
   const loadSales = async () => {
     const all: ReportSale[] = [];

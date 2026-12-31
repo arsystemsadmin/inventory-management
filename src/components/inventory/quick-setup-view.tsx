@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { ArrowLeft, Barcode, ChevronDown, ChevronRight, CopyPlus, Ellipsis, ImagePlus, Plus, ScanLine, Search, Sheet, Trash2, Undo2, X } from "lucide-react";
 import { EmptyState } from "@astryxdesign/core/EmptyState";
 import { Spinner } from "@astryxdesign/core/Spinner";
@@ -12,6 +11,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { SizePhotoButton } from "./photo-field";
 import type { InventoryStore } from "./inventory-view";
 import { useActions } from "@/lib/actions-context";
+import { useCatalogItems } from "@/lib/catalog-cache";
+import { stockStatusOf } from "@/lib/catalog";
 import { useWorkingStoreId } from "@/lib/active-store";
 import { centsToInput, formatMoney, parseMoneyToCents } from "@/lib/format";
 import { itemImageUrl } from "@/lib/item-images";
@@ -52,18 +53,23 @@ const VISIBLE_VARIATIONS = 2;
  * product already in the store (current colors greyed, nothing overwritten).
  * Paste stays as a quiet link. Draft kept on this device per store.
  */
-export function QuickSetupView({ stores, categories, items = [], initialCode }: {
+export function QuickSetupView({ stores, categories, items: initialItems = [], initialCode }: {
   stores: InventoryStore[]; categories: string[]; items?: Item[];
   /** Unknown barcode from the Sell tab: start a card carrying this code. */
   initialCode?: string;
 }) {
   const t = useT();
   const actions = useActions();
-  const router = useRouter();
   const editable = stores.filter((s) => s.status !== "closed");
   // No store picker here: the top-nav dropdown is the only selector, and
   // this screen follows it (first open store when "All stores" is picked).
   const storeId = useWorkingStoreId(editable);
+  // Catalog state (BIN-04): seeded from the server, merged with every
+  // save/copy/count result and realtime patches, so the picker, barcode
+  // clash checks, count mode and copy-to-store see just-saved products
+  // without leaving or reloading the screen.
+  const [items, mergeItems] = useCatalogItems(
+    initialItems, stores[0]?.business_id ?? "", stores.map((x) => x.id));
   const store = editable.find((s) => s.id === storeId);
   const [draft, setDraft] = useState<DraftProduct[]>([emptyProduct()]);
   // Which store the draft in state belongs to; guards the save effect
@@ -342,15 +348,22 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
     for (const e of pendingReceived) byItem.set(e.itemId!, (byItem.get(e.itemId!) ?? 0) + 1);
     const done = new Set<string>();
     let added = 0;
+    const patched: Item[] = [];
     for (const [itemId, quantity] of byItem) {
       const res = await actions.addStock({ itemId, quantity });
-      if (res.ok) { done.add(itemId); added += quantity; } else toast.error(res.error);
+      if (res.ok) {
+        done.add(itemId); added += quantity;
+        const prev = items.find((i) => i.id === itemId);
+        if (prev && typeof res.data === "number") {
+          patched.push({ ...prev, quantity: res.data, stock_status: stockStatusOf(res.data, prev.low_stock_threshold) });
+        }
+      } else toast.error(res.error);
     }
     setApplying(false);
     if (done.size) {
+      mergeItems(patched);
       setCountLog((log) => log.filter((e) => !(e.kind === "existing" && done.has(e.itemId!))));
       toast.success(t("scan.countApplied", { count: added }));
-      router.refresh();
     }
     if (done.size < byItem.size) toast.warning(t("scan.countApplyFailed"));
   };
@@ -380,10 +393,10 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
     setCopyingTo(null);
     if (!res.ok) { toast.error(res.error); return; }
     const { copied, skipped } = res.data ?? { copied: 0, skipped: 0 };
+    mergeItems(res.data?.items ?? []);
     toast.success(t("stores.copyDone", { count: copied, name: target.name })
       + (skipped ? ` · ${t("stores.copySkipped", { count: skipped })}` : ""));
     setCopyOpenKey(null);
-    router.refresh();
   };
 
   // The gun belongs to this screen (QuickSell stands down on this page):
@@ -474,28 +487,37 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
     if (zero.length && !window.confirm(t("bulk.confirmZero", { list: zero.map((p) => p.name).join(", ") }))) return;
 
     setSaving(true);
-    let savedProducts = 0, savedVariations = 0;
-    const skipped: string[] = [];
-    const remaining: DraftProduct[] = [];
-    for (const p of draft) {
-      if (isBlank(p)) continue;
-      // Item image = first variation that has a photo.
+    // One batched call for every card (BIN-13); returned rows merge into
+    // catalog state so picker/clash/count/copy see them at once (BIN-04).
+    const cards = filled.map((p) => {
       const itemPhoto = p.colors.find((x) => x.photo)?.photo ?? p.photo ?? p.existing?.image_path ?? null;
-      const rows = p.colors.flatMap((c) => colorPieces(c).map(([size, q]) => ({
+      return p.colors.flatMap((c) => colorPieces(c).map(([size, q]) => ({
         store_id: store.id, name: p.name.trim(), category: p.category.trim(), color: c.color.trim(), size,
         sku: c.codes?.[size] ?? "", price_cents: parseMoneyToCents(p.price), cost_cents: p.cost.trim() ? parseMoneyToCents(p.cost) : 0,
         quantity: parseInt(q || "0", 10) || 0, low_stock_threshold: 1,
         image_path: itemPhoto, variation_image_path: c.photo,
       })));
-      const res = await actions.createItems(rows);
-      if (res.ok) {
-        savedProducts++; savedVariations += res.data?.added ?? rows.length;
-        // Counted pieces in this card are in stock now; drop their tally.
-        setCountLog((log) => log.filter((e) => !(e.kind === "draft" && e.productKey === p.key)));
-        skipped.push(...(res.data?.skipped ?? []).map((s) => `${p.name} ${s}`));
-      } else {
-        remaining.push({ ...p, error: res.error });
-      }
+    });
+    const res = await actions.createItemsBatch(cards);
+    let savedProducts = 0, savedVariations = 0;
+    const skipped: string[] = [];
+    const remaining: DraftProduct[] = [];
+    if (!res.ok) {
+      remaining.push(...filled.map((p) => ({ ...p, error: res.error })));
+    } else {
+      const merged: Item[] = [];
+      filled.forEach((p, i) => {
+        const card = res.data?.cards[i];
+        if (card?.ok) {
+          savedProducts++; savedVariations += card.added;
+          merged.push(...card.items);
+          setCountLog((log) => log.filter((e) => !(e.kind === "draft" && e.productKey === p.key)));
+          skipped.push(...card.skipped.map((x) => `${p.name} ${x}`));
+        } else {
+          remaining.push({ ...p, error: card && !card.ok ? card.error : t("errors.generic") });
+        }
+      });
+      mergeItems(merged);
     }
     setSaving(false);
     setShowErrors(false);

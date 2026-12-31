@@ -1,4 +1,5 @@
 import "server-only";
+import { assertLoaded } from "@/lib/load-error";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { ACTIVE_STORE_COOKIE } from "@/lib/active-store-cookie";
@@ -13,12 +14,14 @@ import type { Profile } from "@/lib/types";
  */
 export async function activeStoreContext(profile: Pick<Profile, "default_store_id">) {
   const supabase = await createClient();
-  const [{ data: stores }, { data: biz }, jar] = await Promise.all([
+  const [storesRes, bizRes, jar] = await Promise.all([
     // "*": store_type only exists after migration 28.
     supabase.from("stores").select("*").order("name"),
     supabase.from("businesses").select("*").single(),
     cookies(),
   ]);
+  assertLoaded("store-type", storesRes, bizRes);
+  const stores = storesRes.data; const biz = bizRes.data;
   const fallback = asStoreType((biz as { store_type?: string } | null)?.store_type);
   const typed = (stores ?? []).map((s) => ({
     id: s.id as string, status: s.status as string, type: asStoreType((s as { store_type?: string }).store_type, fallback),

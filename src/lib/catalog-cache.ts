@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Item } from "@/lib/types";
 import {
-  fetchAllPages, ITEM_COLUMNS, ITEM_COLUMNS_CORE, mergeItemRows, missingColumn, normalizeItem,
+  fetchAllPages, ITEM_COLUMNS, ITEM_COLUMNS_CORE, ITEM_COLUMNS_NO_ALT, mergeItemRows, missingColumn, normalizeItem,
 } from "@/lib/catalog";
 import { isDemoMode } from "@/lib/mode";
 
@@ -110,6 +110,7 @@ async function backgroundRefresh(businessId: string, storeIds: string[]) {
         supabase.from("items_with_status").select(columns)
           .in("store_id", storeIds).order("name").order("id").range(from, to) as never);
       let { rows, error } = await load(ITEM_COLUMNS);
+      if (error && missingColumn(error)) ({ rows, error } = await load(ITEM_COLUMNS_NO_ALT));
       if (error && missingColumn(error)) ({ rows, error } = await load(ITEM_COLUMNS_CORE));
       if (error) return; // keep showing the cached rows; next visit retries
       const items = rows.map(normalizeItem);

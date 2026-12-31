@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { assertLoaded, loadFailed } from "@/lib/load-error";
 import { requireOwner } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isDemoMode } from "@/lib/mode";
@@ -20,17 +21,19 @@ export default async function EmployeeChatPage({ params }: { params: Promise<{ e
   if (!/^[0-9a-f-]{36}$/i.test(employeeId)) notFound();
   const owner = await requireOwner();
   const supabase = await createClient();
-  const [{ data: person }, { data, error }] = await Promise.all([
+  const [personRes, { data, error }] = await Promise.all([
     supabase.from("profiles").select("id, full_name, role, active").eq("id", employeeId).maybeSingle(),
     supabase.from("chat_messages").select("id, employee_id, sender_id, body, created_at, read_at")
       .eq("employee_id", employeeId).order("created_at", { ascending: false }).limit(CHAT_PAGE),
   ]);
+  assertLoaded("messages", personRes);
+  const person = personRes.data;
   if (!person || person.role !== "employee") notFound();
   if (error) {
     if (chatMissing(error)) {
       return <NoteText k="chat.needsUpdate" />;
     }
-    throw new Error("Could not load messages");
+    loadFailed("messages", error);
   }
   return (
     <>

@@ -3,7 +3,7 @@ import { requireProfile } from "@/lib/auth";
 import { isDemoMode } from "@/lib/mode";
 import { loadProductDetail } from "@/lib/queries";
 import { LiveRefresh } from "@/components/live-refresh";
-import { DemoColorPage } from "@/components/demo/demo-pages";
+import { DemoColorPage } from "@/components/demo/demo-lazy";
 import { ColorDetailView } from "@/components/views/product-detail-views";
 import { getT } from "@/i18n/server";
 

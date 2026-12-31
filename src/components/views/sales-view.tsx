@@ -1,4 +1,5 @@
 "use client";
+import { matchesSearch } from "@/lib/normalize";
 
 import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useLoadingWhile } from "@/lib/nav-progress";
@@ -24,6 +25,7 @@ import { Button } from "@/components/ui/button";
 import { formatMoney } from "@/lib/format";
 import { PAYMENT_METHODS, type PaymentMethod, type Sale } from "@/lib/types";
 import type { SalesRange } from "@/lib/sales-range";
+import type { SalesSummary } from "@/lib/sales-summary";
 import { useLang, useT } from "@/i18n/client";
 import { DateRangeSheet, type DateChoice } from "@/components/sales/date-range-sheet";
 import { useNames } from "@/lib/use-names";
@@ -43,7 +45,7 @@ const otherOf = (s: Sale) => s.other_cents ?? (s.payment_method === "other" ? s.
 
 export function SalesView({
   sales, stores, peopleNames, pendingVoidIds, isOwner, range, from, to, store, asOf, unmatched = [], terminalNames = {},
-  receipts = {}, receiptsOn = false, refunds = [],
+  receipts = {}, receiptsOn = false, refunds = [], summary, summaryExact = true, truncated = false,
 }: {
   sales: Sale[]; stores: { id: string; name: string }[]; peopleNames: Record<string, string>;
   pendingVoidIds: string[]; isOwner: boolean; range: SalesRange; from?: string; to?: string; store?: string; asOf: string;
@@ -53,6 +55,13 @@ export function SalesView({
   receipts?: Record<string, ReceiptInfo>; receiptsOn?: boolean;
   /** Refunds made in the period (by when the money went back). */
   refunds?: SaleRefund[];
+  /** Whole-period totals/chart buckets from SQL (BIN-14). Used while no
+      search/seller/payment filter is on; filters apply to shipped rows. */
+  summary?: SalesSummary;
+  /** False only pre-migration with a period over the shipped cap. */
+  summaryExact?: boolean;
+  /** Period has more sales than the shipped rows. */
+  truncated?: boolean;
 }) {
   const names = useNames();
   const t = useT();
@@ -136,11 +145,10 @@ export function SalesView({
 
   // Everything except status: totals and the chart always use non-voided sales.
   const matching = useMemo(() => {
-    const needle = q.trim().toLowerCase();
     return sales.filter((s) =>
       (!seller || s.sold_by === seller)
       && (!payment || (s.payment_method ?? "cash") === payment)
-      && (!needle || [s.item_name, searchableName(s.size), searchableName(s.color), s.payment_other].some((x) => x?.toLowerCase().includes(needle))));
+      && matchesSearch(q, [s.item_name, searchableName(s.size), searchableName(s.color), s.payment_other]));
   }, [sales, q, seller, payment]);
   const valid = useMemo(() => matching.filter((s) => !s.voided_at), [matching]);
   const voided = matching.filter((s) => s.voided_at);
@@ -156,17 +164,22 @@ export function SalesView({
     return [...rows].sort(by[sort]);
   }, [matching, status, sort]);
 
-  const total = valid.reduce((n, s) => n + s.total_cents, 0);
-  const units = valid.reduce((n, s) => n + s.quantity, 0);
-  const cashTotal = valid.reduce((n, s) => n + cashOf(s), 0);
-  const creditTotal = valid.reduce((n, s) => n + creditOf(s), 0);
-  const otherTotal = valid.reduce((n, s) => n + otherOf(s), 0);
+  const unfiltered = !q && !seller && !payment;
+  const whole = unfiltered ? summary : undefined;
+  const total = whole ? whole.total_cents : valid.reduce((n, s) => n + s.total_cents, 0);
+  const saleCount = whole ? whole.count : valid.length;
+  const units = whole ? whole.units : valid.reduce((n, s) => n + s.quantity, 0);
+  const cashTotal = whole ? whole.cash_cents : valid.reduce((n, s) => n + cashOf(s), 0);
+  const creditTotal = whole ? whole.credit_cents : valid.reduce((n, s) => n + creditOf(s), 0);
+  const otherTotal = whole ? whole.other_cents : valid.reduce((n, s) => n + otherOf(s), 0);
   // "Other" totals per method name (Bit, bank transfer…).
-  const otherByName = [...valid.filter((s) => otherOf(s) > 0).reduce((m, s) => {
+  const otherByName = whole
+    ? whole.other_by_name.map((x) => [x.name, x.cents] as [string, number])
+    : [...valid.filter((s) => otherOf(s) > 0).reduce((m, s) => {
     const k = s.payment_other?.trim() || "—";
     return m.set(k, (m.get(k) ?? 0) + otherOf(s));
   }, new Map<string, number>())];
-  const avg = valid.length ? Math.round(total / valid.length) : 0;
+  const avg = saleCount ? Math.round(total / saleCount) : 0;
 
   const go = (patch: { store?: string; range?: SalesRange; from?: string; to?: string }) => {
     setChosen(patch);
@@ -228,11 +241,11 @@ export function SalesView({
           {isOwner && stores.length > 1 ? (
             <button type="button" onClick={() => setMenuOpen((o) => !o)} aria-expanded={menuOpen}
               className="press flex min-h-8 w-fit max-w-full items-center gap-0.5 rounded-md text-[0.9375rem] font-semibold text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              <span className="truncate"><bdi>{shownStore ? storeName.get(shownStore) : t("common.allStores")}</bdi></span>
+              <span className="truncate"><bdi>{shownStore && storeName.has(shownStore) ? storeName.get(shownStore) : t("common.allStores")}</bdi></span>
               <ChevronDown className="size-4 shrink-0 rtl:-scale-x-100" strokeWidth={2} aria-hidden />
             </button>
           ) : (
-            <p className="truncate text-[0.9375rem] font-semibold text-primary"><bdi>{shownStore ? storeName.get(shownStore) : stores[0]?.name}</bdi></p>
+            <p className="truncate text-[0.9375rem] font-semibold text-primary"><bdi>{shownStore && storeName.has(shownStore) ? storeName.get(shownStore) : stores.length > 1 ? t("common.allStores") : stores[0]?.name}</bdi></p>
           )}
         </div>
         <button type="button" onClick={() => router.push("/sell")} data-testid="sales-sell-pill"
@@ -245,8 +258,13 @@ export function SalesView({
       <div className={reloading ? "opacity-50 transition-opacity" : "transition-opacity"}>
         <p className="text-[2.5rem] font-extrabold leading-none tracking-tight text-brand-ink tabular-nums" data-testid="sales-big-total">{formatMoney(total)}</p>
         <p className="mt-1.5 text-[0.9375rem] tabular-nums text-brand-meta" data-testid="sales-big-sub">
-          {periodLabel} · {t("sales.countSales", { count: valid.length })} · {t("sales.avgShort", { amount: formatMoney(avg) })}
+          {periodLabel} · {t("sales.countSales", { count: saleCount })} · {t("sales.avgShort", { amount: formatMoney(avg) })}
         </p>
+        {truncated && (
+          <p className="mt-1 text-[0.8125rem] text-brand-meta" data-testid="sales-truncated-note">
+            {t(summaryExact ? "sales.truncatedNote" : "sales.truncatedNotePartial", { count: sales.length })}
+          </p>
+        )}
       </div>
 
       {/* Slim toolbar: period pill, search, filter button with badge */}
@@ -381,7 +399,7 @@ export function SalesView({
         <section className="min-w-0 overflow-hidden rounded-2xl bg-card" data-testid="sales-list">
           <h2 className="flex flex-wrap items-center gap-x-2 px-4 pb-1 pt-3">
             <span className="font-semibold text-brand-ink">{t("sales.allSales")}</span>
-            <span className="ms-auto text-sm tabular-nums text-brand-meta">{formatMoney(total)} · {t("sales.countSales", { count: valid.length })}</span>
+            <span className="ms-auto text-sm tabular-nums text-brand-meta">{formatMoney(total)} · {t("sales.countSales", { count: saleCount })}</span>
           </h2>
           {list.length === 0 ? (
             <div className="px-4 pb-4"><EmptyState
@@ -476,13 +494,13 @@ export function SalesView({
           </CollapsibleSection>
         )}
 
-        {valid.length > 0 && (<>
+        {(valid.length > 0 || saleCount > 0) && (<>
         <CollapsibleSection storageKey="sales-summary" title={t("sales.summary")}>
           <div className="grid gap-3">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {tile(t("sales.revenue"), formatMoney(total))}
               {tile(t("sales.units"), String(units))}
-              {tile(t("salesChart.salesCount"), String(valid.length))}
+              {tile(t("salesChart.salesCount"), String(saleCount))}
               {tile(t("sales.avgSale"), formatMoney(avg))}
               {refundTotal > 0 && tile(t("saleChange.refundsTitle"), `−${formatMoney(refundTotal)}`, t("saleChange.net", { amount: formatMoney(total - refundTotal) }))}
             </div>
@@ -492,9 +510,12 @@ export function SalesView({
               {otherTotal > 0 && otherByName.map(([name, cents]) => (
                 <span key={name} className="inline-flex items-center gap-1"><PaymentBadge method="other" otherName={name} /> <span className="font-semibold tabular-nums">{formatMoney(cents)}</span></span>
               ))}
-              {voided.length > 0 && (
+              {(whole ? whole.voided_count : voided.length) > 0 && (
                 <span className="tabular-nums text-muted-foreground">
-                  {t("sales.voidedSummary", { count: voided.length, amount: formatMoney(voided.reduce((n, s) => n + s.total_cents, 0)) })}
+                  {t("sales.voidedSummary", {
+                    count: whole ? whole.voided_count : voided.length,
+                    amount: formatMoney(whole ? whole.voided_total_cents : voided.reduce((n, s) => n + s.total_cents, 0)),
+                  })}
                 </span>
               )}
             </div>
@@ -502,7 +523,7 @@ export function SalesView({
         </CollapsibleSection>
 
         <CollapsibleSection storageKey="sales-chart" title={t("sales.overTime")}>
-          <SalesChart key={`${range}-${from ?? ""}`} sales={valid} asOf={asOf}
+          <SalesChart key={`${range}-${from ?? ""}`} sales={valid} buckets={whole?.buckets} asOf={asOf}
               range={from && to ? (() => { const days = Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
                 return days <= 1 ? "today" : days <= 7 ? "7d" : days <= 30 ? "30d" : days <= 90 ? "90d" : "12m"; })() : range} />
         </CollapsibleSection>

@@ -21,7 +21,7 @@ const FIELD_LABELS = {
   name: "fields.name", sku: "fields.sku", category: "fields.category", size: "fields.size", color: "fields.color",
   price_cents: "fields.price", cost_cents: "fields.cost", low_stock_threshold: "fields.lowStockAlert", quantity_delta: "fields.removeStock",
   image_path: "fields.photo", variant_image_path: "fields.photo", variation_image_path: "fields.photo",
-  brand: "pieces.brandShort", tags: "tags.title",
+  brand: "pieces.brandShort", tags: "tags.title", alt_name: "fields.altName",
 } as const;
 
 function fmtField(k: string, v: unknown, units: (n: number) => string) {
@@ -58,7 +58,15 @@ export function ApprovalsView({
     }
     const i = itemById.get(r.item_id!);
     const name = i ? `${i.name}${names.variant(i.size, i.color) ? ` (${names.variant(i.size, i.color)})` : ""}` : t("approvals.item");
-    return r.kind === "archive_item" ? t("approvals.removeItem", { name }) : t("approvals.editItem", { name });
+    if (r.kind === "archive_item") {
+      const scope = (r.changes?.scope as string | undefined) ?? "variation-store";
+      const key = scope === "product-store" ? "approvals.removeProductStore"
+        : scope === "variation-everywhere" ? "approvals.removeItemEverywhere"
+        : scope === "product-everywhere" ? "approvals.removeProductEverywhere"
+        : "approvals.removeItemStore";
+      return t(key, { name });
+    }
+    return t("approvals.editItem", { name });
   };
 
   const statusText = (r: ApprovalReq) => (

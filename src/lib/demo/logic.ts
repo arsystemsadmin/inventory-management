@@ -7,7 +7,7 @@
  */
 import { stockStatus } from "@/lib/format";
 import { findEditClash, normIdentity, type EditTarget } from "@/lib/rename-clash";
-import type { CartResult, Item, PaymentInput, SellResult } from "@/lib/types";
+import type { CartResult, Item, PaymentInput, RemoveScope, SellResult } from "@/lib/types";
 import { planStatus, planThatFits } from "@/lib/plans";
 import {
   newId, type DemoApproval, type DemoItem, type DemoShift, type DemoState, type DemoStore, type DemoUser,
@@ -45,7 +45,12 @@ export function visibleStores(s: DemoState, u: DemoUser | null) {
   return u ? s.stores.filter((x) => canAccessStore(s, u, x.id)) : [];
 }
 export function withStatus(i: DemoItem): Item {
-  return { ...i, stock_status: stockStatus(i.quantity, i.low_stock_threshold) };
+  // Older saved demos predate alt names: normalize to "column exists, empty".
+  return {
+    ...i, alt_name: i.alt_name ?? null, alt_lang: i.alt_lang ?? null,
+    alt_source: i.alt_source ?? null,
+    stock_status: stockStatus(i.quantity, i.low_stock_threshold),
+  };
 }
 export function visibleItems(s: DemoState, u: DemoUser | null): Item[] {
   return u ? s.items.filter((i) => canAccessStore(s, u, i.store_id)).map(withStatus) : [];
@@ -205,6 +210,7 @@ export function setSaleProof(s: DemoState, uid: string | null, saleId: string, p
 }
 
 type ItemFields = {
+  id?: string;
   image_path?: string | null;
   variant_image_path?: string | null;
   variation_image_path?: string | null;
@@ -212,12 +218,15 @@ type ItemFields = {
   location?: string | null;
   brand?: string | null;
   catalog_id?: string | null;
+  alt_name?: string | null;
+  alt_lang?: "en" | "he" | null;
+  alt_source?: "manual" | "auto" | null;
   name: string; sku: string | null; category: string | null; size: string | null; color: string | null;
   price_cents: number; cost_cents: number; low_stock_threshold: number;
 };
 
 function checkVariant(s: DemoState, storeId: string, name: string, size: string | null, color: string | null, exceptId?: string) {
-  const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+  const norm = normIdentity;
   if (s.items.some((i) => i.store_id === storeId && !i.archived && i.id !== exceptId && norm(i.name) === norm(name)
     && norm(i.size) === norm(size) && norm(i.color) === norm(color))) {
     throw Object.assign(new DemoError("VARIANT_EXISTS"), { code: "23505" });
@@ -240,11 +249,21 @@ export function newItemCode() {
 export function createItem(s: DemoState, uid: string | null, input: ItemFields & { store_id: string; quantity: number }) {
   const u = requireUser(s, uid);
   if (!canAccessStore(s, u, input.store_id)) fail("NOT_STORE_MEMBER");
+  // Client row id (F-14): a retry returns the row that already landed.
+  if (input.id) {
+    const existing = s.items.find((i) => i.id === input.id);
+    if (existing) {
+      if (existing.store_id !== input.store_id) fail("DUPLICATE");
+      return existing;
+    }
+  }
   checkSku(s, input.store_id, input.sku);
   checkVariant(s, input.store_id, input.name, input.size, input.color);
   const store = s.stores.find((x) => x.id === input.store_id)!;
   const item: DemoItem = {
-    ...input, image_path: input.image_path ?? null, variant_image_path: input.variant_image_path ?? null, variation_image_path: input.variation_image_path ?? null, id: newId(), business_id: store.business_id, store_id: store.id, archived: false,
+    ...input, alt_name: input.alt_name ?? null, alt_lang: input.alt_lang ?? null,
+    alt_source: input.alt_source ?? null,
+    image_path: input.image_path ?? null, variant_image_path: input.variant_image_path ?? null, variation_image_path: input.variation_image_path ?? null, id: input.id ?? newId(), business_id: store.business_id, store_id: store.id, archived: false,
     sku: input.sku?.trim() || newItemCode(),
     created_at: nowIso(), updated_at: nowIso(), created_by: u.id, updated_by: u.id,
   };
@@ -269,13 +288,13 @@ export function editItem(s: DemoState, uid: string | null, itemId: string, chang
 }
 
 /** Shared product fields: they follow the catalog copies in other stores. */
-export const SHARED_FIELDS = ["name", "category", "price_cents", "cost_cents", "brand", "tags", "image_path"];
+export const SHARED_FIELDS = ["name", "category", "price_cents", "cost_cents", "brand", "tags", "image_path", "alt_name", "alt_lang", "alt_source"];
 
-/** Catalog copies of a row (same catalog_id, other stores, not archived). */
+/** Catalog copies of a row (same catalog_id, other stores; archived included so shared fields stay current). */
 export function catalogCopies(s: DemoState, rows: DemoItem[]) {
   const catalogIds = new Set(rows.map((r) => r.catalog_id).filter(Boolean));
   const own = new Set(rows.map((r) => r.id));
-  return s.items.filter((i) => !i.archived && !own.has(i.id)
+  return s.items.filter((i) => !own.has(i.id)
     && i.catalog_id && catalogIds.has(i.catalog_id));
 }
 
@@ -285,7 +304,7 @@ export function catalogCopies(s: DemoState, rows: DemoItem[]) {
  */
 export function nameRows(s: DemoState, item: DemoItem, wholeProduct: boolean) {
   const siblings = wholeProduct
-    ? s.items.filter((i) => !i.archived && i.store_id === item.store_id
+    ? s.items.filter((i) => i.store_id === item.store_id
         && normIdentity(i.name) === normIdentity(item.name))
     : [item];
   const byId = new Map([...siblings, ...catalogCopies(s, siblings)].map((r) => [r.id, r]));
@@ -301,13 +320,18 @@ export function assertNoEditClash(s: DemoState, targets: EditTarget[]) {
 
 function applyEdit(s: DemoState, u: DemoUser, item: DemoItem, changes: Partial<ItemFields> & { quantity_delta?: number; _rename_product?: boolean; _product_wide?: boolean }) {
   const { quantity_delta, _rename_product, _product_wide, ...fields } = changes;
+  // Rename clears the other-language name unless confirmed in this save.
+  if (fields.name !== undefined && normIdentity(fields.name) !== normIdentity(item.name)
+    && !("alt_name" in fields)) {
+    fields.alt_name = null; fields.alt_lang = null; fields.alt_source = null;
+  }
   if (fields.sku !== undefined) checkSku(s, item.store_id, fields.sku, item.id);
   const wholeProduct = !!(_rename_product || _product_wide);
   const renamed = fields.name !== undefined ? nameRows(s, item, wholeProduct) : [];
   // Pre-flight across every affected store: a clash changes nothing.
   if (fields.name !== undefined || fields.size !== undefined || fields.color !== undefined) {
     const newName = fields.name ?? item.name;
-    const rows = renamed.length ? renamed : [item];
+    const rows = (renamed.length ? renamed : [item]).filter((r) => !r.archived);
     assertNoEditClash(s, rows.map((r) => r.id === item.id
       ? {
           id: r.id, store_id: r.store_id, currentName: r.name, name: newName,
@@ -333,10 +357,14 @@ function applyEdit(s: DemoState, u: DemoUser, item: DemoItem, changes: Partial<I
   const shared = Object.fromEntries(Object.entries(fields)
     .filter(([k]) => SHARED_FIELDS.includes(k)));
   if (Object.keys(shared).length) {
+    const altOnly = Object.fromEntries(Object.entries(shared)
+      .filter(([k]) => ["alt_name", "alt_lang", "alt_source"].includes(k)));
     const productWide = _product_wide
       ? Object.fromEntries(Object.entries(shared).filter(([k]) => k !== "image_path"))
-      : ("name" in shared ? { name: shared.name } : {});
-    const siblings = wholeProduct ? renamed : [];
+      : { ...("name" in shared ? { name: shared.name } : {}), ...altOnly };
+    const siblings = wholeProduct || Object.keys(altOnly).length
+      ? nameRows(s, item, true).filter((r) => r.store_id === item.store_id)
+      : [];
     for (const sib of siblings) {
       if (sib.id !== item.id && Object.keys(productWide).length) {
         Object.assign(sib, productWide, { updated_at: nowIso(), updated_by: u.id });
@@ -345,6 +373,12 @@ function applyEdit(s: DemoState, u: DemoUser, item: DemoItem, changes: Partial<I
     for (const copy of catalogCopies(s, [item])) {
       if (siblings.some((x) => x.id === copy.id)) continue;
       Object.assign(copy, shared, { updated_at: nowIso(), updated_by: u.id });
+    }
+    if (Object.keys(productWide).length) {
+      for (const copy of catalogCopies(s, siblings)) {
+        if (copy.id === item.id || siblings.some((x) => x.id === copy.id)) continue;
+        Object.assign(copy, productWide, { updated_at: nowIso(), updated_by: u.id });
+      }
     }
   }
 }
@@ -382,25 +416,79 @@ export function removeStock(s: DemoState, uid: string | null, itemId: string, qt
   moveStock(s, item, -qty, "edit", u.id);
 }
 
-export function setArchived(s: DemoState, uid: string | null, itemId: string, archived: boolean) {
+export function setArchived(
+  s: DemoState, uid: string | null, itemId: string, archived: boolean,
+  opts?: { quantity?: number; newCode?: boolean },
+) {
   const u = requireUser(s, uid);
   if (!isOwner(u)) fail("ARCHIVE_REQUIRES_APPROVAL");
   const item = findItem(s, u, itemId);
   if (item.archived === archived) fail("UPDATE_NO_ROW");
   if (!archived) {
+    // Sync shared fields from the current live catalog copy first.
+    const liveCopy = catalogCopies(s, [item]).find((c) => !c.archived);
+    if (liveCopy) {
+      for (const k of SHARED_FIELDS) {
+        (item as Record<string, unknown>)[k] = (liveCopy as Record<string, unknown>)[k];
+      }
+    }
     // Restoring onto a variation recreated meanwhile would clash.
     assertNoEditClash(s, [{
       id: item.id, store_id: item.store_id, currentName: item.name, name: item.name,
       size: item.size, color: item.color, changed: true,
     }]);
+    if (item.sku && s.items.some((i) => i.store_id === item.store_id && !i.archived
+      && i.id !== item.id && i.sku?.toLowerCase() === item.sku!.toLowerCase())) {
+      if (!opts?.newCode) fail("BARCODE_CLASH");
+      let code = newItemCode();
+      while (s.items.some((i) => i.store_id === item.store_id && !i.archived
+        && i.sku?.toLowerCase() === code.toLowerCase())) code = newItemCode();
+      item.sku = code;
+    }
+    if (opts?.quantity !== undefined) item.quantity = Math.max(0, Math.floor(opts.quantity));
   }
   item.archived = archived;
   item.updated_at = nowIso();
+  return item;
+}
+
+/** Exact live rows a removal scope covers (REQ-3). */
+export function removeScopeRows(s: DemoState, item: DemoItem, scope: RemoveScope): DemoItem[] {
+  let targets = [item];
+  if (scope === "product-store" || scope === "product-everywhere") {
+    targets = s.items.filter((i) => !i.archived && i.store_id === item.store_id
+      && normIdentity(i.name) === normIdentity(item.name));
+    if (!targets.some((r) => r.id === item.id)) targets.push(item);
+  }
+  if (scope === "variation-everywhere" || scope === "product-everywhere") {
+    const copies = catalogCopies(s, targets).filter((c) => !c.archived);
+    targets = [...new Map([...targets, ...copies].map((r) => [r.id, r])).values()];
+    if (!targets.some((r) => r.catalog_id)) {
+      const extra = s.items.filter((i) => !i.archived && i.business_id === item.business_id
+        && normIdentity(i.name) === normIdentity(item.name)
+        && (scope === "product-everywhere"
+          || (normIdentity(i.size) === normIdentity(item.size)
+            && normIdentity(i.color) === normIdentity(item.color))));
+      targets = [...new Map([...targets, ...extra].map((r) => [r.id, r])).values()];
+    }
+  }
+  return targets;
+}
+
+export function removeWithScope(
+  s: DemoState, uid: string | null, itemId: string, scope: RemoveScope,
+): string[] {
+  const u = requireOwner(s, uid);
+  const item = findItem(s, u, itemId);
+  if (item.archived) fail("UPDATE_NO_ROW");
+  const rows = removeScopeRows(s, item, scope);
+  for (const r of rows) { r.archived = true; r.updated_at = nowIso(); }
+  return rows.map((r) => r.id);
 }
 
 // -------------------------------------------------------------- approvals ---
 
-const EDITABLE = ["name", "sku", "category", "size", "color", "price_cents", "cost_cents", "low_stock_threshold", "quantity_delta", "brand", "tags", "_rename_product", "_product_wide"];
+const EDITABLE = ["name", "sku", "category", "size", "color", "price_cents", "cost_cents", "low_stock_threshold", "quantity_delta", "brand", "tags", "alt_name", "alt_lang", "alt_source", "_rename_product", "_product_wide"];
 
 export function requestApproval(
   s: DemoState, uid: string | null, kind: DemoApproval["kind"], targetId: string, reason?: string | null,
@@ -426,7 +514,7 @@ export function requestApproval(
   const req: DemoApproval = {
     id: newId(), business_id: u.business_id, store_id: storeId!, kind,
     item_id: kind === "void_sale" ? null : targetId, sale_id: kind === "void_sale" ? targetId : null,
-    changes: kind === "edit_item" ? changes! : null, reason: reason?.trim() || null, status: "pending",
+    changes: kind === "void_sale" ? null : (changes ?? null), reason: reason?.trim() || null, status: "pending",
     requested_by: u.id, requested_at: nowIso(), decided_by: null, decided_at: null, decision_note: null,
   };
   s.approvals.push(req);
@@ -449,7 +537,10 @@ export function decideApproval(s: DemoState, uid: string | null, requestId: stri
   if (req.status !== "pending") fail("ALREADY_DECIDED");
   if (approve) {
     if (req.kind === "void_sale") voidSale(s, uid, req.sale_id!);
-    else if (req.kind === "archive_item") setArchived(s, uid, req.item_id!, true);
+    else if (req.kind === "archive_item") {
+      const scope = (req.changes?.scope as RemoveScope | undefined) ?? "variation-store";
+      removeWithScope(s, uid, req.item_id!, scope);
+    }
     else applyEdit(s, u, findItem(s, u, req.item_id!), req.changes as Partial<ItemFields> & { quantity_delta?: number; _rename_product?: boolean; _product_wide?: boolean });
   }
   Object.assign(req, {

@@ -1,4 +1,5 @@
 import type { Lang } from "@/i18n/settings";
+import { normalizeIdentity } from "@/lib/normalize";
 
 /**
  * Built-in English/Hebrew names for clothing colours, patterns and a few
@@ -154,16 +155,12 @@ const SHADE_TEXT: Record<Shade, { en: string; he: string }> = {
 const JOINERS = new Set(["and", "&", "with", "ו", "עם"]);
 const FILLERS = new Set(["color", "colour", "colors", "colours", "in", "on", "צבע", "בצבע", "צבעים", "בצבעים", "של"]);
 
-/** Lower case, single spaces, one form of the Hebrew geresh and gershayim. */
+/**
+ * Shared identity normalization (BIN-17: geresh variants, double space,
+ * NBSP, RTL marks, niqqud), with hyphens read as spaces for colour names.
+ */
 export function normalizeName(s: string) {
-  return s
-    .normalize("NFC")
-    .toLowerCase()
-    .replace(/['’`]/g, "׳")
-    .replace(/["”]/g, "״")
-    .replace(/[-_]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
+  return normalizeIdentity(s).replace(/[-_]/g, " ").replace(/\s+/g, " ").trim();
 }
 
 function index<T extends { en: string; he: string; also?: string[] }>(entries: T[]) {
@@ -416,13 +413,28 @@ export function colorKeyAnyLang(color: string | null | undefined) {
   return `@${p.pattern?.key ?? ""}|${tones(p.colors)}|${tones(p.patternColors)}|${keys(p.styles)}|${keys([...p.materials, ...p.finishes, ...p.features])}|${trims}`;
 }
 
-/** Text to search a colour or size by, in both languages ("black" finds "שחור"). */
+/**
+ * Text to search a colour or size by, in both languages ("black" finds
+ * "שחור"). Hebrew gender/number forms are included both ways, so "שחורה"
+ * finds a stored "שחור" and "שחור" finds a stored custom "שחורה" (BIN-17).
+ */
 export function searchableName(value: string | null | undefined) {
   if (!value) return "";
   const p = parse(value);
   const s = SIZE_INDEX.get(normalizeName(value));
   const extra = p ? [render(p, "en"), render(p, "he")] : s ? [s.en, s.he] : [];
-  return [value, ...extra].join(" ").toLowerCase();
+  const base = [value, ...extra].join(" ");
+  const forms = new Set<string>();
+  for (const tok of normalizeName(base).split(" ")) {
+    if (!HEBREW.test(tok)) continue;
+    forms.add(tok);
+    for (const stem of hebrewStem(tok)) forms.add(stem);
+    const regular = tok.replace(/[ךםןףץ]$/, (c) => ({ "ך": "כ", "ם": "מ", "ן": "נ", "ף": "פ", "ץ": "צ" })[c] ?? c);
+    forms.add(`${tok}ה`);
+    forms.add(`${regular}ים`);
+    forms.add(`${regular}ות`);
+  }
+  return `${base} ${[...forms].join(" ")}`.toLowerCase();
 }
 
 /** The built-in colour and pattern names in one language, e.g. for input suggestions. */

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { requireOwner, requireProfile } from "@/lib/auth";
+import { ownerProfile, requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { adminKeyMissingMessage, createAdminClient } from "@/lib/supabase/admin";
 import { getTr } from "@/i18n/server";
@@ -30,7 +30,9 @@ const settingsSchema = z.object({
 });
 
 async function getReceiptSettingsImpl(): Promise<ActionResult<ReceiptSettingsView>> {
-  const owner = await requireOwner();
+  const tr = await getTr();
+  const owner = await ownerProfile();
+  if (!owner) return { ok: false, error: tr("errors.OWNER_ONLY") };
   const admin = await createAdminClient();
   if (!admin) return { ok: false, error: await adminKeyMissingMessage() };
   const s = await loadReceiptSettings(admin, owner.business_id);
@@ -51,7 +53,8 @@ async function getReceiptSettingsImpl(): Promise<ActionResult<ReceiptSettingsVie
 
 async function saveReceiptSettingsImpl(input: unknown): Promise<ActionResult> {
   const tr = await getTr();
-  const owner = await requireOwner();
+  const owner = await ownerProfile();
+  if (!owner) return { ok: false, error: tr("errors.OWNER_ONLY") };
   const parsed = settingsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: tr("receipts.invalidSettings") };
   const v = parsed.data;
@@ -81,7 +84,8 @@ async function saveReceiptSettingsImpl(input: unknown): Promise<ActionResult> {
 /** Checks the Morning key without issuing anything. */
 async function testMorningImpl(input: { keyId: string; secret: string; sandbox: boolean }): Promise<ActionResult> {
   const tr = await getTr();
-  const owner = await requireOwner();
+  const owner = await ownerProfile();
+  if (!owner) return { ok: false, error: tr("errors.OWNER_ONLY") };
   const parsed = z.object({ keyId: z.string().trim().min(1).max(200), secret: z.string().trim().max(400), sandbox: z.boolean() }).safeParse(input);
   if (!parsed.success) return { ok: false, error: tr("receipts.keyRequired") };
   let secret = parsed.data.secret;
@@ -94,7 +98,8 @@ async function testMorningImpl(input: { keyId: string; secret: string; sandbox: 
     await morningToken({ keyId: parsed.data.keyId, secret, sandbox: parsed.data.sandbox });
     return { ok: true, message: tr("receipts.testOk") };
   } catch (e) {
-    return { ok: false, error: tr("receipts.testFailed", { reason: e instanceof Error ? e.message : "" }) };
+    console.error("testMorning failed", e);
+    return { ok: false, error: tr("receipts.testFailed") };
   }
 }
 
@@ -129,7 +134,7 @@ async function issueReceiptForImpl(input: {
   const row = await issueReceipt(admin, profile.business_id, saleRef, { userId: profile.id, customer, retry: retry ?? true });
   if (!row) return { ok: false, error: tr("errors.generic") };
   revalidatePath("/sales");
-  if (row.status === "failed") return { ok: false, error: tr("receipts.failed", { reason: row.error ?? "" }) };
+  if (row.status === "failed") { console.error("receipt issue failed", row.error); return { ok: false, error: tr("receipts.failed") }; }
   return { ok: true, data: toReceiptInfo(row) };
 }
 

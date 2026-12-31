@@ -1,6 +1,7 @@
 "use server";
 
 import { headers } from "next/headers";
+import { friendlyAuthError, validationMessage } from "@/lib/errors";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseConfigured } from "@/lib/supabase/config";
@@ -22,7 +23,7 @@ async function loginImpl(_prev: AuthFormState, formData: FormData): Promise<Auth
   const tr = await getTr();
   if (!supabaseConfigured) return { error: tr("demo.notConnected") };
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { error: validationMessage(parsed.error, tr) };
 
   const supabase = await createClient();
   const identifier = parsed.data.email.trim().toLowerCase();
@@ -32,7 +33,7 @@ async function loginImpl(_prev: AuthFormState, formData: FormData): Promise<Auth
     password: isUsername ? employeePassword(parsed.data.password.trim()) : parsed.data.password,
   });
   if (error) {
-    return { error: error.message.includes("banned") ? tr("errors.ACCOUNT_INACTIVE") : tr("errors.INVALID_CREDENTIALS") };
+    return { error: friendlyAuthError(error, tr, "errors.INVALID_CREDENTIALS") };
   }
   // First login with the one-time code: set a personal PIN before anything else.
   if (isUsername && signIn.user) {
@@ -47,7 +48,7 @@ async function signupImpl(_prev: AuthFormState, formData: FormData): Promise<Aut
   const tr = await getTr();
   if (!supabaseConfigured) return { error: tr("demo.notConnected") };
   const parsed = signupSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { error: validationMessage(parsed.error, tr) };
 
   const supabase = await createClient();
   const h = await headers();
@@ -62,7 +63,7 @@ async function signupImpl(_prev: AuthFormState, formData: FormData): Promise<Aut
       emailRedirectTo: `${origin}/auth/callback`,
     },
   });
-  if (error) return { error: error.message };
+  if (error) return { error: friendlyAuthError(error, tr, "errors.signupFailed") };
   if (!data.session) {
     return { message: tr("auth.checkEmail") };
   }
@@ -78,7 +79,7 @@ async function requestPasswordResetImpl(_prev: AuthFormState, formData: FormData
   const tr = await getTr();
   if (!supabaseConfigured) return { error: tr("demo.notConnected") };
   const parsed = forgotPasswordSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { error: validationMessage(parsed.error, tr) };
 
   const supabase = await createClient();
   const h = await headers();
@@ -94,18 +95,13 @@ async function resetPasswordImpl(_prev: AuthFormState, formData: FormData): Prom
   const tr = await getTr();
   if (!supabaseConfigured) return { error: tr("demo.notConnected") };
   const parsed = resetPasswordSchema.safeParse({ password: formData.get("password"), confirm: formData.get("confirm") });
-  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { error: validationMessage(parsed.error, tr) };
 
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: tr("auth.linkExpired") };
   const { error } = await supabase.auth.updateUser({ password: parsed.data.password });
-  if (error) {
-    // e.g. "New password should be different from the old password."
-    if (error.code === "same_password") return { error: tr("auth.samePassword") };
-    if (error.code === "weak_password") return { error: tr("auth.weakPassword") };
-    return { error: tr("auth.resetFailed") };
-  }
+  if (error) return { error: friendlyAuthError(error, tr, "auth.resetFailed") };
   redirect("/app");
 }
 
@@ -129,7 +125,7 @@ export async function setEmployeePin(pin: string): Promise<{ error?: string }> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { error: tr("errors.INVALID_CREDENTIALS") };
   const { error } = await supabase.auth.updateUser({ password: employeePassword(pin) });
-  if (error) return { error: error.message };
+  if (error) return { error: friendlyAuthError(error, tr, "errors.pinFailed") };
   const admin = await createAdminClient();
   if (admin) await admin.from("profiles").update({ pin_set: true }).eq("id", user.id);
   return {};

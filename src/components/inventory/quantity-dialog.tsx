@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { Minus, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
+import { useRequestId } from "@/lib/request-id";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,6 +25,8 @@ export function QuantityDialog({ item, onClose, needsApproval }: { item: Item | 
   const [reason, setReason] = useState("");
   const t = useT();
   const [pending, startTransition] = useTransition();
+  const addRequest = useRequestId();
+  const saveBusy = useRef(false);
 
   useEffect(() => {
     if (item) { setQty(item.quantity); setReason(""); }
@@ -34,15 +37,25 @@ export function QuantityDialog({ item, onClose, needsApproval }: { item: Item | 
   const delta = qty - item.quantity;
   const label = names.variant(item.size, item.color) || t("common.standard");
 
-  const save = () => startTransition(async () => {
-    if (delta === 0) { onClose(); return; }
-    const res = delta > 0
-      ? await actions.addStock({ itemId: item.id, quantity: delta })
-      : await actions.removeStock({ itemId: item.id, quantity: -delta, reason });
-    if (!res.ok) { toast.error(res.error); return; }
-    toast.success(res.message);
-    onClose();
-  });
+  const save = () => {
+    if (saveBusy.current) return;
+    saveBusy.current = true;
+    startTransition(async () => {
+      try {
+        if (delta === 0) { onClose(); return; }
+        const res = delta > 0
+          ? await actions.addStock({
+              itemId: item.id, quantity: delta,
+              requestId: addRequest.idFor(`${item.id}|${item.quantity}|${delta}`),
+            })
+          : await actions.removeStock({ itemId: item.id, quantity: -delta, reason });
+        if (!res.ok) { toast.error(res.error); return; }
+        addRequest.reset();
+        toast.success(res.message);
+        onClose();
+      } finally { saveBusy.current = false; }
+    });
+  };
 
   return (
     <Dialog open={!!item} onOpenChange={(o) => !o && onClose()}>

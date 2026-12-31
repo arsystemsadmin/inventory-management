@@ -21,11 +21,11 @@ export async function setBusinessPlan(businessId: string, plan: string, endsOn?:
   if (!parsed.success) return { ok: false, error: "Invalid plan or date." };
   if (parsed.data.plan === "test" && !parsed.data.endsOn) return { ok: false, error: "The test plan needs an end date." };
   const admin = await createAdminClient();
-  if (!admin) return { ok: false, error: "The server secret key isn't set." };
+  if (!admin) return { ok: false, error: "Employee accounts can't be managed right now. Check the developer error log." };
   // End of the chosen day, Israel time.
   const plan_ends_at = parsed.data.plan === "test" ? `${parsed.data.endsOn}T23:59:59+02:00` : null;
   const { error } = await admin.from("businesses").update({ plan: parsed.data.plan, plan_ends_at }).eq("id", parsed.data.businessId);
-  if (error) return { ok: false, error: error.message };
+  if (error) { console.error("setBusinessPlan failed", error); return { ok: false, error: "Could not update the plan. Check the developer error log." }; }
   revalidatePath("/dev/plans");
   revalidatePath("/", "layout");
   return { ok: true };

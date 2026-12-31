@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch } from "@/lib/normalize";
+
 import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CreditCard, Loader2, Minus, Plus, Search, Sparkles, Trash2 } from "lucide-react";
@@ -20,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
-import { fetchAllPages, ITEM_COLUMNS, normalizeItem } from "@/lib/catalog";
+import { fetchAllPages, ITEM_COLUMNS_NO_ALT, normalizeItem } from "@/lib/catalog";
 
 /**
  * Card payments charged straight on a terminal (or whose sale couldn't be
@@ -88,7 +90,7 @@ function AssignDialog({ event, onClose }: { event: PaymentEvent | null; onClose:
     // Slim columns, paginated: no 1,000-row truncation (BIN-02).
     const supabase = createClient();
     void fetchAllPages<Record<string, unknown>>((from, to) => {
-      let query = supabase.from("items_with_status").select(ITEM_COLUMNS)
+      let query = supabase.from("items_with_status").select(ITEM_COLUMNS_NO_ALT)
         .eq("archived", false).gt("quantity", 0).order("name").order("id").range(from, to);
       if (event.store_id) query = query.eq("store_id", event.store_id);
       return query as never;
@@ -108,9 +110,8 @@ function AssignDialog({ event, onClose }: { event: PaymentEvent | null; onClose:
     return out.slice(0, 8);
   }, [items, amount]);
   const results = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    if (!items || !needle) return [];
-    return items.filter((i) => [i.name, searchableName(i.color), searchableName(i.size), i.sku].some((x) => x?.toLowerCase().includes(needle))).slice(0, 30);
+    if (!items || !q.trim()) return [];
+    return items.filter((i) => matchesSearch(q, [i.name, i.alt_name, searchableName(i.color), searchableName(i.size), i.sku])).slice(0, 30);
   }, [items, q]);
 
   const add = (item: Item, quantity = 1) => setLines((ls) => {

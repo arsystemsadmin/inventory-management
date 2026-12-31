@@ -1,10 +1,11 @@
 import { notFound } from "next/navigation";
+import { assertLoaded } from "@/lib/load-error";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { loadInventory } from "@/lib/queries";
 import { isDemoMode } from "@/lib/mode";
 import { LiveRefresh } from "@/components/live-refresh";
-import { DemoStorePage } from "@/components/demo/demo-pages";
+import { DemoStorePage } from "@/components/demo/demo-lazy";
 import { StoreDetailView, type RecentSale } from "@/components/views/store-detail-view";
 import type { StoreTodaySummary } from "@/components/views/stores-view";
 import type { Store } from "@/lib/types";
@@ -17,17 +18,21 @@ export default async function StorePage({ params }: { params: Promise<{ id: stri
   const supabase = await createClient();
   const isOwner = profile.role === "owner";
 
-  const { data: store } = await supabase.from("stores").select("*").eq("id", id).maybeSingle();
+  const storeRes = await supabase.from("stores").select("*").eq("id", id).maybeSingle();
+  assertLoaded("store", storeRes);
+  const store = storeRes.data;
   if (!store) notFound(); // RLS: unassigned stores simply don't exist for employees
 
-  const [{ items, stores }, { data: summary }, { data: recent }, members, employees] = await Promise.all([
+  const [{ items, stores }, summaryRes, recentRes, members, employees] = await Promise.all([
     loadInventory(id),
     supabase.rpc("sales_summary"),
     supabase.from("sales").select("*")
       .eq("store_id", id).order("created_at", { ascending: false }).limit(8),
-    isOwner ? supabase.from("store_members").select("profile_id").eq("store_id", id) : Promise.resolve({ data: [] }),
-    isOwner ? supabase.from("profiles").select("id, full_name, active").eq("role", "employee").order("full_name") : Promise.resolve({ data: [] }),
+    isOwner ? supabase.from("store_members").select("profile_id").eq("store_id", id) : Promise.resolve({ data: [], error: null }),
+    isOwner ? supabase.from("profiles").select("id, full_name, active").eq("role", "employee").order("full_name") : Promise.resolve({ data: [], error: null }),
   ]);
+  assertLoaded("store", summaryRes, recentRes, members, employees);
+  const summary = summaryRes.data; const recent = recentRes.data;
 
   return (
     <>

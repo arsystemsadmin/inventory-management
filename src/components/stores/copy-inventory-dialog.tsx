@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
@@ -16,10 +16,12 @@ import { formatMoney } from "@/lib/format";
 import { useNames } from "@/lib/use-names";
 import type { Item, Store } from "@/lib/types";
 import { useT } from "@/i18n/client";
+import { catalogKeysOf } from "@/lib/catalog";
+import { matchesSearch } from "@/lib/normalize";
+import { searchableName } from "@/lib/color-names";
+import { searchableCategory } from "@/lib/tags";
 
-const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
-const keyOf = (r: { name: string; size?: string | null; color?: string | null }) =>
-  [norm(r.name), norm(r.size), norm(r.color)].join("|");
+const isHere = (here: Set<string>, r: Item) => catalogKeysOf(r).some((k) => here.has(k));
 
 /**
  * Copy selected items from one store (the shop's main inventory) into
@@ -49,13 +51,18 @@ export function CopyInventoryDialog({
   const [q, setQ] = useState("");
   const [includeQuantities, setIncludeQuantities] = useState(false);
   const [loadedStores, setLoadedStores] = useState<Pick<Store, "id" | "name">[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [reload, setReload] = useState(0);
+  const copyBusy = useRef(false);
 
   // Callers may pass the store list; otherwise load it when opened.
   useEffect(() => {
     if (!open || stores.length) return;
     let live = true;
     void actions.listStores().then((res) => {
-      if (live && res.ok && res.data) setLoadedStores(res.data);
+      if (!live) return;
+      if (res.ok && res.data) setLoadedStores(res.data);
+      else if (!res.ok) setLoadError(res.error);
     });
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -82,6 +89,7 @@ export function CopyInventoryDialog({
     if (!open || !fromId || !target) return;
     let live = true;
     setItems(null);
+    setLoadError(null);
     setPicked(new Set());
     void (async () => {
       const [src, dst] = await Promise.all([
@@ -89,8 +97,10 @@ export function CopyInventoryDialog({
         actions.listStoreItems(target.id),
       ]);
       if (!live) return;
-      if (!src.ok) { toast.error(src.error); setItems([]); return; }
-      const here = new Set((dst.ok ? (dst.data as unknown as Item[]) : []).map(keyOf));
+      // A failed load is an error with retry, never an empty list.
+      if (!src.ok) { setLoadError(src.error); return; }
+      if (!dst.ok) { setLoadError(dst.error); return; }
+      const here = new Set((dst.data as unknown as Item[]).flatMap((i) => catalogKeysOf(i)));
       const list = (src.data as unknown as Item[])
         .sort((a, b) => a.name.localeCompare(b.name)
           || (a.size ?? "").localeCompare(b.size ?? "", undefined, { numeric: true })
@@ -99,19 +109,17 @@ export function CopyInventoryDialog({
       setItems(list);
       // Start with everything copyable picked: the usual case is "bring my
       // main inventory over", then untick what this store doesn't need.
-      setPicked(new Set(list.filter((i) => !here.has(keyOf(i))).map((i) => i.id)));
+      setPicked(new Set(list.filter((i) => !isHere(here, i)).map((i) => i.id)));
     })();
     return () => { live = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, fromId, target?.id]);
+  }, [open, fromId, target?.id, reload]);
 
   const visible = useMemo(() => {
     if (!items) return [];
-    const needle = q.trim().toLowerCase();
-    return needle
-      ? items.filter((i) => [i.name, i.size, i.color, i.category, i.sku]
-          .some((x) => x?.toLowerCase().includes(needle)))
-      : items;
+    return items.filter((i) => matchesSearch(q, [
+      i.name, i.alt_name, searchableName(i.size), searchableName(i.color), searchableCategory(i.category), i.sku,
+    ]));
   }, [items, q]);
 
   if (!target) return null;
@@ -124,8 +132,10 @@ export function CopyInventoryDialog({
     });
 
   const copy = () => {
-    if (!picked.size) return;
+    if (!picked.size || copyBusy.current) return;
+    copyBusy.current = true;
     startTransition(async () => {
+     try {
       const res = await actions.copyInventory({
         fromStoreId: fromId, toStoreId: target.id,
         itemIds: [...picked], includeQuantities,
@@ -135,10 +145,14 @@ export function CopyInventoryDialog({
       const { copied, skipped } = res.data ?? { copied: 0, skipped: 0 };
       toast.success(
         t("stores.copyDone", { count: copied, name: target.name })
-        + (skipped ? ` · ${t("stores.copySkipped", { count: skipped })}` : ""),
+        + (skipped ? ` · ${t("stores.copySkipped", { count: skipped })}` : "")
+        + (res.data?.codeChanged?.length
+          ? ` · ${t("stores.catalogNewCode")}: ${res.data.codeChanged.join(", ")}` : ""),
+        { duration: 10000 },
       );
       onClose();
       onDone?.();
+     } finally { copyBusy.current = false; }
     });
   };
 
@@ -173,7 +187,7 @@ export function CopyInventoryDialog({
             </span>
             <span className="flex gap-3">
               <button type="button" className="font-medium text-primary underline"
-                onClick={() => setPicked(new Set((items ?? []).filter((i) => !alreadyHere.has(keyOf(i))).map((i) => i.id)))}>
+                onClick={() => setPicked(new Set((items ?? []).filter((i) => !isHere(alreadyHere, i)).map((i) => i.id)))}>
                 {t("stores.copySelectAll")}
               </button>
               <button type="button" className="font-medium text-primary underline"
@@ -182,14 +196,21 @@ export function CopyInventoryDialog({
               </button>
             </span>
           </div>
-          {items === null ? (
+          {loadError ? (
+            <div className="grid justify-items-center gap-2 py-8 text-center">
+              <p role="alert" className="text-sm text-muted-foreground">{loadError}</p>
+              <Button type="button" variant="outline" onClick={() => setReload((n) => n + 1)}>
+                {t("common.retry")}
+              </Button>
+            </div>
+          ) : items === null ? (
             <p className="py-8 text-center text-sm text-muted-foreground" role="status">{t("common.loading")}</p>
           ) : visible.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{t("stores.copyEmpty")}</p>
           ) : (
             <ul className="max-h-[42dvh] divide-y overflow-y-auto rounded-lg border bg-card">
               {visible.map((i) => {
-                const here = alreadyHere.has(keyOf(i));
+                const here = isHere(alreadyHere, i);
                 const variant = names.variant(i.size, i.color);
                 return (
                   <li key={i.id}>
@@ -206,6 +227,7 @@ export function CopyInventoryDialog({
                       />
                       <span className="min-w-0 flex-1">
                         <bdi className="block truncate font-medium">{i.name}</bdi>
+                        {i.alt_name && <bdi className="block truncate text-xs text-muted-foreground">{i.alt_name}</bdi>}
                         <span className="block text-xs tabular-nums text-muted-foreground">
                           {[variant, formatMoney(i.price_cents), t("sell.inStock", { count: i.quantity })]
                             .filter(Boolean).join(" · ")}

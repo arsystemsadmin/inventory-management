@@ -3,7 +3,7 @@ import { loadInventory } from "@/lib/queries";
 import { isDemoMode } from "@/lib/mode";
 import { SellView } from "@/components/views/sell-view";
 import { LiveRefresh } from "@/components/live-refresh";
-import { DemoSellPage } from "@/components/demo/demo-pages";
+import { DemoSellPage } from "@/components/demo/demo-lazy";
 import { getT } from "@/i18n/server";
 
 export async function generateMetadata() {

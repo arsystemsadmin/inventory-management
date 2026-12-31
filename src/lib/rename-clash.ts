@@ -1,4 +1,5 @@
 import { variantLabel } from "./format";
+import { normalizeIdentity } from "./normalize";
 import type { Lang } from "@/i18n/settings";
 import type { Translate } from "./errors";
 
@@ -50,7 +51,8 @@ export type EditClash = {
   color: string | null;
 };
 
-export const normIdentity = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+/** Identity normalization (BIN-17): geresh/double-space/NBSP/RTL-mark/niqqud-proof. */
+export const normIdentity = normalizeIdentity;
 
 const variantKey = (storeId: string, name: string, size?: string | null, color?: string | null) =>
   [storeId, normIdentity(name), normIdentity(size), normIdentity(color)].join("|");

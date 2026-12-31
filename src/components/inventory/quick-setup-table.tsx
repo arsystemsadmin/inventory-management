@@ -141,7 +141,7 @@ export function QuickSetupTable({
                         <td className="px-1 py-0.5">
                           <input id={`tcolor-${c.key}`} value={c.color} onChange={(e) => setColor(p.key, c.key, { color: e.target.value })}
                             onKeyDown={(e) => onEnter(e, r, "color")}
-                            placeholder={t("bulk.colorPlaceholder")} aria-label={t("bulk.colVariation")} maxLength={100} dir="auto"
+                            placeholder={t("bulk.colorPlaceholder")} aria-label={t("bulk.colVariation")} maxLength={40} dir="auto"
                             className={cn(cell, "w-28")} />
                         </td>
                         <td className="px-1 py-0.5">

@@ -1,4 +1,5 @@
 "use client";
+import { matchesSearch } from "@/lib/normalize";
 
 import { brandList } from "@/lib/brands";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -25,6 +26,8 @@ import { useCatalogItems } from "@/lib/catalog-cache";
 import { useLang, useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
+import { ProductName } from "./product-name";
+import { ProductEditDialog } from "./product-edit-dialog";
 
 export type InventoryStore = { id: string; business_id: string; name: string; inventory_locked_at: string | null; status: string };
 
@@ -98,6 +101,7 @@ export function InventoryView({
   useEffect(() => { if (!fixedStoreId && !storeChosen.current) setStoreId(startStore); }, [startStore, fixedStoreId]);
   const [showArchived, setShowArchived] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [catalogOpen, setCatalogOpen] = useState(false);
   const [settingQty, setSettingQty] = useState<Item | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -167,17 +171,17 @@ export function InventoryView({
   const categoryNames = useMemo(() => Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort(), [items]);
   const tagOk = (v: Item) => tagFilter.every((tg) => hasTag(v.tags ?? [], tg));
 
-  const matches = (p: Product, v: Item, needle: string) => {
-    const productMatch = !needle || [p.name.toLowerCase(), searchableCategory(p.category)].some((x) => x.includes(needle));
-    return tagOk(v) && (productMatch || [v.sku, searchableName(v.size), searchableName(v.color), searchableTags(v.tags), v.brand]
-      .some((x) => x?.toLowerCase().includes(needle)));
-  };
+  // Multi-token name+color search (BIN-17): every word must match this
+  // variation (or its product), with geresh/niqqud/final-letter folding.
+  const matches = (p: Product, v: Item) => tagOk(v) && matchesSearch(q, [
+    p.name, p.alt_name, searchableCategory(p.category), v.sku, searchableName(v.size),
+    searchableName(v.color), searchableTags(v.tags), v.brand,
+  ]);
 
   const products = useMemo(() => {
-    const needle = q.trim().toLowerCase();
     return scopedProducts
       .filter((p) => !category || categoryKey(p.category) === category)
-      .map((p) => ({ product: p, variants: p.variants.filter((v) => matches(p, v, needle)) }))
+      .map((p) => ({ product: p, variants: p.variants.filter((v) => matches(p, v)) }))
       .filter((x) => x.variants.length > 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scopedProducts, q, category, tagFilter]);
@@ -198,14 +202,13 @@ export function InventoryView({
   // appears, under that variation's level. Removed items never restock.
   // Store, category, search and tags apply.
   const restockSections = useMemo(() => {
-    const needle = q.trim().toLowerCase();
     const active = items.filter((i) => (storeId ? i.store_id === storeId : true) && !i.archived);
     const grouped = groupProducts(active)
       .filter((p) => !category || categoryKey(p.category) === category)
       .map((p) => ({
         product: p,
         variants: p.variants
-          .filter((v) => v.stock_status !== "OK" && matches(p, v, needle))
+          .filter((v) => v.stock_status !== "OK" && matches(p, v))
           .sort((a, b) => STOCK_ORDER[a.stock_status] - STOCK_ORDER[b.stock_status] || sortVariants(a, b)),
       }))
       .filter((x) => x.variants.length > 0)
@@ -544,9 +547,9 @@ export function InventoryView({
                               />
                             </Link>
                             <div className="min-w-0">
-                              <Link href={productHref(v.id)} className="block truncate text-[1.0625rem] font-semibold leading-snug text-brand-ink hover:underline">
-                                <bdi>{p.name}</bdi>
-                              </Link>
+                              <ProductName name={p.name} altName={p.alt_name} href={productHref(v.id)}
+                                onAddTranslation={() => setEditingProduct(p)}
+                                nameClassName="text-[1.0625rem] font-semibold leading-snug text-brand-ink" />
                               <p className="flex items-baseline gap-1 text-sm tabular-nums text-brand-meta">
                                 <bdi className="min-w-0 truncate">{vLabel}</bdi>
                                 <span aria-hidden>·</span>
@@ -621,13 +624,10 @@ export function InventoryView({
                             <ThumbWithDot path={p.image_path} alt={p.name} status={p.status} />
                           </Link>
                           <div className="min-w-0">
-                            <Link
+                            <ProductName name={p.name} altName={p.alt_name}
                               href={productHref(p.variants[0].id)}
-                              className="block truncate text-[1.0625rem] font-semibold leading-snug text-brand-ink hover:underline"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <bdi>{p.name}</bdi>
-                            </Link>
+                              onAddTranslation={() => setEditingProduct(p)}
+                              nameClassName="text-[1.0625rem] font-semibold leading-snug text-brand-ink" />
                             <button
                               type="button"
                               aria-expanded={open}
@@ -722,6 +722,13 @@ export function InventoryView({
         needsApproval={needsApproval}
         categories={categoryNames}
         brands={brandList(items)}
+        isOwner={isOwner}
+      />
+      <ProductEditDialog
+        product={editingProduct}
+        onClose={() => setEditingProduct(null)}
+        needsApproval={editingProduct ? needsApproval(editingProduct.store_id) : false}
+        categories={categoryNames}
       />
       <CatalogDialog
         open={catalogOpen}

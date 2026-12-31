@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import { assertLoaded, loadFailed, missingSchema } from "@/lib/load-error";
 import { requireProfile } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { isDemoMode } from "@/lib/mode";
@@ -19,12 +20,15 @@ export default async function ClosingPage() {
   if (isDemoMode) return <DemoUnavailable k="closing.notInDemo" />;
   const profile = await requireProfile();
   const supabase = await createClient();
-  const [{ data: biz }, { data: stores }, closingsRes, { data: people }] = await Promise.all([
+  const [bizRes, storesRes, closingsRes, peopleRes] = await Promise.all([
     supabase.from("businesses").select("name, timezone").single(),
     supabase.from("stores").select("id, name, status").neq("status", "closed").order("name"),
     supabase.from("store_closings").select("*").order("day", { ascending: false }).limit(60),
     supabase.from("profiles").select("id, full_name"),
   ]);
+  assertLoaded("closing", bizRes, storesRes, peopleRes);
+  if (closingsRes.error && !missingSchema(closingsRes.error)) loadFailed("closing", closingsRes.error);
+  const biz = bizRes.data; const stores = storesRes.data; const people = peopleRes.data;
   const cookieStore = (await cookies()).get(ACTIVE_STORE_COOKIE)?.value;
   const list = stores ?? [];
   const store = list.find((s) => s.id === cookieStore)?.id ?? list[0]?.id ?? "";
@@ -36,8 +40,8 @@ export default async function ClosingPage() {
         today={todayIn(biz?.timezone ?? "Asia/Jerusalem")}
         isOwner={profile.role === "owner"}
         businessName={biz?.name ?? ""}
-        closings={(closingsRes.error ? [] : closingsRes.data ?? []) as StoreClosing[]}
-        notMigrated={!!closingsRes.error}
+        closings={((missingSchema(closingsRes.error) ? [] : closingsRes.data) ?? []) as StoreClosing[]}
+        notMigrated={missingSchema(closingsRes.error)}
         peopleNames={Object.fromEntries((people ?? []).map((p) => [p.id, p.full_name]))}
       />
       <LiveRefresh tables={["store_closings", "sales"]} />

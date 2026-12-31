@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CopyPlus, Link2, Plus, Search } from "lucide-react";
 import { toast } from "sonner";
@@ -10,7 +10,9 @@ import { useActions } from "@/lib/actions-context";
 import { mergeCatalogRows } from "@/lib/catalog-cache";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
-import { searchableTags } from "@/lib/tags";
+import { searchableCategory, searchableTags } from "@/lib/tags";
+import { catalogKeyOf } from "@/lib/catalog";
+import { matchesSearch } from "@/lib/normalize";
 import type { Item } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -46,6 +48,8 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
   const [q, setQ] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState<"copy" | "link" | null>(null);
+  const busyRef = useRef(false);
+  const [sourceId, setSourceId] = useState<string | null>(null);
 
   const norm = (code ?? "").trim().toLowerCase();
   const elsewhere = useMemo(
@@ -54,19 +58,27 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
       : []),
     [items, storeId, norm],
   );
-  const source = elsewhere[0] ?? null;
+  // Same code on different items in other stores (BIN-18): never pick
+  // silently — the person chooses which item this code means here.
+  const distinctElsewhere = useMemo(() => {
+    const byKey = new Map<string, Item>();
+    for (const i of elsewhere) if (!byKey.has(catalogKeyOf(i))) byKey.set(catalogKeyOf(i), i);
+    return [...byKey.values()];
+  }, [elsewhere]);
+  const ambiguous = distinctElsewhere.length > 1;
+  const source = ambiguous
+    ? distinctElsewhere.find((i) => i.id === sourceId) ?? null
+    : elsewhere[0] ?? null;
   const sourceStore = source ? stores.find((s) => s.id === source.store_id)?.name ?? "" : "";
 
-  const candidates = useMemo(() => {
-    const needle = q.trim().toLowerCase();
-    return items
-      .filter((i) => i.store_id === storeId && !i.archived)
-      .filter((i) => !needle || i.name.toLowerCase().includes(needle)
-        || [i.sku, searchableName(i.size), searchableName(i.color), searchableTags(i.tags), i.brand]
-          .some((x) => x?.toLowerCase().includes(needle)))
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .slice(0, 30);
-  }, [items, storeId, q]);
+  const candidates = useMemo(() => items
+    .filter((i) => i.store_id === storeId && !i.archived)
+    .filter((i) => matchesSearch(q, [
+      i.name, i.alt_name, searchableCategory(i.category), i.sku, searchableName(i.size),
+      searchableName(i.color), searchableTags(i.tags), i.brand,
+    ]))
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 30), [items, storeId, q]);
   const selected = candidates.find((i) => i.id === selectedId)
     ?? items.find((i) => i.id === selectedId && i.store_id === storeId) ?? null;
 
@@ -76,13 +88,15 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
   };
 
   const copyHere = async () => {
-    if (!source || !code) return;
+    if (!source || !code || busyRef.current) return;
+    busyRef.current = true;
     setBusy("copy");
     // Quantity 1: the physical piece that was just scanned is here now.
     const res = await actions.addFromCatalog({
       toStoreId: storeId,
       entries: [{ sourceItemId: source.id, quantity: 1 }],
     });
+    busyRef.current = false;
     setBusy(null);
     if (!res.ok) { toast.error(res.error); return; }
     if (!res.data?.added) { toast.warning(t("scan.copyAlreadyHere")); return; }
@@ -94,9 +108,11 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
   };
 
   const link = async () => {
-    if (!selected || !code) return;
+    if (!selected || !code || busyRef.current) return;
+    busyRef.current = true;
     setBusy("link");
     const res = await actions.saveItemEdit({ itemId: selected.id, changes: { sku: code.trim() } });
+    busyRef.current = false;
     setBusy(null);
     if (!res.ok) { toast.error(res.error); return; }
     if (res.data === "requested") {
@@ -111,7 +127,7 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
   };
 
   return (
-    <Dialog open={code !== null} onOpenChange={(o) => { if (!o) { setQ(""); setSelectedId(null); onClose(); } }}>
+    <Dialog open={code !== null} onOpenChange={(o) => { if (!o) { setQ(""); setSelectedId(null); setSourceId(null); onClose(); } }}>
       <DialogContent data-testid="unknown-barcode-sheet">
         <DialogHeader>
           <DialogTitle>{t("scan.unknownTitle")}</DialogTitle>
@@ -120,7 +136,43 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
           </DialogDescription>
         </DialogHeader>
 
-        {source && (
+        {ambiguous && (
+          <div className="grid gap-2 rounded-2xl bg-brand-pale p-3" data-testid="unknown-choose">
+            <p className="text-sm font-medium">{t("scan.unknownChoose")}</p>
+            <ul className="grid gap-1.5">
+              {distinctElsewhere.map((i) => {
+                const on = sourceId === i.id;
+                const storeName = stores.find((x) => x.id === i.store_id)?.name ?? "";
+                return (
+                  <li key={i.id}>
+                    <button type="button" aria-pressed={on}
+                      onClick={() => setSourceId(on ? null : i.id)}
+                      className={cn("press flex min-h-14 w-full items-center gap-3 rounded-xl bg-card px-3 py-2 text-start",
+                        on && "ring-2 ring-primary")}>
+                      <ItemThumb path={i.image_path} alt={i.name} className="size-10 shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <bdi className="block truncate font-semibold">{label(i)}</bdi>
+                        <span className="block text-sm text-brand-meta">
+                          {t("scan.unknownInStore", { store: isolate(storeName) })}
+                          {" · "}{formatMoney(i.price_cents)}
+                        </span>
+                      </span>
+                      <span aria-hidden className={cn("grid size-6 shrink-0 place-items-center rounded-full border-2",
+                        on ? "border-primary bg-primary text-primary-foreground" : "border-brand-sand")}>
+                        {on && <span className="size-2 rounded-full bg-current" />}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <Button size="lg" className="w-full" disabled={!source || busy !== null} onClick={copyHere} aria-busy={busy === "copy"}>
+              <CopyPlus className="size-5" strokeWidth={1.5} /> {t("scan.copyHere")}
+            </Button>
+          </div>
+        )}
+
+        {source && !ambiguous && (
           <div className="grid gap-2 rounded-2xl bg-brand-pale p-3">
             <div className="flex items-center gap-3">
               <ItemThumb path={source.image_path} alt={source.name} className="size-12 shrink-0" />
@@ -139,7 +191,7 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
         )}
 
         <div className="grid gap-1">
-          <Button size="lg" variant={source ? "outline" : "default"} className="w-full"
+          <Button size="lg" variant={elsewhere.length ? "outline" : "default"} className="w-full"
             onClick={() => { onClose(); router.push(`/inventory/setup?code=${encodeURIComponent(code ?? "")}`); }}>
             <Plus className="size-5" strokeWidth={1.5} /> {t("scan.addNewItem")}
           </Button>

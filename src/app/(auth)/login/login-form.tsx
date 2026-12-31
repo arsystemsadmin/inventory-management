@@ -11,7 +11,7 @@ import { safeAction } from "@/lib/safe-call";
 const safeLogin = safeAction("login", login);
 import { Button } from "@/components/ui/button";
 import { RuledField } from "@/components/auth/ruled-field";
-import { demoAccounts, demoLogin } from "@/lib/demo/auth";
+import type { demoAccounts } from "@/lib/demo/auth";
 import { isDemoMode } from "@/lib/mode";
 import { useT } from "@/i18n/client";
 
@@ -23,6 +23,7 @@ export function LoginForm({ next, noticeKey }: { next?: string; noticeKey?: "aut
   const [state, action, pending] = useActionState(
     async (prev: { error?: string } | undefined, form: FormData) => {
       if (!isDemoMode) return safeLogin(prev, form);
+      const { demoLogin } = await import("@/lib/demo/auth");
       const res = await demoLogin(form);
       if (!res.error) router.replace(safeNext(next));
       return res;
@@ -33,7 +34,7 @@ export function LoginForm({ next, noticeKey }: { next?: string; noticeKey?: "aut
   const [password, setPassword] = useState("");
   const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [accounts, setAccounts] = useState<ReturnType<typeof demoAccounts>>([]);
-  useEffect(() => { if (isDemoMode) setAccounts(demoAccounts()); }, []);
+  useEffect(() => { if (isDemoMode) void import("@/lib/demo/auth").then((m) => setAccounts(m.demoAccounts())); }, []);
 
   // Native inputs keep `required` semantics via this guard, so empty
   // fields say what is missing under the field instead of a browser bubble.

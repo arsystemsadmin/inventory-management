@@ -1,5 +1,7 @@
 "use client";
 
+import { normalizeIdentity } from "@/lib/normalize";
+
 import { brandList } from "@/lib/brands";
 import { AddPiecesView } from "@/components/inventory/add-pieces-view";
 import { useEffect } from "react";
@@ -17,6 +19,7 @@ import { SellView } from "@/components/views/sell-view";
 import { SoldRestockView } from "@/components/views/sold-restock-view";
 import { dayWindow, inWindows, lastShiftWindows, type SoldPeriod, type SoldWindow } from "@/lib/sold-restock";
 import { parseSalesRange, salesRangeStart } from "@/lib/sales-range";
+import { summarizeSales, summaryBucket } from "@/lib/sales-summary";
 import { StoreDetailView } from "@/components/views/store-detail-view";
 import { StoresView } from "@/components/views/stores-view";
 import { QuickSetupView } from "@/components/inventory/quick-setup-view";
@@ -162,6 +165,7 @@ export function DemoSalesPage({ store: linkedStore, range: rangeParam, from, to 
   const pending = visibleApprovals(state, user).filter((r) => r.kind === "void_sale" && r.status === "pending").map((r) => r.sale_id!);
   return (
     <SalesView sales={sales} stores={inventoryStores(state, user)} peopleNames={names(state, user)}
+      summary={summarizeSales(sales, summaryBucket(new Date(since), until ? new Date(until) : new Date(now)))}
       pendingVoidIds={pending} isOwner={isOwner(user)} range={range} from={fromOk} to={toOk} store={store} asOf={new Date(now).toISOString()} />
   );
 }
@@ -307,13 +311,14 @@ function useDemoDetail(id: string): Omit<DetailProps, "role"> | null {
   const items = visibleItems(state, user);
   const anchor = items.find((i) => i.id === id);
   if (!anchor) return null;
-  const key = anchor.name.trim().toLowerCase();
-  const siblings = items.filter((i) => i.store_id === anchor.store_id && i.name.trim().toLowerCase() === key);
+  const key = normalizeIdentity(anchor.name);
+  const siblings = items.filter((i) => i.store_id === anchor.store_id && normalizeIdentity(i.name) === key);
   const ids = new Set(siblings.map((i) => i.id));
   return {
     anchor,
     siblings,
     store: inventoryStores(state, user).find((s) => s.id === anchor.store_id) ?? null,
+    stores: inventoryStores(state, user),
     sales: visibleSales(state, user).filter((s) => ids.has(s.item_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 500),
     movements: state.movements.filter((m) => ids.has(m.item_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 300),
     peopleNames: names(state, user),
@@ -347,14 +352,14 @@ export function DemoAddPiecesPage() {
   const items = visibleItems(state, user);
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
   const stores = inventoryStores(state, user).filter((s) => s.status !== "closed");
-  return <AddPiecesView stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} brands={brandList(items)} items={items} />;
+  return <AddPiecesView stores={stores.map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))} categories={categories} brands={brandList(items)} items={items} isOwner={isOwner(user)} />;
 }
 
 export function DemoQuickSetupPage({ initialCode }: { initialCode?: string }) {
   const { state, user } = useDemoSession();
   const items = visibleItems(state, user);
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
-  return <QuickSetupView stores={inventoryStores(state, user)} categories={categories} items={items} initialCode={initialCode} />;
+  return <QuickSetupView stores={inventoryStores(state, user)} categories={categories} items={items} initialCode={initialCode} isOwner={isOwner(user)} />;
 }
 
 export function DemoReportsPage({ period }: { period: ReportPeriod }) {

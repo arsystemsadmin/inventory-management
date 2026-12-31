@@ -177,7 +177,7 @@ function paint(ctx: CanvasRenderingContext2D, d: ShiftReceiptData, o: Opts, font
     // Overnight shifts name the end day briefly, e.g. "20:00 – 05:00 (15 Nov)".
     const out = sameDay ? timeFmt.format(new Date(s.clock_out)) : `${timeFmt.format(new Date(s.clock_out))} (${dayFmt.format(new Date(s.clock_out))})`;
     pair(t("shiftReceipt.time"), `${timeFmt.format(new Date(s.clock_in))} – ${out}`);
-    pair(t("shiftReceipt.hoursAtRate", { rate: formatMoney(s.rate_cents) }), formatMinutes(s.minutes));
+    pair(t("shiftReceipt.hoursAtRate", { rate: formatMoney(s.rate_cents) }), formatMinutes(s.minutes, locale.startsWith("he") ? "he" : "en"));
     pair(t("shiftReceipt.amount"), formatMoney(s.amount_cents), 14, 600);
     if (s.note) para(`${t("shiftReceipt.note")}: ${s.note}`, 12, 400, MUTED, 2);
   });
@@ -185,7 +185,7 @@ function paint(ctx: CanvasRenderingContext2D, d: ShiftReceiptData, o: Opts, font
   rule(10, 12);
   const minutes = d.shifts.reduce((n, s) => n + s.minutes, 0);
   const cents = d.shifts.reduce((n, s) => n + s.amount_cents, 0);
-  pair(t("shiftReceipt.totalHours"), formatMinutes(minutes), 14, 600);
+  pair(t("shiftReceipt.totalHours"), formatMinutes(minutes, locale.startsWith("he") ? "he" : "en"), 14, 600);
   pair(t("shiftReceipt.total"), formatMoney(cents), 20, 700, INK);
   rule(6, 12);
   para(t("shiftReceipt.footer"), 11, 400, MUTED, 0, "center");

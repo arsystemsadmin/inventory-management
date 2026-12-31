@@ -642,7 +642,7 @@ export function QuickSetupView({ stores, categories, items = [], initialCode }: 
                   <div className="mb-2 flex gap-2">
                     <label className="min-h-12 min-w-0 flex-1 rounded-xl border border-brand-sand bg-[#f6f5f0] px-2.5 py-1.5">
                       <span className="block text-[0.625rem] font-bold uppercase tracking-wide text-brand-meta">{t("bulk.colProduct")}</span>
-                      <input id={`name-${p.key}`} value={p.name} disabled={!!p.existing}
+                      <input id={`name-${p.key}`} value={p.name} disabled={!!p.existing} dir="auto"
                         onChange={(e) => updateProduct(p.key, { name: e.target.value })}
                         placeholder={t("bulk.namePlaceholder")} maxLength={200}
                         aria-invalid={showErrors && !p.name.trim()}

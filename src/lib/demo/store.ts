@@ -31,7 +31,7 @@ export type DemoShift = {
 };
 export type DemoApproval = {
   id: string; business_id: string; store_id: string; kind: "archive_item" | "void_sale" | "edit_item";
-  item_id: string | null; sale_id: string | null; changes: Record<string, string | number | null> | null;
+  item_id: string | null; sale_id: string | null; changes: Record<string, unknown> | null;
   reason: string | null; status: "pending" | "approved" | "rejected"; requested_by: string; requested_at: string;
   decided_by: string | null; decided_at: string | null; decision_note: string | null;
 };

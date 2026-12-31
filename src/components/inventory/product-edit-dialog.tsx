@@ -87,7 +87,8 @@ export function ProductEditDialog({
     if (!Object.keys(changes).length) { toast.error(t("errors.NO_CHANGES")); return; }
     startTransition(async () => {
       const res = await actions.saveProductEdit({
-        storeId: product.store_id, name: product.name, changes, reason,
+        storeId: product.store_id, name: product.name,
+        itemIds: product.variants.map((v) => v.id), changes, reason,
         photoScope, photoItemId: base.id,
       });
       if (!res.ok) { toast.error(res.error); return; }
@@ -109,7 +110,7 @@ export function ProductEditDialog({
         <form onSubmit={submit} className="grid gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="p-name">{t("form.productName")}</Label>
-            <Input id="p-name" value={f.name} onChange={set("name")} required maxLength={200} />
+            <Input id="p-name" value={f.name} onChange={set("name")} required maxLength={200} dir="auto" />
           </div>
           <PhotoField value={imagePath} onChange={setImagePath} businessId={base.business_id} storeId={product.store_id} onUploadingChange={setUploading} />
           {product.variants.length > 1 && imagePath !== product.image_path && (
@@ -133,7 +134,7 @@ export function ProductEditDialog({
           )}
           <div className="grid gap-1.5">
             <Label htmlFor="p-category">{t("fields.category")}</Label>
-            <Input id="p-category" list="p-category-options" value={f.category} onChange={set("category")} maxLength={100} />
+            <Input id="p-category" list="p-category-options" value={f.category} onChange={set("category")} maxLength={100} dir="auto" />
             <datalist id="p-category-options">{categories.map((c) => <option key={c} value={c} />)}</datalist>
           </div>
           <div className="grid grid-cols-3 gap-3">

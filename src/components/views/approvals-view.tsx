@@ -21,12 +21,14 @@ const FIELD_LABELS = {
   name: "fields.name", sku: "fields.sku", category: "fields.category", size: "fields.size", color: "fields.color",
   price_cents: "fields.price", cost_cents: "fields.cost", low_stock_threshold: "fields.lowStockAlert", quantity_delta: "fields.removeStock",
   image_path: "fields.photo", variant_image_path: "fields.photo", variation_image_path: "fields.photo",
+  brand: "pieces.brandShort", tags: "tags.title",
 } as const;
 
 function fmtField(k: string, v: unknown, units: (n: number) => string) {
   if (v === null || v === undefined || v === "") return "—";
   if (k.endsWith("_cents")) return formatMoney(Number(v));
   if (k === "quantity_delta") return units(-Number(v));
+  if (Array.isArray(v)) return v.join(", ") || "—";
   return String(v);
 }
 
@@ -80,7 +82,7 @@ export function ApprovalsView({
         </div>
         {r.kind === "edit_item" && r.changes && (
           <ul className="divide-y divide-border rounded-lg border border-border bg-background px-3 text-sm">
-            {Object.entries(r.changes).map(([k, v]) => (
+            {Object.entries(r.changes).filter(([k]) => !k.startsWith("_")).map(([k, v]) => (
               <li key={k} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 py-1.5">
                 <span className="shrink-0 text-muted-foreground">{k in FIELD_LABELS ? t(FIELD_LABELS[k as keyof typeof FIELD_LABELS]) : k}</span>
                 {k !== "quantity_delta" && i && (

@@ -7,6 +7,7 @@ import { getCurrentProfile } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
 import type { ActionResult, AddVariationsResult, CartLineInput, CartResult, PaymentInput, SellResult } from "@/lib/types";
 import { variantLabel } from "@/lib/format";
+import { clashMessage, findEditClash, normIdentity, renameTargets, type ClashRow, type EditTarget } from "@/lib/rename-clash";
 import { pieceWord, storedCategory } from "@/lib/tags";
 
 import { cartSchema, itemFields, newItemSchema, newPieceSchema, proofPath as proofSchema, newItemsSchema, paymentSchema, qty, STORAGE_IMAGE_PATH, uuid } from "@/lib/validation";
@@ -37,12 +38,64 @@ const badImage = (p: string | null | undefined) => !!p && !STORAGE_IMAGE_PATH.te
  */
 async function skuTaken(
   supabase: Awaited<ReturnType<typeof createClient>>, storeId: string, sku: string, exceptId?: string,
-) {
-  const { data } = await supabase.from("items").select("id, name, sku")
+): Promise<{ row: { id: string; name: string; sku: string | null } | null; error: unknown }> {
+  const { data, error } = await supabase.from("items").select("id, name, sku")
     .eq("store_id", storeId).eq("archived", false)
     .ilike("sku", sku.replace(/[%_\\]/g, "\\$&"));
-  return (data ?? []).find((r) => r.id !== exceptId && (r.sku ?? "").trim().toLowerCase() === sku.trim().toLowerCase()) ?? null;
+  if (error) return { row: null, error };
+  const row = (data ?? []).find((r) => r.id !== exceptId && (r.sku ?? "").trim().toLowerCase() === sku.trim().toLowerCase()) ?? null;
+  return { row, error: null };
 }
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+type ItemRow = ClashRow & { sku?: string | null };
+const CLASH_COLS = "id, store_id, name, size, color, archived";
+
+/** Every non-archived row in the given stores, for rename pre-flight checks. */
+async function fetchStoreRows(supabase: Supabase, storeIds: string[]) {
+  const { data, error } = await supabase.from("items").select(CLASH_COLS)
+    .in("store_id", [...new Set(storeIds)]).eq("archived", false);
+  return { rows: (data ?? []) as ItemRow[], error };
+}
+
+/** Catalog copies of the given rows (other stores), by catalog_id. */
+async function fetchCatalogCopies(supabase: Supabase, rows: ItemRow[]) {
+  const catalogIds = [...new Set(rows.map((r) => r.catalog_id).filter(Boolean))] as string[];
+  if (!catalogIds.length) return { rows: [] as ItemRow[], error: null as unknown };
+  const { data, error } = await supabase.from("items").select("*")
+    .in("catalog_id", catalogIds).eq("archived", false);
+  // Before migration 34 there is no catalog_id column and nothing to copy to.
+  if (error && (error.code === "PGRST204" || error.code === "42703")) return { rows: [] as ItemRow[], error: null as unknown };
+  const own = new Set(rows.map((r) => r.id));
+  return { rows: ((data ?? []) as ItemRow[]).filter((r) => !own.has(r.id)), error: error as unknown };
+}
+
+async function storeNameOf(supabase: Supabase, storeId: string) {
+  const { data } = await supabase.from("stores").select("name").eq("id", storeId).maybeSingle();
+  return (data?.name as string | undefined) ?? null;
+}
+
+/** Named, plain-language clash rejection (BIN-01): nothing was changed. */
+async function clashResult(supabase: Supabase, tr: Awaited<ReturnType<typeof getTr>>, clash: NonNullable<ReturnType<typeof findEditClash>>) {
+  const store = await storeNameOf(supabase, clash.storeId);
+  return { ok: false as const, error: clashMessage(tr, clash, store, await getLang()) };
+}
+
+/**
+ * One set-based update over a group of rows, verified: a statement that
+ * touches fewer rows than expected (RLS-filtered, stale ids) is an error,
+ * never a silent success (F-16). A single UPDATE is atomic in Postgres, so
+ * a rename group either lands everywhere or nowhere.
+ */
+async function updateGroup(supabase: Supabase, ids: string[], fields: Record<string, unknown>) {
+  if (!ids.length || !Object.keys(fields).length) return { error: null as unknown, touched: 0 };
+  const { data, error } = await supabase.from("items").update(fields).in("id", ids).select("id");
+  if (error) return { error: error as unknown, touched: 0 };
+  return { error: null as unknown, touched: (data ?? []).length };
+}
+
+const rpcMissing = (error: { code?: string } | null | undefined) =>
+  error?.code === "PGRST202" || error?.code === "42883";
 
 function revalidateInventory() {
   revalidatePath("/inventory");
@@ -139,8 +192,10 @@ async function createItemImpl(input: unknown): Promise<ActionResult> {
     return { ok: false, error: tr("errors.invalidPhoto") };
   }
   const supabase = await createClient();
-  if (parsed.data.sku && await skuTaken(supabase, parsed.data.store_id, parsed.data.sku)) {
-    return { ok: false, error: tr("scan.duplicateInStore", { code: parsed.data.sku }) };
+  if (parsed.data.sku) {
+    const taken = await skuTaken(supabase, parsed.data.store_id, parsed.data.sku);
+    if (taken.error) return { ok: false, error: friendlyError(taken.error as never, tr) };
+    if (taken.row) return { ok: false, error: tr("scan.duplicateInStore", { code: parsed.data.sku }) };
   }
   // business_id is filled by trigger from the store; RLS checks membership.
   const { variation_image_path, tags, location, ...row } = parsed.data;
@@ -228,125 +283,376 @@ async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariatio
   };
 }
 
-async function saveItemEditImpl(input: { itemId: string; changes: unknown; reason?: string }): Promise<ActionResult<"applied" | "requested">> {
+/**
+ * Edits one variation. Shared product info (name, category, price, cost,
+ * brand, tags, product photo) follows the catalog copies in other stores;
+ * quantity, size, color, SKU and rack stay per store.
+ *
+ * Approval: in a locked store an employee's shared/stock fields (brand and
+ * tags included) go through owner approval as one request. Only photos and
+ * rack location apply directly, as before.
+ *
+ * Atomicity (BIN-01/08): a rename/size/color change is pre-flight checked
+ * against every affected store before anything is written, so a clash is a
+ * clean rejection with nothing changed. The write itself goes through the
+ * apply_item_edit RPC (migration 37, one transaction incl. catalog copies
+ * the caller cannot see under RLS); before that migration runs, grouped
+ * set-based updates with verified row counts do the same for visible rows.
+ *
+ * renameProduct: the name change applies to the whole product (every
+ * variation in this store + their catalog copies), not just this variation.
+ * Other fields keep their usual scope.
+ */
+async function saveItemEditImpl(input: {
+  itemId: string; changes: unknown; reason?: string; renameProduct?: boolean;
+}): Promise<ActionResult<"applied" | "requested">> {
   const tr = await getTr();
   const id = uuid.safeParse(input.itemId);
   const changes = itemFields.partial().safeParse(input.changes);
-  if (!id.success || !changes.success) return { ok: false, error: changes.error?.issues[0].message ?? tr("errors.invalidItem") };
-  const { image_path, variant_image_path, variation_image_path, tags, location, brand, ...rest } = changes.data;
-  const diff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
+  if (!id.success || !changes.success) {
+    return { ok: false, error: changes.error ? tr(changes.error.issues[0].message) : tr("errors.invalidItem") };
+  }
+  const { image_path, variant_image_path, variation_image_path, location, ...rest } = changes.data;
+  const approvalDiff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined));
   const raw = input.changes as object;
-  const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null } = {};
-  if ("image_path" in raw) photo.image_path = image_path ?? null;
-  if ("variant_image_path" in raw) photo.variant_image_path = variant_image_path ?? null;
-  if ("variation_image_path" in raw) photo.variation_image_path = variation_image_path ?? null;
-  // Tags don't change stock or price either: applied directly, like photos.
-  if (tags !== undefined) (photo as Record<string, unknown>).tags = tags;
-  // So is moving a piece to another rack.
-  if (location !== undefined) (photo as Record<string, unknown>).location = location;
-  // And its brand.
-  if (brand !== undefined) (photo as Record<string, unknown>).brand = brand;
-  const imageChanged = Object.keys(photo).length > 0;
-  if (Object.keys(diff).length === 0 && !imageChanged) return { ok: false, error: tr("errors.NO_CHANGES") };
-  if (badImage(photo.image_path) || badImage(photo.variant_image_path) || badImage(photo.variation_image_path)) {
+  const directDiff: Record<string, unknown> = {};
+  if ("image_path" in raw) directDiff.image_path = image_path ?? null;
+  if ("variant_image_path" in raw) directDiff.variant_image_path = variant_image_path ?? null;
+  if ("variation_image_path" in raw) directDiff.variation_image_path = variation_image_path ?? null;
+  if (location !== undefined) directDiff.location = location;
+  if (!Object.keys(approvalDiff).length && !Object.keys(directDiff).length) {
+    return { ok: false, error: tr("errors.NO_CHANGES") };
+  }
+  if (badImage(directDiff.image_path as string | null) || badImage(directDiff.variant_image_path as string | null)
+    || badImage(directDiff.variation_image_path as string | null)) {
     return { ok: false, error: tr("errors.invalidPhoto") };
   }
 
   const supabase = await createClient();
-  const { data: itemRow } = await supabase.from("items").select("*").eq("id", id.data).single();
-  const item = itemRow as { store_id: string; catalog_id?: string | null } | null;
+  const { data: itemRow, error: itemError } = await supabase.from("items").select("*").eq("id", id.data).maybeSingle();
+  if (itemError) return { ok: false, error: friendlyError(itemError, tr) };
+  const item = itemRow as ItemRow | null;
   if (!item) return { ok: false, error: tr("errors.ITEM_NOT_FOUND") };
-  if (typeof diff.sku === "string" && diff.sku.trim()
-    && await skuTaken(supabase, item.store_id, diff.sku, id.data)) {
-    return { ok: false, error: tr("scan.duplicateInStore", { code: diff.sku.trim() }) };
+
+  const copiesRes = await fetchCatalogCopies(supabase, [item]);
+  if (copiesRes.error) return { ok: false, error: friendlyError(copiesRes.error as never, tr) };
+  const copies = copiesRes.rows;
+
+  // Whole-product rename: sibling variations in this store and their copies.
+  let nameRows: ItemRow[] = [item, ...copies];
+  if (input.renameProduct && typeof approvalDiff.name === "string") {
+    const storeRes = await fetchStoreRows(supabase, [item.store_id]);
+    if (storeRes.error) return { ok: false, error: friendlyError(storeRes.error, tr) };
+    const siblings = storeRes.rows.filter((r) => r.id !== item.id
+      && normIdentity(r.name) === normIdentity(item.name));
+    const sibCopiesRes = await fetchCatalogCopies(supabase, siblings);
+    if (sibCopiesRes.error) return { ok: false, error: friendlyError(sibCopiesRes.error as never, tr) };
+    const byId = new Map([...nameRows, ...siblings, ...sibCopiesRes.rows].map((r) => [r.id, r]));
+    nameRows = [...byId.values()];
   }
 
-  // Shared product info follows the catalog copies in other stores;
-  // quantity, size, color, SKU and rack stay per store.
-  const SHARED = ["name", "category", "price_cents", "cost_cents", "brand"];
-  const propagate = async (fields: Record<string, unknown>) => {
-    if (!item?.catalog_id || !Object.keys(fields).length) return;
-    await supabase.from("items").update(fields)
-      .eq("catalog_id", item.catalog_id).neq("id", id.data).eq("archived", false);
+  // Pre-flight: rename/size/color must not clash or merge in any affected
+  // store (this store, catalog-copy stores, sibling-copy stores).
+  if ("name" in approvalDiff || "size" in approvalDiff || "color" in approvalDiff) {
+    const newName = typeof approvalDiff.name === "string" ? approvalDiff.name : item.name;
+    const targets: EditTarget[] = nameRows.map((r) => r.id === item.id
+      ? {
+          id: r.id, store_id: r.store_id, currentName: r.name, name: newName,
+          size: "size" in approvalDiff ? approvalDiff.size as string | null : r.size ?? null,
+          color: "color" in approvalDiff ? approvalDiff.color as string | null : r.color ?? null,
+          changed: normIdentity(newName) !== normIdentity(r.name)
+            || ("size" in approvalDiff && normIdentity(approvalDiff.size as string | null) !== normIdentity(r.size))
+            || ("color" in approvalDiff && normIdentity(approvalDiff.color as string | null) !== normIdentity(r.color)),
+        }
+      : {
+          id: r.id, store_id: r.store_id, currentName: r.name, name: newName,
+          size: r.size ?? null, color: r.color ?? null,
+          changed: normIdentity(newName) !== normIdentity(r.name),
+        });
+    const allRes = await fetchStoreRows(supabase, targets.map((t) => t.store_id));
+    if (allRes.error) return { ok: false, error: friendlyError(allRes.error, tr) };
+    const clash = findEditClash(allRes.rows, targets);
+    if (clash) return clashResult(supabase, tr, clash);
+  }
+  if (typeof approvalDiff.sku === "string" && approvalDiff.sku.trim()) {
+    const taken = await skuTaken(supabase, item.store_id, approvalDiff.sku, id.data);
+    if (taken.error) return { ok: false, error: friendlyError(taken.error as never, tr) };
+    if (taken.row) return { ok: false, error: tr("scan.duplicateInStore", { code: approvalDiff.sku.trim() }) };
+  }
+
+  const appliedMessage = () => {
+    const keys = [...Object.keys(approvalDiff), ...Object.keys(directDiff)];
+    if (keys.length === 1 && keys[0] === "tags") return tr("tags.saved");
+    if (keys.length === 1 && keys[0] === "location") return tr("pieces.locationSaved");
+    const photoKeys = ["image_path", "variant_image_path", "variation_image_path"].filter((k) => k in directDiff);
+    if (photoKeys.length && keys.length === photoKeys.length) {
+      return photoKeys.some((k) => directDiff[k]) ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved");
+    }
+    return tr("toasts.itemUpdated");
   };
 
-  // Photos never need approval (they don't change stock or price).
-  if (imageChanged) {
-    const { error } = await supabase.from("items").update(photo).eq("id", id.data);
-    if (!error) {
-      const sharedPhoto = Object.fromEntries(Object.entries(photo)
-        .filter(([k]) => ["image_path", "tags", "brand"].includes(k)));
-      await propagate(sharedPhoto);
-    }
+  if (Object.keys(approvalDiff).length && !(await canEditDirectly(item.store_id))) {
+    // File the request first: if it fails (e.g. already pending) the photo
+    // must not apply on its own and leave a half-done edit behind.
+    const { error } = await supabase.rpc("request_approval", {
+      p_kind: "edit_item", p_target_id: id.data, p_reason: input.reason ?? null,
+      p_changes: {
+        ...approvalDiff,
+        ...(input.renameProduct && "name" in approvalDiff ? { _rename_product: true } : {}),
+      },
+    });
     if (error) return { ok: false, error: friendlyError(error, tr) };
-    if (Object.keys(diff).length === 0) {
-      revalidateInventory();
-      if (tags !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied", message: tr("tags.saved") };
-      if (location !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied", message: tr("pieces.locationSaved") };
-      if (!["image_path", "variant_image_path", "variation_image_path"].some((k) => k in photo)) {
-        return { ok: true, data: "applied", message: tr("toasts.itemUpdated") };
+    if (Object.keys(directDiff).length) {
+      const { error: photoRpcError } = await supabase.rpc("apply_item_edit", {
+        p_item_id: id.data, p_changes: directDiff, p_rename_product: false,
+      });
+      if (!photoRpcError) {
+        revalidateInventory();
+        revalidatePath("/approvals");
+        return { ok: true, data: "requested", message: tr("toasts.editRequested") };
       }
-      const added = [photo.image_path, photo.variant_image_path, photo.variation_image_path].some(Boolean);
-      return { ok: true, data: "applied", message: added ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved") };
+      if (!rpcMissing(photoRpcError)) return { ok: false, error: tr("errors.partialSave") };
+      const photoRows = "image_path" in directDiff ? [item, ...copies] : [item];
+      const { image_path: _img, ...ownDirect } = directDiff;
+      void _img;
+      let applied = true;
+      if ("image_path" in directDiff) {
+        const r = await updateGroup(supabase, photoRows.map((r) => r.id), { image_path: directDiff.image_path });
+        applied = !r.error && r.touched === photoRows.length;
+      }
+      if (applied && Object.keys(ownDirect).length) {
+        const r = await updateGroup(supabase, [item.id], ownDirect);
+        applied = !r.error && r.touched === 1;
+      }
+      if (!applied) return { ok: false, error: tr("errors.partialSave") };
     }
+    revalidateInventory();
+    revalidatePath("/approvals");
+    return { ok: true, data: "requested", message: tr("toasts.editRequested") };
   }
 
-  if (await canEditDirectly(item.store_id)) {
-    const { error } = await supabase.from("items").update(diff).eq("id", id.data);
-    if (error) return { ok: false, error: friendlyError(error, tr) };
-    await propagate(Object.fromEntries(Object.entries(diff).filter(([k]) => SHARED.includes(k))));
-    revalidateInventory();
-    return { ok: true, data: "applied", message: tr("toasts.itemUpdated") };
-  }
-  const { error } = await supabase.rpc("request_approval", {
-    p_kind: "edit_item", p_target_id: id.data, p_reason: input.reason ?? null, p_changes: diff,
+  // Direct edit: one transaction in the database when migration 37 is in.
+  const allChanges = { ...approvalDiff, ...directDiff };
+  const { error: rpcError } = await supabase.rpc("apply_item_edit", {
+    p_item_id: id.data, p_changes: allChanges, p_rename_product: !!input.renameProduct,
   });
-  if (error) return { ok: false, error: friendlyError(error, tr) };
-  revalidatePath("/approvals");
-  return { ok: true, data: "requested", message: tr("toasts.editRequested") };
+  if (!rpcError) {
+    revalidateInventory();
+    return { ok: true, data: "applied", message: appliedMessage() };
+  }
+  if (!rpcMissing(rpcError)) return { ok: false, error: friendlyError(rpcError, tr) };
+
+  // Pre-migration fallback: grouped set-based updates, each verified.
+  const ownDiff = Object.fromEntries(Object.entries(allChanges)
+    .filter(([k]) => ["sku", "size", "color", "low_stock_threshold", "variant_image_path", "variation_image_path", "location"].includes(k)));
+  const sharedDiff = Object.fromEntries(Object.entries(allChanges)
+    .filter(([k]) => ["category", "price_cents", "cost_cents", "brand", "tags", "image_path"].includes(k)));
+  const sharedIds = [item, ...copies].map((r) => r.id);
+  const nameIds = nameRows.map((r) => r.id);
+  const groups: { ids: string[]; fields: Record<string, unknown> }[] = [];
+  if (Object.keys(ownDiff).length) groups.push({ ids: [item.id], fields: ownDiff });
+  if ("name" in approvalDiff && nameIds.length === sharedIds.length) {
+    // Name travels with the other shared fields in one atomic statement.
+    groups.push({ ids: sharedIds, fields: { ...sharedDiff, name: approvalDiff.name } });
+  } else {
+    if (Object.keys(sharedDiff).length) groups.push({ ids: sharedIds, fields: sharedDiff });
+    if ("name" in approvalDiff) groups.push({ ids: nameIds, fields: { name: approvalDiff.name } });
+  }
+  let appliedAny = false;
+  for (const g of groups) {
+    const r = await updateGroup(supabase, g.ids, g.fields);
+    if (r.error || r.touched !== g.ids.length) {
+      if (appliedAny) return { ok: false, error: tr("errors.partialSave") };
+      return { ok: false, error: r.error ? friendlyError(r.error as never, tr) : tr("errors.UPDATE_NO_ROW") };
+    }
+    appliedAny = true;
+  }
+  revalidateInventory();
+  return { ok: true, data: "applied", message: appliedMessage() };
 }
 
 /**
- * Edits a whole product: applies the same changes (name, category, photo,
- * price…) to every variation. Each variation goes through saveItemEdit, so
- * setup-lock approval rules apply exactly as for single edits.
+ * Edits a whole product: the same changes (name, category, photo, price…)
+ * land on every variation in this store and on their catalog copies in
+ * other stores. Quantities stay per store.
+ *
+ * Addressed by stable variation ids when the caller has them (itemIds), so
+ * a product renamed elsewhere meanwhile is still the product being edited;
+ * the (storeId, name) snapshot is only a fallback for older callers.
+ *
+ * Atomicity (BIN-01/08): the rename is pre-flight checked across every
+ * affected store before anything is written — a clash (including renaming
+ * onto an existing product name, which would merge the two) is a clean
+ * rejection with nothing changed and the draft intact. Direct edits run in
+ * one database transaction via apply_product_edit (migration 37); before
+ * that migration, grouped set-based updates with verified row counts.
+ *
+ * Approval: an employee in a locked store files one request per variation
+ * (shared fields are marked product-wide, so approving any one of them
+ * syncs the whole product and its catalog copies). A pending request on
+ * any variation blocks the whole save up front, before anything is filed
+ * or the photo is applied. The photo itself still applies right away.
  *
  * Photo scope: with photoScope "product" the new product photo is saved on
- * the one variation the product photo is read from (photoItemId), so each
- * variation keeps its own photo. "all" (the default) writes it everywhere.
+ * the one variation the product photo is read from (photoItemId) and its
+ * catalog copies, so each variation keeps its own photo. "all" (the
+ * default) writes it everywhere.
  */
 async function saveProductEditImpl(input: {
-  storeId: string; name: string; changes: unknown; reason?: string;
+  storeId: string; name: string; itemIds?: string[]; changes: unknown; reason?: string;
   photoScope?: "product" | "all"; photoItemId?: string;
 }): Promise<ActionResult> {
   const tr = await getTr();
-  const parsed = z.object({ storeId: uuid, name: z.string().trim().min(1).max(200) }).safeParse(input);
+  const parsed = z.object({
+    storeId: uuid, name: z.string().trim().min(1).max(200),
+    itemIds: z.array(uuid).min(1).max(500).optional(),
+  }).safeParse(input);
   if (!parsed.success) return { ok: false, error: tr("errors.invalidProduct") };
-  const supabase = await createClient();
-  const { data } = await supabase.from("items").select("*").eq("archived", false).limit(5000);
-  const all = (data ?? []) as { id: string; name: string; store_id: string; catalog_id?: string | null }[];
-  const here = all.filter((r) => r.store_id === parsed.data.storeId
-    && r.name.trim().toLowerCase() === parsed.data.name.toLowerCase());
-  const catalogIds = new Set(here.map((r) => r.catalog_id).filter(Boolean));
-  // The product in every store: catalog copies elsewhere come along, so a
-  // price/name/photo edit lands everywhere at once. Quantities stay put.
-  const ids = all.filter((r) => here.some((h) => h.id === r.id)
-    || (r.catalog_id && catalogIds.has(r.catalog_id))).map((r) => r.id);
-  if (!ids.length) return { ok: false, error: tr("errors.productNotFound") };
-  const changes = (input.changes ?? {}) as Record<string, unknown>;
-  const productPhotoOnly = input.photoScope === "product" && "image_path" in changes
-    && !!input.photoItemId && ids.includes(input.photoItemId);
-  let requested = false;
-  for (const itemId of ids) {
-    // Product-photo-only: every other variation keeps its own photo.
-    const rest = { ...changes }; delete rest.image_path;
-    const itemChanges = productPhotoOnly && itemId !== input.photoItemId ? rest : changes;
-    if (!Object.keys(itemChanges).length) continue;
-    const res = await saveItemEditImpl({ itemId, changes: itemChanges, reason: input.reason });
-    if (!res.ok) return res;
-    if (res.data === "requested") requested = true;
+  const parsedChanges = itemFields.partial().safeParse(input.changes ?? {});
+  if (!parsedChanges.success) return { ok: false, error: tr(parsedChanges.error.issues[0].message) };
+  const PRODUCT_FIELDS = ["name", "category", "image_path", "price_cents", "cost_cents", "low_stock_threshold", "brand", "tags"];
+  const changes = Object.fromEntries(Object.entries(parsedChanges.data)
+    .filter(([k, v]) => PRODUCT_FIELDS.includes(k) && v !== undefined));
+  if (!Object.keys(changes).length) return { ok: false, error: tr("errors.NO_CHANGES") };
+  if (badImage(changes.image_path as string | null | undefined)) {
+    return { ok: false, error: tr("errors.invalidPhoto") };
   }
-  return { ok: true, message: requested ? tr("toasts.changesRequested") : tr("toasts.productUpdated") };
+
+  const supabase = await createClient();
+  // Origin variations: by stable ids, or by name within the store.
+  let origin: ItemRow[];
+  if (parsed.data.itemIds?.length) {
+    const { data, error } = await supabase.from("items").select("*")
+      .in("id", parsed.data.itemIds).eq("archived", false);
+    if (error) return { ok: false, error: friendlyError(error, tr) };
+    origin = (data ?? []) as ItemRow[];
+    if (origin.length !== parsed.data.itemIds.length
+      || origin.some((r) => r.store_id !== parsed.data.storeId)) {
+      return { ok: false, error: tr("errors.productNotFound") };
+    }
+  } else {
+    const storeRes = await fetchStoreRows(supabase, [parsed.data.storeId]);
+    if (storeRes.error) return { ok: false, error: friendlyError(storeRes.error, tr) };
+    origin = storeRes.rows.filter((r) => normIdentity(r.name) === normIdentity(parsed.data.name));
+    if (!origin.length) return { ok: false, error: tr("errors.productNotFound") };
+  }
+  const copiesRes = await fetchCatalogCopies(supabase, origin);
+  if (copiesRes.error) return { ok: false, error: friendlyError(copiesRes.error as never, tr) };
+  const targets = [...origin, ...copiesRes.rows];
+  const targetIds = targets.map((r) => r.id);
+
+  // Pre-flight the rename across every affected store (BIN-01/08).
+  if (typeof changes.name === "string") {
+    const allRes = await fetchStoreRows(supabase, targets.map((r) => r.store_id));
+    if (allRes.error) return { ok: false, error: friendlyError(allRes.error, tr) };
+    const clash = findEditClash(allRes.rows, renameTargets(targets, changes.name));
+    if (clash) return clashResult(supabase, tr, clash);
+  }
+
+  const photoItem = input.photoScope === "product" && input.photoItemId
+    ? targets.find((r) => r.id === input.photoItemId) : undefined;
+  const photoRows = !("image_path" in changes) ? []
+    : photoItem
+      ? targets.filter((r) => r.id === photoItem.id
+          || (!!photoItem.catalog_id && r.catalog_id === photoItem.catalog_id))
+      : targets;
+  const applyPhoto = async () => {
+    if (!photoRows.length) return true;
+    // Image-only RPC reaches catalog copies RLS hides from the caller.
+    const { error: photoRpcError } = await supabase.rpc("apply_product_edit", {
+      p_store_id: parsed.data.storeId,
+      p_item_ids: origin.map((r) => r.id),
+      p_changes: { image_path: changes.image_path },
+      p_photo_item_id: photoItem?.id ?? null,
+    });
+    if (!photoRpcError) return true;
+    if (!rpcMissing(photoRpcError)) return false;
+    const r = await updateGroup(supabase, photoRows.map((x) => x.id), { image_path: changes.image_path });
+    return !r.error && r.touched === photoRows.length;
+  };
+
+  const profile = await getCurrentProfile();
+  const direct = profile?.role === "owner" || await canEditDirectly(parsed.data.storeId);
+
+  if (!direct) {
+    const { image_path: _img, ...uniform } = changes;
+    void _img;
+    if (!Object.keys(uniform).length) {
+      if (!(await applyPhoto())) return { ok: false, error: tr("errors.UPDATE_NO_ROW") };
+      revalidateInventory();
+      return { ok: true, message: tr("toasts.productUpdated") };
+    }
+    // One pending request anywhere blocks the whole save before filing.
+    const { data: pending, error: pendingError } = await supabase.from("approval_requests")
+      .select("item_id").in("item_id", targetIds).eq("kind", "edit_item").eq("status", "pending");
+    if (pendingError) return { ok: false, error: friendlyError(pendingError, tr) };
+    if (pending?.length) return { ok: false, error: tr("errors.REQUEST_ALREADY_PENDING") };
+    let filed = 0;
+    for (const itemId of targetIds) {
+      const { error } = await supabase.rpc("request_approval", {
+        p_kind: "edit_item", p_target_id: itemId, p_reason: input.reason ?? null,
+        p_changes: { ...uniform, _product_wide: true },
+      });
+      if (error) {
+        return { ok: false, error: filed ? tr("errors.partialRequests") : friendlyError(error, tr) };
+      }
+      filed++;
+    }
+    if (!(await applyPhoto())) return { ok: false, error: tr("errors.partialSave") };
+    revalidateInventory();
+    revalidatePath("/approvals");
+    return { ok: true, message: tr("toasts.changesRequested") };
+  }
+
+  // Direct edit: one transaction in the database when migration 37 is in.
+  const { error: rpcError } = await supabase.rpc("apply_product_edit", {
+    p_store_id: parsed.data.storeId,
+    p_item_ids: origin.map((r) => r.id),
+    p_changes: changes,
+    p_photo_item_id: photoItem?.id ?? null,
+  });
+  if (!rpcError) {
+    revalidateInventory();
+    return { ok: true, message: tr("toasts.productUpdated") };
+  }
+  if (!rpcMissing(rpcError)) return { ok: false, error: friendlyError(rpcError, tr) };
+
+  // Pre-migration fallback: grouped set-based updates, each verified.
+  // Shared fields follow the origin store's permission (as propagation
+  // always has); the per-store alert level only lands where the caller
+  // could edit directly, so a locked copy keeps its own threshold.
+  const { image_path: _img2, low_stock_threshold: threshold, ...uniform } = changes;
+  void _img2;
+  const groups: { ids: string[]; fields: Record<string, unknown> }[] = [];
+  const mainFields = { ...uniform, ...(photoRows.length === targets.length && "image_path" in changes
+    ? { image_path: changes.image_path } : {}) };
+  if (Object.keys(mainFields).length) groups.push({ ids: targetIds, fields: mainFields });
+  if (threshold !== undefined) {
+    let thresholdIds = targetIds;
+    if (profile?.role !== "owner") {
+      const { data: stores, error: storesError } = await supabase.from("stores")
+        .select("id, inventory_locked_at").in("id", [...new Set(targets.map((r) => r.store_id))]);
+      if (storesError) return { ok: false, error: friendlyError(storesError, tr) };
+      const unlocked = new Set((stores ?? [])
+        .filter((s) => s.inventory_locked_at === null).map((s) => s.id as string));
+      thresholdIds = targets.filter((r) => unlocked.has(r.store_id)).map((r) => r.id);
+    }
+    if (thresholdIds.length) groups.push({ ids: thresholdIds, fields: { low_stock_threshold: threshold } });
+  }
+  if (photoRows.length && photoRows.length !== targets.length) {
+    groups.push({ ids: photoRows.map((r) => r.id), fields: { image_path: changes.image_path } });
+  }
+  let appliedAny = false;
+  for (const g of groups) {
+    const r = await updateGroup(supabase, g.ids, g.fields);
+    if (r.error || r.touched !== g.ids.length) {
+      if (appliedAny) return { ok: false, error: tr("errors.partialSave") };
+      return { ok: false, error: r.error ? friendlyError(r.error as never, tr) : tr("errors.UPDATE_NO_ROW") };
+    }
+    appliedAny = true;
+  }
+  revalidateInventory();
+  return { ok: true, message: tr("toasts.productUpdated") };
 }
 
 async function addStockImpl(input: { itemId: string; quantity: number }): Promise<ActionResult<number>> {
@@ -398,8 +704,10 @@ async function removeItemImpl(input: { itemId: string; reason?: string }): Promi
   const profile = await getCurrentProfile();
   const supabase = await createClient();
   if (profile?.role === "owner") {
-    const { error } = await supabase.from("items").update({ archived: true }).eq("id", parsed.data.itemId);
+    const { data, error } = await supabase.from("items").update({ archived: true })
+      .eq("id", parsed.data.itemId).eq("archived", false).select("id");
     if (error) return { ok: false, error: friendlyError(error, tr) };
+    if (!data?.length) return { ok: false, error: tr("errors.UPDATE_NO_ROW") };
     revalidateInventory();
     return { ok: true, message: tr("toasts.itemRemoved") };
   }
@@ -415,8 +723,23 @@ async function restoreItemImpl(itemId: string): Promise<ActionResult> {
   const tr = await getTr();
   if (!uuid.safeParse(itemId).success) return { ok: false, error: tr("errors.invalidItem") };
   const supabase = await createClient();
-  const { error } = await supabase.from("items").update({ archived: false }).eq("id", itemId);
+  const { data: itemRow, error: itemError } = await supabase.from("items").select("*").eq("id", itemId).maybeSingle();
+  if (itemError) return { ok: false, error: friendlyError(itemError, tr) };
+  const item = itemRow as ItemRow | null;
+  if (!item || !item.archived) return { ok: false, error: tr("errors.UPDATE_NO_ROW") };
+  // Restoring onto a variation that was recreated meanwhile would clash
+  // with the unique index; reject cleanly instead (nothing changed).
+  const storeRes = await fetchStoreRows(supabase, [item.store_id]);
+  if (storeRes.error) return { ok: false, error: friendlyError(storeRes.error, tr) };
+  const clash = findEditClash(storeRes.rows, [{
+    id: item.id, store_id: item.store_id, currentName: item.name, name: item.name,
+    size: item.size ?? null, color: item.color ?? null, changed: true,
+  }]);
+  if (clash) return clashResult(supabase, tr, clash);
+  const { data, error } = await supabase.from("items").update({ archived: false })
+    .eq("id", itemId).eq("archived", true).select("id");
   if (error) return { ok: false, error: friendlyError(error, tr) };
+  if (!data?.length) return { ok: false, error: tr("errors.UPDATE_NO_ROW") };
   revalidateInventory();
   return { ok: true, message: tr("toasts.itemRestored") };
 }
@@ -446,8 +769,10 @@ async function createPieceImpl(input: unknown): Promise<ActionResult<{ id: strin
     number = Math.max(0, ...(same ?? []).map((r) => Number(r.name.slice(prefix.length)) || 0)) + 1;
     name = `${prefix}${number}`;
   }
-  if (v.sku && await skuTaken(supabase, v.store_id, v.sku)) {
-    return { ok: false, error: tr("scan.duplicateInStore", { code: v.sku }) };
+  if (v.sku) {
+    const taken = await skuTaken(supabase, v.store_id, v.sku);
+    if (taken.error) return { ok: false, error: friendlyError(taken.error as never, tr) };
+    if (taken.row) return { ok: false, error: tr("scan.duplicateInStore", { code: v.sku }) };
   }
   const row: Record<string, unknown> = {
     store_id: v.store_id, name, category, price_cents: v.price_cents, cost_cents: v.cost_cents,

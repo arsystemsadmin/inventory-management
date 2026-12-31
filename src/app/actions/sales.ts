@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { requireOwner } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
 import type { ActionResult } from "@/lib/types";
-import { getTr } from "@/i18n/server";
+import { getLang, getTr } from "@/i18n/server";
+import { clashMessage, findEditClash, normIdentity, type ClashRow, type EditTarget } from "@/lib/rename-clash";
 import { logged } from "@/lib/error-log";
 import { uuid } from "@/lib/validation";
 import type { ExchangeResult, RefundResult, SaleChangeData, SaleLine, StoreItemOption } from "@/lib/sale-change";
@@ -62,12 +63,111 @@ async function decideApprovalImpl(requestId: string, approve: boolean, note?: st
   const parsed = z.object({ id: z.string().uuid(), note: z.string().max(500).optional() }).safeParse({ id: requestId, note });
   if (!parsed.success) return { ok: false, error: tr("errors.invalidRequest") };
   const supabase = await createClient();
+
+  // For an item edit, pre-flight the rename/size/color across every
+  // affected store before deciding: a clash leaves the request pending
+  // with a plain explanation, instead of splitting the product (BIN-09).
+  // The same row set is used after approval to sync catalog copies when
+  // the database predates migration 37 (do_edit_item now propagates).
+  let syncGroups: { ids: string[]; fields: Record<string, unknown> }[] = [];
+  if (approve) {
+    const { data: req } = await supabase.from("approval_requests")
+      .select("kind, item_id, changes, status").eq("id", parsed.data.id).maybeSingle();
+    if (req?.kind === "edit_item" && req.item_id && req.status === "pending") {
+      const changes = (req.changes ?? {}) as Record<string, unknown>;
+      const { data: itemRow } = await supabase.from("items").select("*").eq("id", req.item_id).maybeSingle();
+      const item = itemRow as ClashRow | null;
+      if (item) {
+        const wholeProduct = !!(changes._rename_product || changes._product_wide);
+        let siblings: ClashRow[] = [item];
+        if (wholeProduct && typeof changes.name === "string") {
+          const { data } = await supabase.from("items")
+            .select("id, store_id, name, size, color, archived, catalog_id")
+            .eq("store_id", item.store_id).eq("archived", false);
+          siblings = ((data ?? []) as ClashRow[])
+            .filter((r) => normIdentity(r.name) === normIdentity(item.name));
+          if (!siblings.some((r) => r.id === item.id)) siblings.push(item);
+        }
+        const catalogIds = [...new Set(siblings.map((r) => r.catalog_id).filter(Boolean))] as string[];
+        let copies: ClashRow[] = [];
+        if (catalogIds.length) {
+          const { data } = await supabase.from("items").select("*")
+            .in("catalog_id", catalogIds).eq("archived", false);
+          const own = new Set(siblings.map((r) => r.id));
+          copies = ((data ?? []) as ClashRow[]).filter((r) => !own.has(r.id));
+        }
+        const nameRows = [...siblings, ...copies];
+        if ("name" in changes || "size" in changes || "color" in changes) {
+          const newName = typeof changes.name === "string" ? changes.name : item.name;
+          const rows = "name" in changes ? nameRows : [item];
+          const targets: EditTarget[] = rows.map((r) => r.id === item.id
+            ? {
+                id: r.id, store_id: r.store_id, currentName: r.name, name: newName,
+                size: "size" in changes ? changes.size as string | null : r.size ?? null,
+                color: "color" in changes ? changes.color as string | null : r.color ?? null,
+                changed: normIdentity(newName) !== normIdentity(r.name)
+                  || ("size" in changes && normIdentity(changes.size as string | null) !== normIdentity(r.size))
+                  || ("color" in changes && normIdentity(changes.color as string | null) !== normIdentity(r.color)),
+              }
+            : {
+                id: r.id, store_id: r.store_id, currentName: r.name, name: newName,
+                size: r.size ?? null, color: r.color ?? null,
+                changed: normIdentity(newName) !== normIdentity(r.name),
+              });
+          const storeIds = [...new Set(targets.map((t) => t.store_id))];
+          const { data: allRows, error: allError } = await supabase.from("items")
+            .select("id, store_id, name, size, color, archived")
+            .in("store_id", storeIds).eq("archived", false);
+          if (allError) return { ok: false, error: friendlyError(allError, tr) };
+          const clash = findEditClash((allRows ?? []) as ClashRow[], targets);
+          if (clash) {
+            const { data: store } = await supabase.from("stores")
+              .select("name").eq("id", clash.storeId).maybeSingle();
+            return { ok: false, error: clashMessage(tr, clash, store?.name ?? null, await getLang()) };
+          }
+        }
+        // Shared fields sync to catalog copies; product-wide edits also
+        // sync to siblings, whole-product renames sync the name to both.
+        const SHARED = ["name", "category", "price_cents", "cost_cents", "brand", "tags"];
+        const shared = Object.fromEntries(Object.entries(changes).filter(([k]) => SHARED.includes(k)));
+        if (Object.keys(shared).length) {
+          if (changes._product_wide) {
+            syncGroups = [{ ids: nameRows.filter((r) => r.id !== item.id).map((r) => r.id), fields: shared }];
+          } else if (changes._rename_product) {
+            syncGroups = [
+              { ids: nameRows.filter((r) => r.id !== item.id).map((r) => r.id), fields: { name: shared.name } },
+              { ids: copies.filter((r) => r.catalog_id && r.catalog_id === item.catalog_id).map((r) => r.id), fields: shared },
+            ];
+          } else {
+            syncGroups = [{ ids: copies.map((r) => r.id), fields: shared }];
+          }
+          syncGroups = syncGroups.filter((g) => g.ids.length && Object.keys(g.fields).length);
+        }
+      }
+    }
+  }
+
   const { error } = await supabase.rpc("decide_approval", {
     p_request_id: parsed.data.id, p_approve: approve, p_note: parsed.data.note ?? null,
   });
   // The stock changed since the request (e.g. it sold): explain instead of "out of stock".
   if (error?.message?.includes("OUT_OF_STOCK")) return { ok: false, error: tr("errors.approvalStockChanged") };
   if (error) return { ok: false, error: friendlyError(error, tr) };
+
+  // Belt and braces for databases before migration 37: do_edit_item there
+  // updates one row only, so sync the copies here and surface any failure
+  // instead of reporting success on a desync (BIN-08/09). After the
+  // migration this rewrites the same values.
+  if (approve) {
+    for (const g of syncGroups) {
+      const { data, error: syncError } = await supabase.from("items").update(g.fields)
+        .in("id", g.ids).select("id");
+      if (syncError || (data ?? []).length !== g.ids.length) {
+        revalidateSales();
+        return { ok: false, error: tr("errors.partialSave") };
+      }
+    }
+  }
   revalidateSales();
   return { ok: true, message: approve ? tr("toasts.approved") : tr("toasts.rejected") };
 }

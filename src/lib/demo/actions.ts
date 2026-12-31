@@ -13,6 +13,7 @@ import {
   cartSchema, proofPath, settingsSchema, createEmployeeSchema, itemFields, newItemSchema, newItemsSchema, newPieceSchema, paymentSchema, qty, storeSchema, storeToRow, timeEntrySchema, updateEmployeeSchema, uuid,
 } from "@/lib/validation";
 import * as L from "./logic";
+import { clashMessage, findEditClash, normIdentity, renameTargets } from "@/lib/rename-clash";
 import { commit, getState, getUserId, hashPassword } from "./store";
 
 function run<T>(fn: () => T, message?: string): ActionResult<T> {
@@ -30,6 +31,16 @@ function run<T>(fn: () => T, message?: string): ActionResult<T> {
 }
 const invalid = (e: z.ZodError) => ({ ok: false as const, error: tr(e.issues[0]?.message ?? "errors.invalidInput") });
 const me = () => L.currentUser(getState(), getUserId());
+
+/** Plain-language clash rejection naming the existing product (BIN-01). */
+function clashError(targets: Parameters<typeof findEditClash>[1]) {
+  const st = getState();
+  const clash = findEditClash(st.items, targets);
+  if (!clash) return null;
+  const store = st.stores.find((x) => x.id === clash.storeId)?.name ?? null;
+  return { ok: false as const, error: clashMessage(tr, clash, store, clientLang()) };
+}
+
 
 /** Same signatures as the server actions; runs the browser rules against localStorage. */
 const rawDemoActions: AppActions = {
@@ -74,77 +85,155 @@ const rawDemoActions: AppActions = {
     return run(() => commit((s) => { linked.forEach((row) => L.createItem(s, getUserId(), row)); return { added: linked.length, skipped }; }),
       skipped.length ? tr("toasts.addedSomeSkipped", { count: fresh.length, list: skipped.join(", ") }) : tr("toasts.itemsAdded", { count: fresh.length }));
   },
-  async saveItemEdit({ itemId, changes, reason }) {
+  async saveItemEdit({ itemId, changes, reason, renameProduct }) {
     const p = itemFields.partial().safeParse(changes);
     if (!p.success) return invalid(p.error);
-    const { image_path, variant_image_path, variation_image_path, tags, location, brand, ...rest } = p.data;
-    const diff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Record<string, string | number | null>;
+    const { image_path, variant_image_path, variation_image_path, location, ...rest } = p.data;
+    // Brand and tags are shared product fields: like name/price they need
+    // approval in a locked store. Only photos and rack location are direct.
+    const approvalDiff = Object.fromEntries(Object.entries(rest).filter(([, v]) => v !== undefined)) as Record<string, string | number | string[] | null>;
     const raw = changes as object;
-    const photo: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; tags?: string[]; location?: string | null; brand?: string | null } = {};
-    // Tags and rack location are applied directly, like photos.
-    if (tags !== undefined) photo.tags = tags;
-    if (location !== undefined) photo.location = location;
-    if (brand !== undefined) photo.brand = brand;
-    if ("image_path" in raw) photo.image_path = image_path ?? null;
-    if ("variant_image_path" in raw) photo.variant_image_path = variant_image_path ?? null;
-    if ("variation_image_path" in raw) photo.variation_image_path = variation_image_path ?? null;
-    const imageChanged = Object.keys(photo).length > 0;
-    if (!Object.keys(diff).length && !imageChanged) return { ok: false, error: tr("errors.NO_CHANGES") };
+    const directDiff: { image_path?: string | null; variant_image_path?: string | null; variation_image_path?: string | null; location?: string | null } = {};
+    if ("image_path" in raw) directDiff.image_path = image_path ?? null;
+    if ("variant_image_path" in raw) directDiff.variant_image_path = variant_image_path ?? null;
+    if ("variation_image_path" in raw) directDiff.variation_image_path = variation_image_path ?? null;
+    if (location !== undefined) directDiff.location = location;
+    if (!Object.keys(approvalDiff).length && !Object.keys(directDiff).length) {
+      return { ok: false, error: tr("errors.NO_CHANGES") };
+    }
     const u = me();
     const item = getState().items.find((i) => i.id === itemId);
     if (!u || !item) return { ok: false, error: tr("errors.ITEM_NOT_FOUND") };
-    const propagate = (fields: Record<string, unknown>) => {
-      const src = getState().items.find((i) => i.id === itemId);
-      if (!src?.catalog_id || !Object.keys(fields).length) return;
-      commit((s) => {
-        for (const sib of s.items) {
-          if (sib.id !== itemId && !sib.archived && sib.catalog_id === src.catalog_id) {
-            Object.assign(sib, fields); sib.updated_at = new Date().toISOString();
+    // Pre-flight the rename/size/color across every affected store, so a
+    // clash is rejected with nothing changed (also before filing approval).
+    if ("name" in approvalDiff || "size" in approvalDiff || "color" in approvalDiff) {
+      const st = getState();
+      const rows = "name" in approvalDiff
+        ? L.nameRows(st, item, !!renameProduct)
+        : [item];
+      const newName = typeof approvalDiff.name === "string" ? approvalDiff.name : item.name;
+      const err = clashError(rows.map((r) => r.id === item.id
+        ? {
+            id: r.id, store_id: r.store_id, currentName: r.name, name: newName,
+            size: "size" in approvalDiff ? approvalDiff.size as string | null : r.size,
+            color: "color" in approvalDiff ? approvalDiff.color as string | null : r.color,
+            changed: normIdentity(newName) !== normIdentity(r.name)
+              || ("size" in approvalDiff && normIdentity(approvalDiff.size as string | null) !== normIdentity(r.size))
+              || ("color" in approvalDiff && normIdentity(approvalDiff.color as string | null) !== normIdentity(r.color)),
+          }
+        : {
+            id: r.id, store_id: r.store_id, currentName: r.name, name: newName,
+            size: r.size, color: r.color,
+            changed: normIdentity(newName) !== normIdentity(r.name),
+          }));
+      if (err) return err;
+    }
+    const appliedMessage = () => {
+      const keys = [...Object.keys(approvalDiff), ...Object.keys(directDiff)];
+      if (keys.length === 1 && keys[0] === "tags") return tr("tags.saved");
+      if (keys.length === 1 && keys[0] === "location") return tr("pieces.locationSaved");
+      const photoKeys = ["image_path", "variant_image_path", "variation_image_path"].filter((k) => k in directDiff);
+      if (photoKeys.length && keys.length === photoKeys.length) {
+        return photoKeys.some((k) => directDiff[k as keyof typeof directDiff]) ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved");
+      }
+      return tr("toasts.itemUpdated");
+    };
+    if (Object.keys(approvalDiff).length && !L.canEditDirectly(getState(), u, item.store_id)) {
+      // One commit: request filed and photo applied together, or neither.
+      const r = run(() => commit((st) => {
+        L.requestApproval(st, u.id, "edit_item", itemId, reason, {
+          ...approvalDiff,
+          ...(renameProduct && "name" in approvalDiff ? { _rename_product: true } : {}),
+        });
+        if (Object.keys(directDiff).length) L.setItemImage(st, u.id, itemId, directDiff);
+      }), tr("toasts.editRequested"));
+      return r.ok ? { ok: true, data: "requested" as const, message: r.message } : r;
+    }
+    // One commit: edit + catalog propagation land together or not at all.
+    const r = run(() => commit((st) => {
+      if (Object.keys(approvalDiff).length) {
+        L.editItem(st, u.id, itemId, {
+          ...approvalDiff,
+          ...(renameProduct && "name" in approvalDiff ? { _rename_product: true } : {}),
+        } as Parameters<typeof L.editItem>[3]);
+      }
+      if (Object.keys(directDiff).length) L.setItemImage(st, u.id, itemId, directDiff);
+    }), appliedMessage());
+    return r.ok ? { ok: true, data: "applied" as const, message: r.message } : r;
+  },
+  async saveProductEdit({ storeId, name, itemIds, changes, reason, photoScope, photoItemId }) {
+    const st = getState();
+    const allItems = st.items.filter((i) => !i.archived);
+    const origin = itemIds?.length
+      ? allItems.filter((i) => itemIds.includes(i.id) && i.store_id === storeId)
+      : allItems.filter((i) => i.store_id === storeId && normIdentity(i.name) === normIdentity(name));
+    if (!origin.length || (itemIds?.length && origin.length !== itemIds.length)) {
+      return { ok: false, error: tr("errors.productNotFound") };
+    }
+    const targets = [...origin, ...L.catalogCopies(st, origin)];
+    const parsed = itemFields.partial().safeParse(changes ?? {});
+    if (!parsed.success) return invalid(parsed.error);
+    const PRODUCT_FIELDS = ["name", "category", "image_path", "price_cents", "cost_cents", "low_stock_threshold", "brand", "tags"];
+    const all = Object.fromEntries(Object.entries(parsed.data)
+      .filter(([k, v]) => PRODUCT_FIELDS.includes(k) && v !== undefined)) as Record<string, string | number | string[] | null>;
+    if (!Object.keys(all).length) return { ok: false, error: tr("errors.NO_CHANGES") };
+    // Pre-flight the rename across every affected store (BIN-01/08).
+    if (typeof all.name === "string") {
+      const err = clashError(renameTargets(targets, all.name));
+      if (err) return err;
+    }
+    const u = me();
+    if (!u) return { ok: false, error: tr("errors.NOT_AUTHENTICATED") };
+    const photoItem = photoScope === "product" && photoItemId
+      ? targets.find((r) => r.id === photoItemId) : undefined;
+    const photoRows = !("image_path" in all) ? []
+      : photoItem
+        ? targets.filter((r) => r.id === photoItem.id
+            || (!!photoItem.catalog_id && r.catalog_id === photoItem.catalog_id))
+        : targets;
+    const { image_path: _img, ...uniform } = all;
+    void _img;
+    const applyPhoto = (draft: typeof st) => {
+      for (const row of photoRows) {
+        const target = draft.items.find((i) => i.id === row.id)!;
+        target.image_path = all.image_path as string | null;
+        target.updated_at = new Date().toISOString();
+      }
+    };
+    if (!L.canEditDirectly(st, u, storeId) && Object.keys(uniform).length) {
+      // A pending request on any variation blocks the whole save up front.
+      const targetIds = new Set(targets.map((r) => r.id));
+      if (st.approvals.some((r) => r.status === "pending" && r.kind === "edit_item"
+        && r.item_id && targetIds.has(r.item_id))) {
+        return { ok: false, error: tr("errors.REQUEST_ALREADY_PENDING") };
+      }
+      const r = run(() => commit((draft) => {
+        for (const row of targets) {
+          L.requestApproval(draft, u.id, "edit_item", row.id, reason,
+            { ...uniform, _product_wide: true });
+        }
+        applyPhoto(draft);
+      }), tr("toasts.changesRequested"));
+      return r.ok ? { ok: true, message: r.message } : r;
+    }
+    // One commit for the whole product: all variations, all stores, or none.
+    const r = run(() => commit((draft) => {
+      for (const row of Object.keys(uniform).length ? origin : []) {
+        L.editItem(draft, u.id, row.id, {
+          ...uniform, _product_wide: true,
+        } as Parameters<typeof L.editItem>[3]);
+      }
+      // Alert level is per store: copies get it only where editing is direct.
+      if (uniform.low_stock_threshold !== undefined) {
+        for (const copy of L.catalogCopies(draft, origin)) {
+          if (L.canEditDirectly(draft, u, copy.store_id)) {
+            copy.low_stock_threshold = uniform.low_stock_threshold as number;
           }
         }
-      });
-    };
-    if (imageChanged) {
-      const r = run(() => commit((s) => L.setItemImage(s, u.id, itemId, photo)));
-      if (!r.ok) return r;
-      propagate(Object.fromEntries(Object.entries(photo).filter(([k]) => ["image_path", "tags", "brand"].includes(k))));
-      if (!Object.keys(diff).length) {
-        if (tags !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied" as const, message: tr("tags.saved") };
-        if (location !== undefined && Object.keys(photo).length === 1) return { ok: true, data: "applied" as const, message: tr("pieces.locationSaved") };
-        if (!["image_path", "variant_image_path", "variation_image_path"].some((k) => k in photo)) return { ok: true, data: "applied" as const, message: tr("toasts.itemUpdated") };
-        return { ok: true, data: "applied" as const, message: [photo.image_path, photo.variant_image_path, photo.variation_image_path].some(Boolean) ? tr("toasts.photoUpdated") : tr("toasts.photoRemoved") };
       }
-    }
-    if (L.canEditDirectly(getState(), u, item.store_id)) {
-      const r = run(() => commit((s) => L.editItem(s, u.id, itemId, diff)), tr("toasts.itemUpdated"));
-      if (r.ok) propagate(Object.fromEntries(Object.entries(diff)
-        .filter(([k]) => ["name", "category", "price_cents", "cost_cents", "brand"].includes(k))));
-      return r.ok ? { ok: true, data: "applied" as const, message: r.message } : r;
-    }
-    const r = run(() => commit((s) => L.requestApproval(s, u.id, "edit_item", itemId, reason, diff)), tr("toasts.editRequested"));
-    return r.ok ? { ok: true, data: "requested" as const, message: r.message } : r;
-  },
-  async saveProductEdit({ storeId, name, changes, reason, photoScope, photoItemId }) {
-    const allItems = getState().items.filter((i) => !i.archived);
-    const here = allItems.filter((i) => i.store_id === storeId
-      && i.name.trim().toLowerCase() === name.trim().toLowerCase());
-    const catalogIds = new Set(here.map((i) => i.catalog_id).filter(Boolean));
-    const ids = allItems.filter((i) => here.some((h) => h.id === i.id)
-      || (i.catalog_id && catalogIds.has(i.catalog_id))).map((i) => i.id);
-    if (!ids.length) return { ok: false, error: tr("errors.productNotFound") };
-    const all = (changes ?? {}) as Record<string, unknown>;
-    const productPhotoOnly = photoScope === "product" && "image_path" in all
-      && !!photoItemId && ids.includes(photoItemId);
-    let requested = false;
-    for (const itemId of ids) {
-      const rest = { ...all }; delete rest.image_path;
-      const itemChanges = productPhotoOnly && itemId !== photoItemId ? rest : all;
-      if (!Object.keys(itemChanges).length) continue;
-      const res = await rawDemoActions.saveItemEdit({ itemId, changes: itemChanges, reason });
-      if (!res.ok) return res;
-      if (res.data === "requested") requested = true;
-    }
-    return { ok: true, message: requested ? tr("toasts.changesRequested") : tr("toasts.productUpdated") };
+      applyPhoto(draft);
+    }), tr("toasts.productUpdated"));
+    return r.ok ? { ok: true, message: r.message } : r;
   },
   async addStock(input) {
     const p = z.object({ itemId: uuid, quantity: qty }).safeParse(input);
@@ -434,6 +523,34 @@ const rawDemoActions: AppActions = {
     return r.ok ? { ok: true, message: r.message } : r;
   },
   async decideApproval(id, approve, note) {
+    // Named clash rejection before deciding: the request stays pending.
+    if (approve) {
+      const st = getState();
+      const req = st.approvals.find((r) => r.id === id && r.status === "pending");
+      const item = req?.kind === "edit_item" && req.item_id
+        ? st.items.find((i) => i.id === req.item_id) : undefined;
+      const changes = (req?.changes ?? {}) as Record<string, unknown>;
+      if (item && ("name" in changes || "size" in changes || "color" in changes)) {
+        const wholeProduct = !!(changes._rename_product || changes._product_wide);
+        const rows = "name" in changes ? L.nameRows(st, item, wholeProduct) : [item];
+        const newName = typeof changes.name === "string" ? changes.name : item.name;
+        const err = clashError(rows.map((r) => r.id === item.id
+          ? {
+              id: r.id, store_id: r.store_id, currentName: r.name, name: newName,
+              size: "size" in changes ? changes.size as string | null : r.size,
+              color: "color" in changes ? changes.color as string | null : r.color,
+              changed: normIdentity(newName) !== normIdentity(r.name)
+                || ("size" in changes && normIdentity(changes.size as string | null) !== normIdentity(r.size))
+                || ("color" in changes && normIdentity(changes.color as string | null) !== normIdentity(r.color)),
+            }
+          : {
+              id: r.id, store_id: r.store_id, currentName: r.name, name: newName,
+              size: r.size, color: r.color,
+              changed: normIdentity(newName) !== normIdentity(r.name),
+            }));
+        if (err) return err;
+      }
+    }
     const r = run(() => commit((s) => L.decideApproval(s, getUserId(), id, approve, note)), approve ? tr("toasts.approved") : tr("toasts.rejected"));
     if (!r.ok && r.error === tr("errors.OUT_OF_STOCK")) return { ok: false, error: tr("errors.approvalStockChanged") };
     return r.ok ? { ok: true, message: r.message } : r;

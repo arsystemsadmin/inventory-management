@@ -124,7 +124,7 @@ export function ItemFormDialog({
 
   // The details that matter for selling and stock: name, color, size(s), price.
   const missing = {
-    name: mode === "new" && !f.name.trim(),
+    name: mode !== "variations" && !f.name.trim(),
     color: mode !== "edit" && !f.color.trim(),
     sizes: mode !== "edit" && sizes.length === 0,
     price: !f.price.trim(),
@@ -147,16 +147,22 @@ export function ItemFormDialog({
     startTransition(async () => {
       if (mode === "edit") {
         const fields = {
+          name: f.name.trim(),
           sku: f.sku, brand: f.brand.trim(), size: f.size, color: f.color, price_cents: price, cost_cents: cost, low_stock_threshold: Number(f.threshold || 0),
         };
         const before: Record<string, unknown> = {
+          name: item!.name,
           sku: item!.sku ?? "", brand: item!.brand ?? "", size: item!.size ?? "", color: item!.color ?? "", price_cents: item!.price_cents,
           cost_cents: item!.cost_cents, low_stock_threshold: item!.low_stock_threshold,
         };
         const changes: Record<string, unknown> = Object.fromEntries(Object.entries(fields).filter(([k, v]) => before[k] !== v));
         const tagsBefore = (item!.tags ?? []).map(tagKey).sort().join("|");
         if (tags.map(tagKey).sort().join("|") !== tagsBefore) changes.tags = tags;
-        const res = await actions.saveItemEdit({ itemId: item!.id, changes, reason });
+        const res = await actions.saveItemEdit({
+          itemId: item!.id, changes, reason,
+          // Renaming from a variation renames the whole product.
+          renameProduct: "name" in changes,
+        });
         if (!res.ok) { toast.error(res.error); return; }
         toast.success(res.message);
         onClose();
@@ -342,7 +348,7 @@ export function ItemFormDialog({
             <>
               <div className="grid gap-1.5">
                 <Label htmlFor="name">{t("form.productName")}{req}</Label>
-                <Input id="name" value={f.name} onChange={set("name")} required maxLength={200} placeholder={t("form.namePlaceholder")}
+                <Input id="name" value={f.name} onChange={set("name")} required maxLength={200} dir="auto" placeholder={t("form.namePlaceholder")}
                   aria-invalid={showErrors && missing.name} />
                 {errorFor("name")}
               </div>
@@ -350,22 +356,31 @@ export function ItemFormDialog({
             </>
           )}
 
+          {mode === "edit" && (
+            <div className="grid gap-1.5">
+              <Label htmlFor="edit-name">{t("form.productName")}{req}</Label>
+              <Input id="edit-name" value={f.name} onChange={set("name")} required maxLength={200} dir="auto"
+                aria-invalid={showErrors && missing.name} />
+              {errorFor("name")}
+              <p className="text-xs text-muted-foreground">{t("form.renameProductHint")}</p>
+            </div>
+          )}
           {mode === "edit" ? (
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <Label htmlFor="size">{t("fields.size")}</Label>
-                <Input id="size" value={f.size} onChange={set("size")} maxLength={40} placeholder="XS, S, M, L, XL…" />
+                <Input id="size" value={f.size} onChange={set("size")} maxLength={40} dir="auto" placeholder="XS, S, M, L, XL…" />
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor="color">{t("fields.color")}</Label>
-                <Input id="color" ref={colorRef} value={f.color} onChange={set("color")} maxLength={40} placeholder={t("form.colorPlaceholder")} list={COLOR_LIST_ID} autoComplete="off" />
+                <Input id="color" ref={colorRef} value={f.color} onChange={set("color")} maxLength={40} dir="auto" placeholder={t("form.colorPlaceholder")} list={COLOR_LIST_ID} autoComplete="off" />
               </div>
             </div>
           ) : (
             <>
               <div className="grid gap-1.5">
                 <Label htmlFor="color">{t("fields.color")}{req}</Label>
-                <Input id="color" ref={colorRef} value={f.color} onChange={set("color")} maxLength={40} placeholder={t("form.colorPlaceholder")} list={COLOR_LIST_ID} autoComplete="off"
+                <Input id="color" ref={colorRef} value={f.color} onChange={set("color")} maxLength={40} dir="auto" placeholder={t("form.colorPlaceholder")} list={COLOR_LIST_ID} autoComplete="off"
                   aria-invalid={showErrors && missing.color} />
                 {errorFor("color")}
               </div>
@@ -405,7 +420,7 @@ export function ItemFormDialog({
             {mode === "new" && (
               <div className="grid gap-1.5">
                 <Label htmlFor="category">{t("fields.category")}</Label>
-                <Input id="category" list="category-options" value={f.category} onChange={set("category")} maxLength={100} />
+                <Input id="category" list="category-options" value={f.category} onChange={set("category")} maxLength={100} dir="auto" />
                 <datalist id="category-options">{categories.map((c) => <option key={c} value={c} />)}</datalist>
               </div>
             )}

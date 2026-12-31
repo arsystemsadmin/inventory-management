@@ -60,7 +60,8 @@ export async function createAdminClient() {
   });
 }
 
+/** Plain user message when employee accounts can't be managed (no env/setup detail). */
 export async function adminKeyMissingMessage() {
-  const [seen, tr] = await Promise.all([visibleSupabaseSettingNames(), getTr()]);
-  return tr("errors.adminKeyMissing", { names: seen.length ? seen.join(", ") : tr("errors.none") });
+  const tr = await getTr();
+  return tr("errors.adminKeyMissing");
 }

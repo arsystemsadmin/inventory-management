@@ -136,7 +136,7 @@ export function EmployeeDialog({
             <Button type="button" variant="outline" className="w-full" disabled={pending}
               onClick={() => startTransition(async () => {
                 const res = await actions.resetEmployeeCode(employee.id);
-                if (res.ok && res.data) setCreated(res.data); else toast.error(res.ok ? "" : res.error);
+                if (res.ok && res.data) setCreated(res.data); else toast.error(res.ok ? t("errors.generic") : res.error);
               })}>
               {t("employees.newCode")}
             </Button>

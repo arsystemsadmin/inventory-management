@@ -1,4 +1,5 @@
 import { requireProfile } from "@/lib/auth";
+import { assertLoaded, loadFailed } from "@/lib/load-error";
 import { createClient } from "@/lib/supabase/server";
 import { isDemoMode } from "@/lib/mode";
 import { LiveRefresh } from "@/components/live-refresh";
@@ -21,7 +22,7 @@ export default async function MessagesPage() {
   if (profile.role === "owner") {
     const { data, error } = await supabase.rpc("chat_threads");
     if (chatMissing(error)) return <NoteText k="chat.needsUpdate" />;
-    if (error) throw new Error("Could not load messages");
+    if (error) loadFailed("messages", error);
     return (
       <>
         <ChatInbox threads={(data ?? []) as ChatThreadRow[]} meId={profile.id} />
@@ -31,13 +32,15 @@ export default async function MessagesPage() {
   }
 
   // Employees have one conversation: with the owner.
-  const [{ data, error }, { data: biz }] = await Promise.all([
+  const [{ data, error }, bizRes] = await Promise.all([
     supabase.from("chat_messages").select("id, employee_id, sender_id, body, created_at, read_at")
       .eq("employee_id", profile.id).order("created_at", { ascending: false }).limit(CHAT_PAGE),
     supabase.from("businesses").select("name").eq("id", profile.business_id).maybeSingle(),
   ]);
   if (chatMissing(error)) return <NoteText k="chat.needsUpdate" />;
-  if (error) throw new Error("Could not load messages");
+  if (error) loadFailed("messages", error);
+  assertLoaded("messages", bizRes);
+  const biz = bizRes.data;
   return (
     <>
       <ChatThread

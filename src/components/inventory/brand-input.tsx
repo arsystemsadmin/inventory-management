@@ -1,5 +1,7 @@
 "use client";
 
+import { normalizeIdentity } from "@/lib/normalize";
+
 import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -27,7 +29,7 @@ export function BrandInput({ id, value, onChange, brands, placeholder, className
       {chips && quick.length > 0 && (
         <div className="flex flex-wrap gap-1.5" data-testid="brand-chips">
           {quick.map((b) => {
-            const on = value.trim().toLowerCase() === b.toLowerCase();
+            const on = normalizeIdentity(value) === normalizeIdentity(b);
             return (
               <button key={b} type="button" aria-pressed={on} onClick={() => onChange(on ? "" : b)}
                 className={cn("min-h-11 rounded-md border px-3 text-sm font-medium",

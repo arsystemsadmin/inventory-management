@@ -44,21 +44,57 @@ const READ_ONLY = new Set([
 ]);
 
 /**
+ * Client budget for one action call. Past this the user gets a truthful
+ * "may have saved, check first" message instead of a spinner forever
+ * (F-14); the call itself may still land, and retrying the idempotent
+ * journeys (sell, add stock, add pieces, Quick setup) reuses the same
+ * client request/row id, so the retry cannot duplicate the write.
+ */
+const ACTION_TIMEOUT_MS = 25_000;
+const TIMED_OUT = Symbol("timed-out");
+
+/**
  * Wraps a server/demo action so it can never throw into the UI: network
- * failures, crashed or garbled server responses all become a normal
- * `{ ok: false, error }` result with a message in the user's language.
+ * failures, timeouts, crashed or garbled server responses all become a
+ * normal `{ ok: false, error }` result with a message in the user's
+ * language. Failure copy never claims "nothing was changed" when the
+ * write may have committed before the answer was lost.
  */
 export function safeAction<F extends AnyAction>(name: string, fn: F): F {
   return (async (...args: Parameters<F>) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      const result = await fn(...args);
+      const result = await Promise.race([
+        fn(...args),
+        new Promise<typeof TIMED_OUT>((resolve) => {
+          timer = setTimeout(() => resolve(TIMED_OUT), ACTION_TIMEOUT_MS);
+        }),
+      ]);
+      if (result === TIMED_OUT) {
+        reportQuietly(`${name}:timeout`, new Error(`No answer within ${ACTION_TIMEOUT_MS}ms`));
+        return {
+          ok: false,
+          error: tClient(READ_ONLY.has(name) ? "errors.timeout" : "errors.mayHaveSaved"),
+        };
+      }
       if (result == null || typeof result !== "object") {
         reportQuietly(`${name}:bad-response`, new Error(`Unexpected response: ${String(result)}`));
-        return { ok: false, error: tClient("errors.server") };
+        return {
+          ok: false,
+          error: tClient(READ_ONLY.has(name) ? "errors.server" : "errors.mayHaveSaved"),
+        };
+      }
+      const r = result as { ok?: unknown; error?: unknown; message?: unknown };
+      // Never an empty toast: fill a missing error/message plainly.
+      if (r.ok === false && (typeof r.error !== "string" || !r.error.trim())) {
+        r.error = tClient("errors.generic");
+      }
+      if (r.ok === true && "message" in r && (typeof r.message !== "string" || !r.message.trim())) {
+        r.message = tClient("common.saved");
       }
       // Own write landed and its response already updates the screen:
       // the realtime echo of it must not re-render the route again.
-      if (!READ_ONLY.has(name) && (result as { ok?: unknown }).ok !== false) {
+      if (!READ_ONLY.has(name) && r.ok !== false) {
         markOwnMutation();
         if (CATALOG_MUTATIONS.has(name)) invalidateCatalog();
       }
@@ -67,6 +103,8 @@ export function safeAction<F extends AnyAction>(name: string, fn: F): F {
       unstable_rethrow(e); // let Next.js redirects (e.g. after sign-in) through
       reportQuietly(name, e);
       return { ok: false, error: connectionErrorMessage() };
+    } finally {
+      if (timer) clearTimeout(timer);
     }
   }) as F;
 }

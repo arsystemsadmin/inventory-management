@@ -1,4 +1,5 @@
 "use client";
+import { matchesSearch } from "@/lib/normalize";
 
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -157,9 +158,8 @@ function ExchangeTab({ data, isOwner, onDone }: { data: SaleChangeData; isOwner:
   const otherOk = method !== "other" || diff === 0 || other.trim().length > 0 || (!!data.lines.find((l) => l.payment_other) && diff < 0);
 
   const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return data.items.filter((i) => `${i.name} ${searchableName(i.size)} ${searchableName(i.color)} ${i.sku ?? ""}`.toLowerCase().includes(q)).slice(0, 12);
+    if (!query.trim()) return [];
+    return data.items.filter((i) => matchesSearch(query, [i.name, i.alt_name, searchableName(i.size), searchableName(i.color), i.sku])).slice(0, 12);
   }, [query, data.items]);
 
   const setQty = (id: string, q: number) =>

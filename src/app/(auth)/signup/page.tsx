@@ -13,7 +13,6 @@ const safeSignup = safeAction("signup", signup);
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RuledField } from "@/components/auth/ruled-field";
-import { demoSignup } from "@/lib/demo/auth";
 import { isDemoMode } from "@/lib/mode";
 import { useT } from "@/i18n/client";
 
@@ -43,6 +42,7 @@ export default function SignupPage() {
   const [state, action, pending] = useActionState(
     async (prev: { error?: string; message?: string } | undefined, form: FormData): Promise<{ error?: string; message?: string } | undefined> => {
       if (!isDemoMode) return safeSignup(prev, form);
+      const { demoSignup } = await import("@/lib/demo/auth");
       const res = await demoSignup(form);
       if (!res.error) router.replace("/app");
       return res;

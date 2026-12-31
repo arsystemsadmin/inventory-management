@@ -1,9 +1,10 @@
 import { requireProfile } from "@/lib/auth";
+import { assertLoaded } from "@/lib/load-error";
 import { createClient } from "@/lib/supabase/server";
 import { isDemoMode } from "@/lib/mode";
 import { loadInventory } from "@/lib/queries";
 import { NewRackPhoto } from "@/components/modules/racks/new-rack-photo";
-import { DemoNewRackPage } from "@/components/demo/demo-pages";
+import { DemoNewRackPage } from "@/components/demo/demo-lazy";
 import type { RackPhoto } from "@/lib/rack-photos";
 import { brandList } from "@/lib/brands";
 import { getT } from "@/i18n/server";
@@ -24,17 +25,19 @@ export default async function NewRackPage({ searchParams }: { searchParams: Prom
   const [{ items, stores }, existing] = await Promise.all([
     loadInventory(),
     add && /^[0-9a-f-]{36}$/i.test(add)
-      ? supabase.from("rack_photos").select("*").eq("id", add).maybeSingle().then((r) => (r.data as RackPhoto | null) ?? null)
-      : Promise.resolve(null),
+      ? supabase.from("rack_photos").select("*").eq("id", add).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ]);
+  assertLoaded("rack-photo", existing);
+  const existingPhoto = (existing.data as RackPhoto | null) ?? null;
   const categories = Array.from(new Set(items.map((i) => i.category).filter(Boolean) as string[])).sort();
   return (
     <NewRackPhoto
-      key={existing?.id ?? "new"}
+      key={existingPhoto?.id ?? "new"}
       stores={stores.filter((s) => s.status !== "closed").map((s) => ({ id: s.id, name: s.name, business_id: s.business_id }))}
       categories={categories}
       brands={brandList(items)}
-      existing={existing}
+      existing={existingPhoto}
     />
   );
 }

@@ -1,12 +1,13 @@
 "use client";
 
-import { ChevronDown, Minus, Plus } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { TagPicker } from "./tag-picker";
 import { tagKey } from "@/lib/tags";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
+import { useRowIds } from "@/lib/request-id";
 import { mergeCatalogRows } from "@/lib/catalog-cache";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,6 +22,8 @@ import { SizeQuantityPicker, type SizeRow } from "./size-quantity-picker";
 import { useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { COLOR_LIST_ID, ColorSuggestions } from "@/components/inventory/color-suggestions";
+import { StorePicker, defaultStorePicks, pickedStoreIds } from "./store-picker";
+import { AltNameField } from "./alt-name-field";
 
 type StoreOpt = { id: string; name: string; business_id: string };
 
@@ -33,8 +36,9 @@ const empty = { name: "", sku: "", category: "", brand: "", size: "", color: "",
  *  - edit variation:  `item` given; size, color, price, cost, alert, SKU
  */
 export function ItemFormDialog({
-  open, onClose, item, product, siblings, presetColor, stores, defaultStoreId, needsApproval, categories, brands = [],
+  open, onClose, item, product, siblings, presetColor, stores, defaultStoreId, needsApproval, categories, brands = [], isOwner = true,
 }: {
+  isOwner?: boolean;
   open: boolean;
   onClose: () => void;
   item?: Item | null;
@@ -59,6 +63,8 @@ export function ItemFormDialog({
   // Store picker starts collapsed to one summary row; tap to expand.
   const [storesOpen, setStoresOpen] = useState(false);
   const [reason, setReason] = useState("");
+  const [altName, setAltName] = useState("");
+  const [keepAlt, setKeepAlt] = useState(false);
   const [sizes, setSizes] = useState<SizeRow[]>([]);
   const [imagePath, setImagePath] = useState<string | null>(null);
   const [tags, setTags] = useState<string[]>([]);
@@ -81,7 +87,9 @@ export function ItemFormDialog({
     setConfirmZero(false);
     setStoresOpen(false);
     setTags(item?.tags ?? []);
+    setKeepAlt(false);
     if (item) {
+      setAltName(item.alt_name ?? "");
       setStoreId(item.store_id);
       setImagePath(item.image_path ?? null);
       setF({
@@ -95,7 +103,9 @@ export function ItemFormDialog({
       // sell at (never a stray ₪0 one).
       const price = usualPrice(product.variants);
       const cost = usualPrice(product.variants, "cost_cents");
+      setAltName(product.alt_name ?? "");
       setStoreId(product.store_id);
+      setStorePicks(defaultStorePicks(stores, product.store_id));
       setImagePath(product.image_path);
       setF({
         ...empty, name: product.name, category: product.category ?? "", brand: base.brand ?? "", color: presetColor ?? "",
@@ -103,10 +113,11 @@ export function ItemFormDialog({
       });
     } else {
       setF(empty);
+      setAltName("");
       setImagePath(null);
       const first = defaultStoreId ?? stores[0]?.id ?? "";
       setStoreId(first);
-      setStorePicks(Object.fromEntries(stores.map((st) => [st.id, { on: st.id === first, qty: "" }])));
+      setStorePicks(defaultStorePicks(stores, first));
     }
     // Only reset when the dialog opens or switches target, not when a live
     // refresh hands us new props (that would wipe "Save & add another").
@@ -134,7 +145,10 @@ export function ItemFormDialog({
   const errorFor = (k: keyof typeof missing) =>
     showErrors && missing[k] ? <p className="text-xs font-medium text-destructive">{t("form.required")}</p> : null;
 
+  const rowIds = useRowIds();
+  const submitBusy = useRef(false);
   const submit = (addAnother: boolean) => {
+    if (submitBusy.current) return;
     if (Object.values(missing).some(Boolean)) {
       setShowErrors(true);
       toast.error(t("form.fillRequired"));
@@ -145,7 +159,9 @@ export function ItemFormDialog({
     if (Number.isNaN(price) || Number.isNaN(cost)) { toast.error(t("form.priceFormat")); return; }
     if (price === 0 && !confirmZero) { setConfirmZero(true); return; }
 
+    submitBusy.current = true;
     startTransition(async () => {
+     try {
       if (mode === "edit") {
         const fields = {
           name: f.name.trim(),
@@ -159,6 +175,13 @@ export function ItemFormDialog({
         const changes: Record<string, unknown> = Object.fromEntries(Object.entries(fields).filter(([k, v]) => before[k] !== v));
         const tagsBefore = (item!.tags ?? []).map(tagKey).sort().join("|");
         if (tags.map(tagKey).sort().join("|") !== tagsBefore) changes.tags = tags;
+        if (item!.alt_name !== undefined) {
+          if (altName.trim() !== (item!.alt_name ?? "")) {
+            changes.alt_name = altName.trim() || null;
+          } else if ("name" in changes && keepAlt && altName.trim()) {
+            changes.alt_name = altName.trim();
+          }
+        }
         const res = await actions.saveItemEdit({
           itemId: item!.id, changes, reason,
           // Renaming from a variation renames the whole product.
@@ -174,6 +197,7 @@ export function ItemFormDialog({
       // with its own quantity), or a single variation without a size.
       const shared = {
         name: f.name, category: f.category, color: f.color, image_path: imagePath, store_id: storeId, tags,
+        alt_name: altName.trim() || null,
         ...(f.brand.trim() ? { brand: f.brand.trim() } : {}),
         price_cents: price, cost_cents: cost, low_stock_threshold: Number(f.threshold || 0),
       };
@@ -187,26 +211,31 @@ export function ItemFormDialog({
         : [{ ...shared, size: "", sku, quantity: Number(f.quantity || 0) }];
       // New product into one, some, or all stores in one go. A store quantity
       // overrides the per-size quantities for that store only.
-      const picked = mode === "new" && stores.length > 1
-        ? stores.filter((st) => storePicks[st.id]?.on)
-        : [];
-      if (mode === "new" && stores.length > 1 && picked.length === 0) {
-        setStoresOpen(true);
-        toast.error(t("stores.addToStores"));
-        return;
-      }
-      const rows = picked.length
-        ? picked.flatMap((st) => baseRows.map((r) => ({
-            ...r, store_id: st.id,
-            quantity: storePicks[st.id].qty.trim() === "" ? r.quantity : Number(storePicks[st.id].qty || 0),
-          })))
-        : baseRows;
-      const res = await actions.createItems(rows);
+      const pickedIds = stores.length > 1
+        ? pickedStoreIds(stores, storePicks, storeId)
+        : [storeId];
+      const rows = pickedIds.flatMap((sid) => baseRows.map((r) => ({
+        ...r, store_id: sid,
+        quantity: storePicks[sid]?.qty.trim()
+          ? Number(storePicks[sid].qty || 0) : r.quantity,
+      })));
+      // Stable row ids: a retry after a lost response replays as
+      // already-saved instead of duplicating or erroring.
+      const withIds = rows.map((r) => ({ ...r, id: rowIds.idFor(JSON.stringify(r)) }));
+      const res = await actions.createItems(withIds);
       if (!res.ok) { toast.error(res.error); return; }
       mergeCatalogRows(res.data?.items ?? []);
+      if (res.data?.partial) {
+        // Exact per-store summary; stay open so a retry only fills the
+        // store that failed (saved variations skip).
+        toast.warning(res.message, { duration: 12000 });
+        return;
+      }
+      rowIds.reset();
       const color = f.color ? ` · ${f.color}` : "";
       // Some sizes already existed: say exactly which were skipped.
-      if (res.data?.skipped.length) toast.warning(res.message);
+      if (res.data?.skipped.length || res.data?.altUnavailable
+        || (res.data?.perStore?.length ?? 0) > 1) toast.warning(res.message, { duration: 10000 });
       else toast.success(sizes.length
         ? t("form.addedSizes", { name: `${f.name}${color}`, count: sizes.length, sizes: sizes.map((r) => r.size).join(", ") })
         : t("form.added", { name: `${f.name}${color}` }));
@@ -219,6 +248,7 @@ export function ItemFormDialog({
       } else {
         onClose();
       }
+     } finally { submitBusy.current = false; }
     });
   };
 
@@ -226,8 +256,8 @@ export function ItemFormDialog({
   // store alone, "Dizengoff · Jaffa — 5 + 2" once more stores are picked.
   // Numbers are total starting units per store (per-size qty × sizes, or the
   // size quantities when no store quantity is set).
-  const activeStoreId = defaultStoreId ?? stores[0]?.id ?? "";
-  const pickedStores = stores.filter((st) => storePicks[st.id]?.on);
+  const activeStoreId = storeId || defaultStoreId || stores[0]?.id || "";
+  const pickedStores = stores.filter((st) => st.id === activeStoreId || storePicks[st.id]?.on);
   const storeUnits = (st: StoreOpt) => {
     const qty = storePicks[st.id]?.qty.trim();
     if (qty) return Number(qty) * Math.max(sizes.length, 1);
@@ -262,7 +292,7 @@ export function ItemFormDialog({
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <form className="grid gap-3" onSubmit={(e) => { e.preventDefault(); submit(false); }}>
-          {mode === "new" && stores.length > 1 && (
+          {mode !== "edit" && stores.length > 1 && (
             <div className="overflow-hidden rounded-xl border bg-card">
               <button
                 type="button" aria-expanded={storesOpen}
@@ -277,73 +307,17 @@ export function ItemFormDialog({
                   className={cn("size-5 shrink-0 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none",
                     storesOpen && "rotate-180")} />
               </button>
-              <div aria-hidden={!storesOpen}
-                className={cn("grid transition-[grid-template-rows] duration-300 ease-out motion-reduce:transition-none",
-                  storesOpen ? "[grid-template-rows:1fr]" : "[grid-template-rows:0fr]")}>
-                <div className="min-h-0 overflow-hidden" inert={!storesOpen}>
-                  <div className="border-t px-3.5 pt-2 pb-1.5">
-                    <p className="pb-1 text-xs text-muted-foreground">{t("stores.addToStoresNote")}</p>
-                    <ul>
-                      {stores.map((st) => {
-                        const pick = storePicks[st.id] ?? { on: false, qty: "" };
-                        const setQty = (qty: string) =>
-                          setStorePicks((p) => ({ ...p, [st.id]: { ...pick, qty } }));
-                        const step = (delta: number) => {
-                          const base = pick.qty.trim() !== ""
-                            ? Number(pick.qty)
-                            : sizes.length === 1 ? Number(sizes[0].qty || 0) : 0;
-                          setQty(String(Math.max(0, base + delta)));
-                        };
-                        return (
-                          <li key={st.id} className="flex min-h-12 items-center gap-2.5 border-b py-1.5 last:border-b-0">
-                            <input
-                              type="checkbox" checked={pick.on} aria-label={st.name}
-                              className="size-6 shrink-0 accent-brand-green-deep"
-                              onChange={(e) => {
-                                setStorePicks((p) => ({ ...p, [st.id]: { ...pick, on: e.target.checked } }));
-                                if (e.target.checked) setStoreId(st.id);
-                              }}
-                            />
-                            <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                              <span className="truncate text-[0.9375rem] font-medium">{st.name}</span>
-                              {st.id === activeStoreId && (
-                                <span className="shrink-0 rounded-full bg-brand-mint px-2 py-0.5 text-[0.6875rem] font-bold text-brand-green-deep">
-                                  {t("stores.currentStore")}
-                                </span>
-                              )}
-                            </span>
-                            {pick.on ? (
-                              <span className="flex shrink-0 items-center gap-0.5 rounded-[0.625rem] bg-brand-sand/60 p-[3px]">
-                                <button type="button" aria-label={`${st.name} −`}
-                                  className="flex size-[30px] items-center justify-center rounded-lg bg-card font-bold text-brand-green-deep"
-                                  onClick={() => step(-1)}>
-                                  <Minus className="size-4" strokeWidth={2} />
-                                </button>
-                                <input
-                                  inputMode="numeric" pattern="[0-9]*" value={pick.qty}
-                                  placeholder={sizes.length === 1 && sizes[0].qty ? sizes[0].qty : t("stores.catalogQty")}
-                                  aria-label={`${st.name} ${t("stores.addToStoresQty")}`}
-                                  className="h-[30px] w-11 bg-transparent text-center text-[0.9375rem] font-bold tabular-nums outline-none placeholder:text-[0.6875rem] placeholder:font-medium placeholder:text-muted-foreground"
-                                  onChange={(e) => setQty(e.target.value.replace(/[^0-9]/g, ""))}
-                                />
-                                <button type="button" aria-label={`${st.name} +`}
-                                  className="flex size-[30px] items-center justify-center rounded-lg bg-card font-bold text-brand-green-deep"
-                                  onClick={() => step(1)}>
-                                  <Plus className="size-4" strokeWidth={2} />
-                                </button>
-                              </span>
-                            ) : (
-                              <span className="shrink-0 pe-1.5 text-[0.8125rem] text-muted-foreground">
-                                {t("stores.notAdded")}
-                              </span>
-                            )}
-                          </li>
-                        );
-                      })}
-                    </ul>
-                  </div>
+              {storesOpen && (
+                <div className="border-t px-3.5 py-2">
+                  <StorePicker
+                    stores={stores}
+                    activeStoreId={activeStoreId}
+                    picks={storePicks}
+                    employeeNote={!isOwner}
+                    onChange={setStorePicks}
+                  />
                 </div>
-              </div>
+              )}
             </div>
           )}
           {mode === "new" && (
@@ -366,6 +340,25 @@ export function ItemFormDialog({
               {errorFor("name")}
               <p className="text-xs text-muted-foreground">{t("form.renameProductHint")}</p>
             </div>
+          )}
+          <AltNameField
+            id="alt-name"
+            name={f.name}
+            value={altName}
+            enabled={(item?.alt_name ?? product?.alt_name) !== undefined || mode === "new"}
+            onChange={setAltName}
+          />
+          {mode === "edit" && item?.alt_name && f.name.trim() !== item.name
+            && altName.trim() === (item.alt_name ?? "") && (
+            <label className="flex min-h-11 items-center gap-2.5 text-sm font-medium">
+              <input type="checkbox" checked={keepAlt} onChange={(e) => setKeepAlt(e.target.checked)}
+                className="size-6 shrink-0 accent-brand-green-deep" />
+              {t("altName.keepAfterRename")}
+            </label>
+          )}
+          {mode === "edit" && item?.alt_name && f.name.trim() !== item.name && !keepAlt
+            && altName.trim() === (item.alt_name ?? "") && (
+            <p className="text-xs text-muted-foreground">{t("altName.renameClears")}</p>
           )}
           {mode === "edit" ? (
             <div className="grid grid-cols-2 gap-3">

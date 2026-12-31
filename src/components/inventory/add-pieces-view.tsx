@@ -15,6 +15,7 @@ import { UploadPhotoButton } from "@/components/inventory/upload-photo-button";
 import { TagPicker, TagChips } from "@/components/inventory/tag-picker";
 import { ItemThumb } from "@/components/inventory/item-thumb";
 import { useActions } from "@/lib/actions-context";
+import { useRequestId } from "@/lib/request-id";
 import { mergeCatalogRows } from "@/lib/catalog-cache";
 import { storeTypeOf, useActiveStore, useWorkingStoreId } from "@/lib/active-store";
 import { storeModule } from "@/lib/store-modules";
@@ -25,6 +26,9 @@ import { useLang, useT } from "@/i18n/client";
 import { cn } from "@/lib/utils";
 import { CameraScanner, scanBeep, useScannerGun } from "@/components/barcodes/camera-scanner";
 import type { Item } from "@/lib/types";
+import { StorePicker, extraStoresLabel, pickedStoreIds, type StorePicks } from "./store-picker";
+import { AltNameField } from "./alt-name-field";
+import { altNamesEnabled } from "@/lib/alt-name";
 
 type Added = { id: string; name: string; price_cents: number; image_path: string | null; tags: string[]; store_id: string; sku: string | null };
 const OTHER = "__other";
@@ -34,7 +38,8 @@ const OTHER = "__other";
  * Save & next. Category and tags stay selected for the next piece, since a
  * batch usually has most of them in common.
  */
-export function AddPiecesView({ stores, categories, brands = [], items = [] }: {
+export function AddPiecesView({ stores, categories, brands = [], items = [], isOwner = true }: {
+  isOwner?: boolean;
   stores: { id: string; name: string; business_id: string }[];
   /** Categories already used in the business. */
   categories: string[];
@@ -68,6 +73,8 @@ export function AddPiecesView({ stores, categories, brands = [], items = [] }: {
   // Rack / spot: usually the same for a whole batch, so it stays.
   const [location, setLocation] = useState("");
   const [more, setMore] = useState(false);
+  const [altName, setAltName] = useState("");
+  const [storePicks, setStorePicks] = useState<StorePicks>({});
   // Maker barcode adopted by scanning; empty = generated code on save.
   const [sku, setSku] = useState("");
   const [scanning, setScanning] = useState(false);
@@ -127,25 +134,38 @@ export function AddPiecesView({ stores, categories, brands = [], items = [] }: {
   // never moves, and a burst typed into a field stays in that field.
   useScannerGun(adoptCode);
 
+  const pieceId = useRequestId();
+  const saveBusy = useRef(false);
   const save = () => {
+    if (saveBusy.current) return;
     setTried(true);
     if (!store) { toast.error(t("pieces.noStore")); return; }
     if (!priceOk) { toast.error(t("pieces.priceRequired")); priceRef.current?.focus(); return; }
+    saveBusy.current = true;
     start(async () => {
-      const res = await actions.createPiece({
+     try {
+      const payload = {
         store_id: store.id, title: title.trim(), category: chosenCategory ? storedCategory(chosenCategory) : null,
         price_cents: cents, cost_cents: Number.isFinite(costCents) ? costCents : 0, quantity, tags, image_path: photo,
         ...(mod.tracksLocation && location.trim() ? { location: location.trim() } : {}),
         ...(brand.trim() ? { brand: brand.trim() } : {}),
         ...(sku ? { sku } : {}),
-      });
+        store_ids: pickedStoreIds(stores, storePicks, store.id).filter((id) => id !== store.id),
+        alt_name: altName.trim() || null,
+      };
+      // Same piece id on retry: a lost response never creates "… #2".
+      const res = await actions.createPiece({ ...payload, id: pieceId.idFor(JSON.stringify(payload)) });
       if (!res.ok) { toast.error(res.error); return; }
-      if (res.data?.item) mergeCatalogRows([res.data.item]);
-      toast.success(res.message ?? t("pieces.added", { name: res.data!.name }));
-      setAdded((a) => [{ id: res.data!.id, name: res.data!.name, price_cents: cents, image_path: photo, tags, store_id: store.id, sku: res.data!.sku }, ...a]);
+      pieceId.reset();
+      if (res.data?.item) mergeCatalogRows([res.data.item, ...(res.data.items ?? [])]);
+      if (res.data?.partial) toast.warning(res.message, { duration: 12000 });
+      else toast.success(res.message ?? t("pieces.added", { name: res.data!.name }));
+      setAdded((a) => a.some((x) => x.id === res.data!.id) ? a
+        : [{ id: res.data!.id, name: res.data!.name, price_cents: cents, image_path: photo, tags, store_id: store.id, sku: res.data!.sku }, ...a]);
       // Next piece: same category and tags, everything else fresh.
-      setPhoto(null); setPrice(""); setTitle(""); setBrand(""); setQuantity(1); setCost(""); setSku(""); setScanning(false); setTried(false);
+      setPhoto(null); setPrice(""); setTitle(""); setAltName(""); setBrand(""); setQuantity(1); setCost(""); setSku(""); setScanning(false); setTried(false);
       topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+     } finally { saveBusy.current = false; }
     });
   };
 
@@ -278,11 +298,33 @@ export function AddPiecesView({ stores, categories, brands = [], items = [] }: {
       <div className="grid gap-3 rounded-lg border bg-card p-3">
         <button type="button" onClick={() => setMore((m) => !m)} aria-expanded={more}
           className="flex min-h-11 items-center justify-between text-sm font-medium">
-          {t("pieces.more")}
+          <span className="flex items-center gap-2">
+            {t("pieces.more")}
+            {extraStoresLabel((count) => t("stores.plusStores", { count }), stores, storePicks, storeId) && (
+              <span className="rounded-full bg-brand-mint px-2 py-0.5 text-xs font-bold text-primary">
+                {extraStoresLabel((count) => t("stores.plusStores", { count }), stores, storePicks, storeId)}
+              </span>
+            )}
+          </span>
           <ChevronDown className={cn("size-5 transition-transform", more && "rotate-180")} strokeWidth={1.5} />
         </button>
         {more && (
           <div className="grid gap-3">
+            <StorePicker
+              stores={stores}
+              activeStoreId={storeId}
+              picks={storePicks}
+              qtyMode="zero"
+              employeeNote={!isOwner}
+              onChange={setStorePicks}
+            />
+            <AltNameField
+              id="piece-alt-name"
+              name={title}
+              value={altName}
+              enabled={items.length === 0 || altNamesEnabled(items)}
+              onChange={setAltName}
+            />
             <div className="grid grid-cols-2 gap-3">
               <div className="grid gap-1.5">
                 <span className="text-sm font-medium">{t("pieces.quantity")}</span>

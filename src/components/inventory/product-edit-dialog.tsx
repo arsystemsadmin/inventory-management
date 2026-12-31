@@ -12,6 +12,7 @@ import { centsToInput, parseMoneyToCents } from "@/lib/format";
 import type { Product } from "@/lib/products";
 import { PhotoField } from "./photo-field";
 import { useT } from "@/i18n/client";
+import { AltNameField } from "./alt-name-field";
 
 /**
  * Product-wide edit: name, category, photo, and optionally one price/cost/
@@ -34,6 +35,8 @@ export function ProductEditDialog({
   // keeps its own picture. "all" writes the photo to every variation.
   const [photoScope, setPhotoScope] = useState<"product" | "all">("product");
   const [reason, setReason] = useState("");
+  const [altName, setAltName] = useState("");
+  const [keepAlt, setKeepAlt] = useState(false);
   const [confirmZero, setConfirmZero] = useState(false);
   const t = useT();
 
@@ -48,6 +51,8 @@ export function ProductEditDialog({
       cost: product.variants.every((v) => v.cost_cents === base.cost_cents) ? centsToInput(base.cost_cents) : "",
       threshold: product.variants.every((v) => v.low_stock_threshold === base.low_stock_threshold) ? String(base.low_stock_threshold) : "",
     });
+    setAltName(product.alt_name ?? "");
+    setKeepAlt(false);
     setImagePath(product.image_path);
     setPhotoScope("product");
     setReason("");
@@ -65,6 +70,13 @@ export function ProductEditDialog({
     e.preventDefault();
     const changes: Record<string, unknown> = {};
     if (f.name.trim() !== product.name) changes.name = f.name.trim();
+    if (product.alt_name !== undefined) {
+      if (altName.trim() !== (product.alt_name ?? "")) {
+        changes.alt_name = altName.trim() || null;
+      } else if ("name" in changes && keepAlt && altName.trim()) {
+        changes.alt_name = altName.trim();
+      }
+    }
     if ((f.category.trim() || null) !== (product.category ?? null)) changes.category = f.category.trim();
     if (imagePath !== product.image_path) changes.image_path = imagePath;
     // Blank price/cost/alert = leave each variation as it is.
@@ -112,6 +124,25 @@ export function ProductEditDialog({
             <Label htmlFor="p-name">{t("form.productName")}</Label>
             <Input id="p-name" value={f.name} onChange={set("name")} required maxLength={200} dir="auto" />
           </div>
+          <AltNameField
+            id="p-alt-name"
+            name={f.name}
+            value={altName}
+            enabled={product.alt_name !== undefined}
+            onChange={setAltName}
+          />
+          {product.alt_name && f.name.trim() !== product.name
+            && altName.trim() === (product.alt_name ?? "") && (
+            <label className="flex min-h-11 items-center gap-2.5 text-sm font-medium">
+              <input type="checkbox" checked={keepAlt} onChange={(e) => setKeepAlt(e.target.checked)}
+                className="size-6 shrink-0 accent-brand-green-deep" />
+              {t("altName.keepAfterRename")}
+            </label>
+          )}
+          {product.alt_name && f.name.trim() !== product.name && !keepAlt
+            && altName.trim() === (product.alt_name ?? "") && (
+            <p className="text-xs text-muted-foreground">{t("altName.renameClears")}</p>
+          )}
           <PhotoField value={imagePath} onChange={setImagePath} businessId={base.business_id} storeId={product.store_id} onUploadingChange={setUploading} />
           {product.variants.length > 1 && imagePath !== product.image_path && (
             <fieldset className="grid gap-1.5">

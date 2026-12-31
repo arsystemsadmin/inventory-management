@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireProfile } from "@/lib/auth";
-import { friendlyError } from "@/lib/errors";
+import { friendlyError, validationMessage } from "@/lib/errors";
 import { settingsSchema } from "@/lib/validation";
 import type { ActionResult } from "@/lib/types";
 import { getTr } from "@/i18n/server";
@@ -13,7 +13,7 @@ async function updateMySettingsImpl(input: unknown): Promise<ActionResult> {
   const tr = await getTr();
   const profile = await requireProfile();
   const parsed = settingsSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { ok: false, error: validationMessage(parsed.error, tr) };
   const v = parsed.data;
   const supabase = await createClient();
 

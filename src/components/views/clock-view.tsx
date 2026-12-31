@@ -15,7 +15,7 @@ import type { ShiftWithPay } from "@/lib/time";
 import { nextYm } from "@/lib/dates";
 import { toReceiptShifts, type ShiftReceiptData } from "@/lib/shift-receipt";
 import { cn } from "@/lib/utils";
-import { useLocale, useT } from "@/i18n/client";
+import { useLang, useLocale, useT } from "@/i18n/client";
 
 export type ReceiptParty = { business: string; employee: string; email?: string | null; timeZone?: string };
 
@@ -53,6 +53,7 @@ export function ClockView({
 }) {
   const t = useT();
   const locale = useLocale();
+  const lang = useLang();
   const actions = useActions();
   const list = [...shifts].sort((a, b) => b.clock_in.localeCompare(a.clock_in));
   const open = openShift ?? list.find((s) => s.is_open);
@@ -69,9 +70,14 @@ export function ClockView({
   const openId = open?.id;
   useEffect(() => {
     if (!openId || floatCents != null) return;
+    // Fresh clock-in while this screen is mounted (BIN-20): the initial
+    // state was computed before the shift existed, so unfold now. A saved
+    // count (floatCents set) or a remembered skip keeps it folded.
     try {
-      if (localStorage.getItem(skipKey(openId))) { setSkipped(true); setCashOpen(false); }
+      if (localStorage.getItem(skipKey(openId))) { setSkipped(true); setCashOpen(false); return; }
     } catch { /* storage unavailable: stay unfolded */ }
+    setSkipped(false);
+    setCashOpen(true);
   }, [openId, floatCents]);
 
   const closed = toReceiptShifts(list, (id) => storeName.get(id) ?? "");
@@ -168,7 +174,7 @@ export function ClockView({
             </p>
             <p className="mb-4 mt-0.5 text-[13.5px] tabular-nums text-brand-mint">
               {t("clock.elapsedMeta")} · {t("clock.earnedThisShift")} {formatMoney(Number(open.amount_cents))}
-              {" · "}{t("clock.atRate", { rate: formatMoney(open.hourly_rate_cents_snapshot) })}
+              {open.hourly_rate_cents_snapshot > 0 && <>{" · "}{t("clock.atRate", { rate: formatMoney(open.hourly_rate_cents_snapshot) })}</>}
             </p>
           </>
         ) : (
@@ -265,8 +271,8 @@ export function ClockView({
           <span className="min-w-0 flex-1">
             <span className="block truncate text-[15.5px] font-semibold text-brand-ink">{t("clock.shiftHistory")}</span>
             <span className="block truncate text-[12.5px] tabular-nums text-muted-foreground">
-              {month ? monthLabel(month) : t("clock.thisWeek")} · {formatMinutes(weekMinutes)} · {formatMoney(weekCents)}
-              {rateCents != null && <> · {t("common.perHour", { rate: formatMoney(rateCents) })}</>}
+              {month ? monthLabel(month) : t("clock.thisWeek")} · {formatMinutes(weekMinutes, lang)} · {formatMoney(weekCents)}
+              {rateCents != null && rateCents > 0 && <> · {t("common.perHour", { rate: formatMoney(rateCents) })}</>}
             </span>
           </span>
           <ChevronDown
@@ -325,7 +331,7 @@ export function ClockView({
                         <span className="flex shrink-0 items-center gap-1.5">
                           <span className="text-end">
                             <span className="block font-semibold tabular-nums text-brand-ink">{formatMoney(Number(s.amount_cents))}</span>
-                            <span className="block text-[12.5px] tabular-nums text-muted-foreground">{formatMinutes(Number(s.worked_minutes))}</span>
+                            <span className="block text-[12.5px] tabular-nums text-muted-foreground">{formatMinutes(Number(s.worked_minutes), lang)}</span>
                           </span>
                           <ChevronRight className="size-5 shrink-0 text-muted-foreground rtl:rotate-180" strokeWidth={2} aria-hidden />
                         </span>
@@ -361,6 +367,7 @@ function ShiftDetail({
   onBack: () => void; onReceipt?: () => void;
 }) {
   const t = useT();
+  const lang = useLang();
   const [showAllSales, setShowAllSales] = useState(false);
   const end = s.clock_out ?? asOf;
   const inWindow = (sales ?? []).filter(
@@ -405,7 +412,7 @@ function ShiftDetail({
       </div>
 
       <section className="rounded-[22px] bg-brand-green-deep p-5 text-white">
-        <p className="text-[40px] font-extrabold leading-[1.1] tracking-tight tabular-nums">{formatMinutes(Number(s.worked_minutes))}</p>
+        <p className="text-[40px] font-extrabold leading-[1.1] tracking-tight tabular-nums">{formatMinutes(Number(s.worked_minutes), lang)}</p>
         <p className="mt-1 text-[13.5px] tabular-nums text-brand-mint">
           <LocalTime iso={s.clock_in} mode="time" /> – {s.clock_out ? <LocalTime iso={s.clock_out} mode="time" /> : t("clock.now")}
           {" · "}{t("clock.earnedThisShift")} {formatMoney(Number(s.amount_cents))}
@@ -420,13 +427,15 @@ function ShiftDetail({
           {fact(t("clock.store"), <bdi>{store}</bdi>)}
           {fact(t("clock.inAt"), <LocalTime iso={s.clock_in} mode="time" />)}
           {fact(t("clock.outAt"), s.clock_out ? <LocalTime iso={s.clock_out} mode="time" /> : t("clock.now"))}
-          {fact(t("clock.duration"), formatMinutes(Number(s.worked_minutes)))}
+          {fact(t("clock.duration"), formatMinutes(Number(s.worked_minutes), lang))}
           {fact(t("clock.pay"), (
             <>
               {formatMoney(Number(s.amount_cents))}
-              <span className="block text-[12.5px] font-medium text-muted-foreground">
-                {t("common.perHour", { rate: formatMoney(s.hourly_rate_cents_snapshot) })}
-              </span>
+              {s.hourly_rate_cents_snapshot > 0 && (
+                <span className="block text-[12.5px] font-medium text-muted-foreground">
+                  {t("common.perHour", { rate: formatMoney(s.hourly_rate_cents_snapshot) })}
+                </span>
+              )}
             </>
           ))}
         </div>

@@ -1,8 +1,26 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
 import { supabaseConfigured } from "./config";
+import { LANG_COOKIE, pickLang } from "@/i18n/settings";
 
 const AUTH_PATHS = ["/login", "/signup"];
+
+const STATIC_PUBLIC = ["/", "/privacy", "/terms"];
+
+/**
+ * Public pages are prerendered per language at /en/… and /he/… (BIN-12).
+ * Rewrite the clean URL to the visitor's language (cookie first, then
+ * Accept-Language) so first paint keeps the saved language and the HTML
+ * can be served from cache. The browser URL never changes.
+ */
+function rewritePublic(request: NextRequest): NextResponse | null {
+  const path = request.nextUrl.pathname;
+  if (!STATIC_PUBLIC.includes(path)) return null;
+  const lang = pickLang(request.cookies.get(LANG_COOKIE)?.value, request.headers.get("accept-language"));
+  const url = request.nextUrl.clone();
+  url.pathname = `/${lang}${path === "/" ? "" : path}`;
+  return NextResponse.rewrite(url);
+}
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -19,7 +37,7 @@ export async function updateSession(request: NextRequest) {
     || path.startsWith("/r/") || path.startsWith("/join/");
 
   // Demo mode (no backend configured): auth happens in the browser.
-  if (!supabaseConfigured) return response;
+  if (!supabaseConfigured) return rewritePublic(request) ?? response;
 
   // Public page and no Supabase session cookie: there is no user to find,
   // so skip the Auth round-trip entirely (BIN-12). With a session cookie
@@ -28,7 +46,7 @@ export async function updateSession(request: NextRequest) {
   const hasSessionCookie = request.cookies.getAll().some(
     (c) => c.name.startsWith("sb-") && c.name.includes("auth-token"),
   );
-  if (isPublic && !hasSessionCookie) return response;
+  if (isPublic && !hasSessionCookie) return rewritePublic(request) ?? response;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -67,5 +85,5 @@ export async function updateSession(request: NextRequest) {
     url.search = "";
     return NextResponse.redirect(url);
   }
-  return response;
+  return rewritePublic(request) ?? response;
 }

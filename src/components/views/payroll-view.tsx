@@ -15,7 +15,7 @@ import { ShiftReceiptDialog } from "@/components/time/shift-receipt-dialog";
 import { toReceiptShifts, type ShiftReceiptData } from "@/lib/shift-receipt";
 import { formatMinutes, formatMoney } from "@/lib/format";
 import type { ShiftWithPay } from "@/lib/time";
-import { useT } from "@/i18n/client";
+import { useLang, useT } from "@/i18n/client";
 
 export type PayrollRow = {
   profile_id: string; full_name: string; active: boolean; current_rate_cents: number | null;
@@ -30,6 +30,7 @@ export function PayrollView({
   business: string; timeZone?: string;
 }) {
   const t = useT();
+  const lang = useLang();
   const [receiptFor, setReceiptFor] = useState<ShiftReceiptData | null>(null);
   const storeName = new Map(stores.map((s) => [s.id, s.name]));
   const nameOf = new Map(rows.map((r) => [r.profile_id, r.full_name]));
@@ -96,7 +97,7 @@ export function PayrollView({
               <div className="grid grid-cols-2 gap-2 text-sm">
                 <div>
                   <span className="text-muted-foreground">{t("payroll.hours")}: </span>
-                  <span className="tabular-nums">{formatMinutes(Number(r.worked_minutes))}</span>
+                  <span className="tabular-nums">{formatMinutes(Number(r.worked_minutes), lang)}</span>
                 </div>
                 <div className="text-end">
                   <span className="text-muted-foreground">{t("payroll.currentRate")}: </span>
@@ -108,7 +109,7 @@ export function PayrollView({
           ))}
           <li className="flex flex-wrap items-baseline justify-between gap-x-3 border-t border-border py-3 font-semibold">
             <span>{t("common.total")}</span>
-            <span className="tabular-nums">{formatMinutes(totalMinutes)} · {formatMoney(totalCents)}</span>
+            <span className="tabular-nums">{formatMinutes(totalMinutes, lang)} · {formatMoney(totalCents)}</span>
           </li>
         </ul>
 
@@ -131,7 +132,7 @@ export function PayrollView({
                     <div className="text-sm text-muted-foreground">{shiftsLine(r)}</div>
                     {receiptButton(r)}
                   </TableCell>
-                  <TableCell><span className="block text-end tabular-nums">{formatMinutes(Number(r.worked_minutes))}</span></TableCell>
+                  <TableCell><span className="block text-end tabular-nums">{formatMinutes(Number(r.worked_minutes), lang)}</span></TableCell>
                   <TableCell><span className="block text-end tabular-nums">{rateOf(r)}</span></TableCell>
                   <TableCell><span className="block text-end font-semibold tabular-nums">{formatMoney(Number(r.amount_cents))}</span></TableCell>
                 </TableRow>
@@ -140,7 +141,7 @@ export function PayrollView({
             <TableFooter>
               <TableRow>
                 <TableCell><span className="font-semibold">{t("common.total")}</span></TableCell>
-                <TableCell><span className="block text-end font-semibold tabular-nums">{formatMinutes(totalMinutes)}</span></TableCell>
+                <TableCell><span className="block text-end font-semibold tabular-nums">{formatMinutes(totalMinutes, lang)}</span></TableCell>
                 <TableCell>{""}</TableCell>
                 <TableCell><span className="block text-end font-semibold tabular-nums">{formatMoney(totalCents)}</span></TableCell>
               </TableRow>

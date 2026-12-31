@@ -1,6 +1,7 @@
 "use client";
 
 import { loginSchema, signupSchema } from "@/lib/validation";
+import { validationMessage } from "@/lib/errors";
 import { tClient as tr } from "@/i18n/client";
 import { seedSampleData } from "./seed";
 import { commit, getState, hashPassword, newId, setSessionUser } from "./store";
@@ -9,7 +10,7 @@ type Result = { error?: string };
 
 export async function demoSignup(form: FormData): Promise<Result> {
   const parsed = signupSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { error: validationMessage(parsed.error, tr) };
   const v = parsed.data;
   const email = v.email.toLowerCase();
   if (getState().users.some((u) => u.email === email)) return { error: tr("errors.demoEmailTaken") };
@@ -33,7 +34,7 @@ export async function demoSignup(form: FormData): Promise<Result> {
 
 export async function demoLogin(form: FormData): Promise<Result> {
   const parsed = loginSchema.safeParse(Object.fromEntries(form));
-  if (!parsed.success) return { error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { error: validationMessage(parsed.error, tr) };
   const user = getState().users.find((u) => u.email === parsed.data.email.toLowerCase());
   if (!user || user.password_hash !== (await hashPassword(parsed.data.password))) return { error: tr("errors.INVALID_CREDENTIALS") };
   if (!user.active) return { error: tr("errors.ACCOUNT_INACTIVE") };

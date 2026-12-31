@@ -14,7 +14,11 @@ import { useLang, useT } from "@/i18n/client";
 import type { Item } from "@/lib/types";
 import { AGE_STYLE } from "./age-style";
 
-export type ReportSale = { item_id: string; created_at: string; total_cents: number; quantity: number };
+export type ReportSale = {
+  item_id: string; created_at: string; total_cents: number; quantity: number;
+  /** Pre-aggregated weighted days-on-rack (migration 40); absent on raw rows. */
+  day_sum?: number; day_n?: number;
+};
 export { REPORT_PERIODS, type ReportPeriod } from "@/lib/store-modules";
 
 type Row = { key: string; label: string; n: number; cents: number; days: number; dayCount: number };
@@ -44,6 +48,7 @@ export function RackReport({ items, sales, period, asOf }: {
     const cents = sales.reduce((n, s) => n + s.total_cents, 0);
     let daySum = 0, dayN = 0;
     for (const s of sales) {
+      if (s.day_sum != null && s.day_n != null) { daySum += s.day_sum; dayN += s.day_n; continue; }
       const d = daysOut(byId.get(s.item_id)?.created_at, Date.parse(s.created_at));
       if (d !== null) { daySum += d * s.quantity; dayN += s.quantity; }
     }
@@ -90,7 +95,8 @@ export function RackReport({ items, sales, period, asOf }: {
         for (const l of labels) {
           const r = rows.get(l.key) ?? { ...l, n: 0, cents: 0, days: 0, dayCount: 0 };
           r.n += s.quantity; r.cents += s.total_cents;
-          if (d !== null) { r.days += d * s.quantity; r.dayCount += s.quantity; }
+          if (s.day_sum != null && s.day_n != null) { r.days += s.day_sum; r.dayCount += s.day_n; }
+          else if (d !== null) { r.days += d * s.quantity; r.dayCount += s.quantity; }
           rows.set(l.key, r);
         }
       }

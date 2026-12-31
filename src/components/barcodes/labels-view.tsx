@@ -1,5 +1,7 @@
 "use client";
 
+import { matchesSearch, normalizeIdentity } from "@/lib/normalize";
+
 import { searchableCategory, searchableTags } from "@/lib/tags";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -52,12 +54,11 @@ export function LabelsView({ items, stores, initialStore, initialName, initialCo
   const [copies, setCopies] = useState<Record<string, number>>({});
 
   const list = useMemo(() => {
-    const needle = q.trim().toLowerCase();
     return items
       .filter((i) => i.store_id === store && i.sku)
-      .filter((i) => !initialColor || (i.color ?? "").toLowerCase() === initialColor.toLowerCase())
+      .filter((i) => !initialColor || normalizeIdentity(i.color) === normalizeIdentity(initialColor))
       .filter((i) => !initialIds.length || initialIds.includes(i.id))
-      .filter((i) => !needle || [i.name, searchableName(i.color), searchableName(i.size), i.sku, searchableCategory(i.category), searchableTags(i.tags), i.brand].some((x) => x?.toLowerCase().includes(needle)))
+      .filter((i) => matchesSearch(q, [i.name, i.alt_name, searchableName(i.color), searchableName(i.size), i.sku, searchableCategory(i.category), searchableTags(i.tags), i.brand]))
       .sort((a, b) => a.name.localeCompare(b.name) || (a.color ?? "").localeCompare(b.color ?? "") || (a.size ?? "").localeCompare(b.size ?? ""));
   }, [items, store, q, initialColor, initialIds]);
 

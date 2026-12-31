@@ -94,7 +94,7 @@ export default async function DevErrorsPage({
         {filtered && <Link href={`/dev/errors?days=${days}`} className="underline">Clear filters</Link>}
       </nav>
 
-      {error && <p className="rounded-md border border-red-300 bg-red-50 p-3 text-red-800">Couldn&apos;t read the log: {error.message}</p>}
+      {error && <p className="rounded-md border border-red-300 bg-red-50 p-3 text-red-800">Couldn&apos;t read the log. Check the server log for details.</p>}
 
       <section className="grid gap-3 md:grid-cols-2">
         <div className="rounded-lg border p-3">

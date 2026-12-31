@@ -52,6 +52,14 @@ export type Item = {
   brand?: string | null;
   /** Links per-store copies of the same variation (migration 34). */
   catalog_id?: string | null;
+  /**
+   * Name in the other language, entered by hand (migration 39).
+   * undefined = the column does not exist yet (feature hidden);
+   * null = column exists, no other-language name entered yet.
+   */
+  alt_name?: string | null;
+  alt_lang?: "en" | "he" | null;
+  alt_source?: "manual" | "auto" | null;
   created_at?: string;
   updated_at: string;
   stock_status: StockStatus;
@@ -124,15 +132,59 @@ export type CartLineInput = { itemId: string; quantity: number };
  * errors. `items` are the rows actually inserted, so the caller can merge
  * them into its catalog state instead of refetching (BIN-04).
  */
-export type AddVariationsResult = { added: number; skipped: string[]; items: Item[] };
+/** What landed in one picked store (per-store partial success, REQ-2). */
+export type StoreOutcome = {
+  storeId: string;
+  storeName: string;
+  added: number;
+  /** Variation labels already in that store, left untouched. */
+  skipped: string[];
+  /** Plain reason this store got nothing, when it failed on its own. */
+  failed?: string;
+};
+
+export type AddVariationsResult = {
+  added: number; skipped: string[]; items: Item[]; alreadySaved?: boolean;
+  perStore?: StoreOutcome[];
+  /** Some picked store failed while others saved: retry is safe (skips). */
+  partial?: boolean;
+  /** Other-language name could not be saved yet (migration 39 pending). */
+  altUnavailable?: boolean;
+};
 
 /** One card of a batched Quick setup save (BIN-13): per-card outcome. */
 export type CreateCardResult =
-  | { ok: true; added: number; skipped: string[]; items: Item[] }
+  | {
+      ok: true; added: number; skipped: string[]; items: Item[]; alreadySaved?: boolean;
+      perStore?: StoreOutcome[]; partial?: boolean; altUnavailable?: boolean;
+    }
   | { ok: false; error: string };
+
+/** Removal scope (REQ-3): one variation or the whole product, this store or everywhere. */
+export type RemoveScope = "variation-store" | "product-store" | "variation-everywhere" | "product-everywhere";
+export type PieceResult = {
+  id: string; name: string; sku: string | null; item: Item;
+  /** Catalog listings created in other picked stores (quantity 0, own code). */
+  items?: Item[];
+  perStore?: StoreOutcome[];
+  partial?: boolean;
+  altUnavailable?: boolean;
+};
+export type RemovePreview = {
+  storeName: string;
+  scopes: Record<RemoveScope, { count: number; units: number }>;
+};
+export type RemoveResult = {
+  scope: RemoveScope;
+  /** Rows actually archived (owner) — the undo set. Empty when approval was requested. */
+  removedIds: string[];
+  requested: boolean;
+};
 export type CreateItemsBatchResult = { cards: CreateCardResult[] };
 
-export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
+export type ActionResult<T = undefined> =
+  | { ok: true; data?: T; message?: string }
+  | { ok: false; error: string; /** Machine hint for a plain choice UI (e.g. BARCODE_CLASH). */ code?: string };
 
 /** One stock change for a variation (inventory_movements). */
 export type Movement = {
@@ -145,10 +197,19 @@ export type CatalogEntry = {
   sourceItemId: string;
   catalog_id: string | null;
   name: string;
+  alt_name?: string | null;
   size: string | null;
   color: string | null;
   price_cents: number;
   image_path: string | null;
   /** Names of the stores that already carry it. */
   carriedBy: string[];
+  /** No live copy anywhere: removed everywhere, listed so it can come back. */
+  removed?: boolean;
+  /** This store has a removed copy: re-adding restores that same row. */
+  archivedItemId?: string | null;
+  /** Stock frozen on the removed copy (the quantity prompt defaults to it). */
+  frozenQuantity?: number;
+  /** The removed copy's barcode is now used by another live item here. */
+  barcodeClash?: boolean;
 };

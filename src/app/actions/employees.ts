@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { adminKeyMissingMessage, createAdminClient } from "@/lib/supabase/admin";
-import { requireOwner } from "@/lib/auth";
-import { friendlyError } from "@/lib/errors";
+import { ownerProfile } from "@/lib/auth";
+import { friendlyAuthError, friendlyError, validationMessage } from "@/lib/errors";
 import type { ActionResult } from "@/lib/types";
 
 import { createEmployeeSchema as createSchema, updateEmployeeSchema } from "@/lib/validation";
@@ -16,9 +16,10 @@ import { employeeEmail, employeePassword, oneTimeCode, usernameBase } from "@/li
 
 async function createEmployeeImpl(input: unknown): Promise<ActionResult<{ username: string; code: string }>> {
   const tr = await getTr();
-  const owner = await requireOwner();
+  const owner = await ownerProfile();
+  if (!owner) return { ok: false, error: tr("errors.OWNER_ONLY") };
   const parsed = createSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { ok: false, error: validationMessage(parsed.error, tr) };
   const v = parsed.data;
 
   // Plan limit first: the database enforces it too, but failing inside the
@@ -72,10 +73,8 @@ async function createEmployeeImpl(input: unknown): Promise<ActionResult<{ userna
     return { ok: false, error: tr("errors.authUnreachable") };
   }
   if (error || !data?.user) {
-    if (error?.message.toLowerCase().includes("already")) return { ok: false, error: tr("errors.EMAIL_TAKEN") };
     console.error("createUser error", error);
-    // Owner-only screen: show the reason (e.g. an invalid secret key) so it can be fixed.
-    return { ok: false, error: tr("errors.createUserFailed", { reason: error?.message ?? "" }) };
+    return { ok: false, error: friendlyAuthError(error, tr, "errors.createUserFailed") };
   }
 
   // Everything else as the owner, through RLS.
@@ -104,9 +103,10 @@ async function createEmployeeImpl(input: unknown): Promise<ActionResult<{ userna
 
 async function updateEmployeeImpl(input: unknown): Promise<ActionResult> {
   const tr = await getTr();
-  const owner = await requireOwner();
+  const owner = await ownerProfile();
+  if (!owner) return { ok: false, error: tr("errors.OWNER_ONLY") };
   const parsed = updateEmployeeSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { ok: false, error: validationMessage(parsed.error, tr) };
   const v = parsed.data;
   const supabase = await createClient();
 
@@ -138,7 +138,7 @@ async function updateEmployeeImpl(input: unknown): Promise<ActionResult> {
 
 async function setEmployeeActiveImpl(profileId: string, active: boolean): Promise<ActionResult> {
   const tr = await getTr();
-  await requireOwner();
+  if (!(await ownerProfile())) return { ok: false, error: tr("errors.OWNER_ONLY") };
   if (!z.string().uuid().safeParse(profileId).success) return { ok: false, error: tr("errors.invalidEmployee") };
   const supabase = await createClient();
   // RLS guarantees this only matches an employee in the owner's business.
@@ -149,13 +149,13 @@ async function setEmployeeActiveImpl(profileId: string, active: boolean): Promis
 
   // Deactivated users get no data via RLS already; also block sign-in.
   const admin = await createAdminClient();
-  if (!admin) return { ok: false, error: tr("errors.banSkipped", { reason: await adminKeyMissingMessage() }) };
+  if (!admin) return { ok: false, error: tr("errors.banSkipped") };
   const { error: banErr } = await admin.auth.admin
     .updateUserById(profileId, { ban_duration: active ? "none" : "876000h" })
     .catch((e: unknown) => ({ error: e instanceof Error ? e : new Error(String(e)) }));
   if (banErr) {
     console.error("ban update failed", banErr);
-    return { ok: false, error: tr("errors.banFailed", { reason: banErr.message }) };
+    return { ok: false, error: tr("errors.banFailed") };
   }
   revalidatePath("/employees");
   return { ok: true, message: active ? tr("toasts.employeeReactivated") : tr("toasts.employeeDeactivated") };
@@ -164,7 +164,7 @@ async function setEmployeeActiveImpl(profileId: string, active: boolean): Promis
 /** Owner: new one-time code for an employee (forgot PIN / new phone). */
 async function resetEmployeeCodeImpl(profileId: string): Promise<ActionResult<{ username: string; code: string }>> {
   const tr = await getTr();
-  await requireOwner();
+  if (!(await ownerProfile())) return { ok: false, error: tr("errors.OWNER_ONLY") };
   if (!z.string().uuid().safeParse(profileId).success) return { ok: false, error: tr("errors.invalidEmployee") };
   const supabase = await createClient();
   const { data: profile } = await supabase.from("profiles")
@@ -175,7 +175,7 @@ async function resetEmployeeCodeImpl(profileId: string): Promise<ActionResult<{ 
   if (!admin) return { ok: false, error: await adminKeyMissingMessage() };
   const code = oneTimeCode();
   const { error } = await admin.auth.admin.updateUserById(profileId, { password: employeePassword(code) });
-  if (error) return { ok: false, error: tr("errors.createUserFailed", { reason: error.message }) };
+  if (error) return { ok: false, error: friendlyAuthError(error, tr, "errors.createUserFailed") };
   await supabase.from("profiles").update({ pin_set: false }).eq("id", profileId);
   revalidatePath("/employees");
   return { ok: true, data: { username, code } };

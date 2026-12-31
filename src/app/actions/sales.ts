@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { requireOwner } from "@/lib/auth";
+import { ownerProfile } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
 import type { ActionResult } from "@/lib/types";
 import { getLang, getTr } from "@/i18n/server";
@@ -36,7 +36,7 @@ async function setSaleProofImpl(input: { saleId: string; proofPath: string | nul
 
 async function voidSaleImpl(saleId: string): Promise<ActionResult> {
   const tr = await getTr();
-  await requireOwner();
+  if (!(await ownerProfile())) return { ok: false, error: tr("errors.OWNER_ONLY") };
   if (!z.string().uuid().safeParse(saleId).success) return { ok: false, error: tr("errors.invalidSale") };
   const supabase = await createClient();
   const { error } = await supabase.rpc("void_sale", { p_sale_id: saleId });
@@ -60,7 +60,7 @@ async function requestVoidImpl(saleId: string, reason?: string): Promise<ActionR
 
 async function decideApprovalImpl(requestId: string, approve: boolean, note?: string): Promise<ActionResult> {
   const tr = await getTr();
-  await requireOwner();
+  if (!(await ownerProfile())) return { ok: false, error: tr("errors.OWNER_ONLY") };
   const parsed = z.object({ id: z.string().uuid(), note: z.string().max(500).optional() }).safeParse({ id: requestId, note });
   if (!parsed.success) return { ok: false, error: tr("errors.invalidRequest") };
   const supabase = await createClient();
@@ -208,10 +208,14 @@ async function getSaleChangeDataImpl(saleRef: string): Promise<ActionResult<Sale
   if (error) return { ok: false, error: friendlyError(error, tr) };
   if (!lines?.length) return { ok: false, error: tr("errors.SALE_NOT_FOUND") };
   const storeId = lines[0].store_id as string;
-  const { rows: items } = await fetchAllPages<StoreItemOption>((from, to) => supabase.from("items")
-    .select("id, name, size, color, price_cents, quantity, sku")
+  const loadItems = (columns: string) => fetchAllPages<StoreItemOption>((from, to) => supabase.from("items")
+    .select(columns)
     .eq("store_id", storeId).eq("archived", false)
     .order("name").order("id").range(from, to) as never);
+  const first = await loadItems("id, name, alt_name, size, color, price_cents, quantity, sku");
+  const items = first.error
+    ? (await loadItems("id, name, size, color, price_cents, quantity, sku")).rows
+    : first.rows;
   return {
     ok: true,
     data: {

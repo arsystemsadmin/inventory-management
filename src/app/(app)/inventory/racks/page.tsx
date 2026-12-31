@@ -1,9 +1,10 @@
 import { requireProfile } from "@/lib/auth";
+import { loadFailed, missingSchema } from "@/lib/load-error";
 import { createClient } from "@/lib/supabase/server";
 import { isDemoMode } from "@/lib/mode";
 import { loadInventory } from "@/lib/queries";
 import { RacksView } from "@/components/modules/racks/racks-view";
-import { DemoRacksPage } from "@/components/demo/demo-pages";
+import { DemoRacksPage } from "@/components/demo/demo-lazy";
 import { LiveRefresh } from "@/components/live-refresh";
 import type { RackPhoto } from "@/lib/rack-photos";
 import { getT } from "@/i18n/server";
@@ -25,10 +26,11 @@ export default async function RacksPage({ searchParams }: { searchParams: Promis
     loadInventory(),
     supabase.from("rack_photos").select("*").order("created_at", { ascending: false }),
   ]);
+  if (photosRes.error && !missingSchema(photosRes.error)) loadFailed("racks", photosRes.error);
   return (
     <>
-      <RacksView photos={(photosRes.data ?? []) as RackPhoto[]} items={items} role={profile.role} userId={profile.id}
-        initialId={id} needsUpdate={!!photosRes.error} />
+      <RacksView photos={((missingSchema(photosRes.error) ? [] : photosRes.data) ?? []) as RackPhoto[]} items={items} role={profile.role} userId={profile.id}
+        initialId={id} needsUpdate={missingSchema(photosRes.error)} />
       <LiveRefresh tables={["items"]} />
     </>
   );

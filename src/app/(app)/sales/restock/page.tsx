@@ -1,16 +1,17 @@
 import { cookies } from "next/headers";
+import { assertLoaded, loadFailed, missingSchema } from "@/lib/load-error";
 import { requireProfile } from "@/lib/auth";
 import { ACTIVE_STORE_COOKIE } from "@/lib/active-store-cookie";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isDemoMode } from "@/lib/mode";
 import { LiveRefresh } from "@/components/live-refresh";
-import { DemoSoldRestockPage } from "@/components/demo/demo-pages";
+import { DemoSoldRestockPage } from "@/components/demo/demo-lazy";
 import { SoldRestockView } from "@/components/views/sold-restock-view";
 import { closedDayWindows, dayWindow, lastShiftWindows, parseSoldPeriod, type SoldWindow } from "@/lib/sold-restock";
 import type { Item, Sale } from "@/lib/types";
 import { getT } from "@/i18n/server";
-import { ITEM_COLUMNS, normalizeItem } from "@/lib/catalog";
+import { ITEM_COLUMNS_NO_ALT, normalizeItem } from "@/lib/catalog";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -34,10 +35,13 @@ export default async function SoldRestockPage({ searchParams }: { searchParams: 
   const supabase = await createClient();
   const now = new Date();
 
-  const [{ data: tz }, { data: stores }] = await Promise.all([
+  const [tzRes, storesRes] = await Promise.all([
     supabase.rpc("business_timezone"),
     supabase.from("stores").select("id, name, inventory_locked_at").order("name"),
   ]);
+  assertLoaded("restock", storesRes);
+  if (tzRes.error && !missingSchema(tzRes.error)) loadFailed("restock", tzRes.error);
+  const tz = tzRes.data; const stores = storesRes.data;
   const timeZone = (tz as string) || "Asia/Jerusalem";
   const storeIds = store ? [store] : (stores ?? []).map((s) => s.id);
 
@@ -47,14 +51,16 @@ export default async function SoldRestockPage({ searchParams }: { searchParams: 
     // server key, limited to this business and the stores this person can open.
     const db = (await createAdminClient().catch(() => null)) ?? supabase;
     const since = new Date(now.getTime() - 31 * 86400000).toISOString();
-    const { data } = await db.from("time_entries").select("store_id, clock_in, clock_out")
+    const shiftsRes = await db.from("time_entries").select("store_id, clock_in, clock_out")
       .eq("business_id", profile.business_id).in("store_id", storeIds)
       .or(`clock_out.is.null,clock_in.gte.${since}`).order("clock_in", { ascending: false }).limit(500);
-    windows = lastShiftWindows(data ?? [], now);
+    assertLoaded("restock-shifts", shiftsRes);
+    windows = lastShiftWindows(shiftsRes.data ?? [], now);
   } else if (period === "closed" && storeIds.length) {
-    const { data } = await supabase.from("store_closings").select("store_id, day").in("store_id", storeIds)
+    const closingsRes = await supabase.from("store_closings").select("store_id, day").in("store_id", storeIds)
       .order("day", { ascending: false }).limit(200);
-    windows = closedDayWindows(data ?? [], timeZone);
+    if (closingsRes.error && !missingSchema(closingsRes.error)) loadFailed("restock-closings", closingsRes.error);
+    windows = closedDayWindows((missingSchema(closingsRes.error) ? [] : closingsRes.data) ?? [], timeZone);
   } else if (period !== "shift" && period !== "closed") {
     windows = [{ store_id: store ?? null, ...dayWindow(period, timeZone, now, sp.from, sp.to) }];
   }
@@ -66,7 +72,8 @@ export default async function SoldRestockPage({ searchParams }: { searchParams: 
         .order("created_at", { ascending: false }).range(from, from + 999);
       if (w.store_id) q = q.eq("store_id", w.store_id);
       const { data, error } = await q;
-      if (error || !data) break;
+      if (error) loadFailed("restock-sales", error);
+      if (!data) break;
       sales.push(...(data as Sale[]));
       if (data.length < 1000) break;
     }
@@ -76,8 +83,9 @@ export default async function SoldRestockPage({ searchParams }: { searchParams: 
   const ids = [...new Set(sales.map((s) => s.item_id))];
   const items: Item[] = [];
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await supabase.from("items_with_status").select(ITEM_COLUMNS).in("id", ids.slice(i, i + 200));
-    items.push(...((data ?? []) as unknown as Record<string, unknown>[]).map(normalizeItem));
+    const itemsRes = await supabase.from("items_with_status").select(ITEM_COLUMNS_NO_ALT).in("id", ids.slice(i, i + 200));
+    assertLoaded("restock-items", itemsRes);
+    items.push(...((itemsRes.data ?? []) as unknown as Record<string, unknown>[]).map(normalizeItem));
   }
 
   return (

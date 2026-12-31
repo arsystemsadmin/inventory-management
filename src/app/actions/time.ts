@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { requireOwner } from "@/lib/auth";
-import { friendlyError } from "@/lib/errors";
+import { ownerProfile } from "@/lib/auth";
+import { friendlyError, validationMessage } from "@/lib/errors";
 import type { ActionResult } from "@/lib/types";
 
 function revalidateTime() {
@@ -61,9 +61,10 @@ import { logged } from "@/lib/error-log";
 /** Owner adds or corrects a shift manually (RLS: owner-only writes). */
 async function saveTimeEntryImpl(input: unknown): Promise<ActionResult> {
   const tr = await getTr();
-  const owner = await requireOwner();
+  const owner = await ownerProfile();
+  if (!owner) return { ok: false, error: tr("errors.OWNER_ONLY") };
   const parsed = entrySchema.safeParse(input);
-  if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
+  if (!parsed.success) return { ok: false, error: validationMessage(parsed.error, tr) };
   const { id, ...row } = parsed.data;
   const supabase = await createClient();
   const { error } = id
@@ -79,7 +80,7 @@ async function saveTimeEntryImpl(input: unknown): Promise<ActionResult> {
 
 async function deleteTimeEntryImpl(id: string): Promise<ActionResult> {
   const tr = await getTr();
-  await requireOwner();
+  if (!(await ownerProfile())) return { ok: false, error: tr("errors.OWNER_ONLY") };
   if (!z.string().uuid().safeParse(id).success) return { ok: false, error: tr("errors.invalidShift") };
   const supabase = await createClient();
   const { error } = await supabase.from("time_entries").delete().eq("id", id);

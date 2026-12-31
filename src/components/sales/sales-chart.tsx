@@ -5,6 +5,7 @@ import { LineChart, Table2 } from "lucide-react";
 import { formatMoney } from "@/lib/format";
 import { bucketsFor, bucketStart, defaultBucket, nextBucket, salesRangeStart, type SalesBucket, type SalesRange } from "@/lib/sales-range";
 import type { Sale } from "@/lib/types";
+import type { SalesBucketRow } from "@/lib/sales-summary";
 import { cn } from "@/lib/utils";
 import { useLocale, useT } from "@/i18n/client";
 
@@ -15,7 +16,12 @@ type Bar = { start: Date; revenue: number; units: number; count: number };
  * Sales over time, one bar per hour/day/week/month. Single series, so no
  * legend: the title and metric switch name it. Hover/tap a bar for its value.
  */
-export function SalesChart({ sales, range, asOf }: { sales: Sale[]; range: SalesRange; asOf: string }) {
+export function SalesChart({ sales, range, asOf, buckets }: {
+  sales: Sale[]; range: SalesRange; asOf: string;
+  /** Pre-aggregated period buckets (BIN-14): chart covers the whole period
+      even when only the newest sale rows were shipped. */
+  buckets?: SalesBucketRow[];
+}) {
   const t = useT();
   const locale = useLocale();
   const options = bucketsFor(range);
@@ -33,13 +39,21 @@ export function SalesChart({ sales, range, asOf }: { sales: Sale[]; range: Sales
       const b = { start: d, revenue: 0, units: 0, count: 0 };
       out.push(b); index.set(d.getTime(), b);
     }
-    for (const s of sales) {
-      const b = index.get(bucketStart(new Date(s.created_at), bucket).getTime());
-      if (!b) continue;
-      b.revenue += s.total_cents; b.units += s.quantity; b.count += 1;
+    if (buckets) {
+      for (const row of buckets) {
+        const b = index.get(bucketStart(new Date(row.start), bucket).getTime());
+        if (!b) continue;
+        b.revenue += row.revenue; b.units += row.units; b.count += row.count;
+      }
+    } else {
+      for (const s of sales) {
+        const b = index.get(bucketStart(new Date(s.created_at), bucket).getTime());
+        if (!b) continue;
+        b.revenue += s.total_cents; b.units += s.quantity; b.count += 1;
+      }
     }
     return out;
-  }, [sales, range, bucket, asOf]);
+  }, [sales, buckets, range, bucket, asOf]);
 
   const value = (b: Bar) => b[metric];
   const fmt = (n: number) => (metric === "revenue" ? formatMoney(n) : n.toLocaleString(locale));

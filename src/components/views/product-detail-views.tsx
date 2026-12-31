@@ -28,6 +28,7 @@ import type { Item, Movement, Role, Sale, StockStatus } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useLang, useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
+import { ProductName } from "@/components/inventory/product-name";
 
 export type DetailProps = {
   /** The variation the address points at. */
@@ -35,6 +36,8 @@ export type DetailProps = {
   /** Every variation of the product, removed ones included. */
   siblings: Item[];
   store: InventoryStore | null;
+  /** All visible stores, for add-variations store selection. */
+  stores?: InventoryStore[];
   sales: Sale[];
   movements: Movement[];
   peopleNames: Record<string, string>;
@@ -184,7 +187,7 @@ function useSaleTotals(sales: Sale[]) {
 // ------------------------------------------------------------- product ---
 
 /** A product with every color listed; tap a color for its sizes. */
-export function ProductDetailView({ anchor, siblings, store, sales, movements, peopleNames, role }: DetailProps) {
+export function ProductDetailView({ anchor, siblings, store, stores, sales, movements, peopleNames, role }: DetailProps) {
   const lang = useLang();
   const names = useNames();
   const t = useT();
@@ -206,11 +209,14 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
   // The floating Sell button sells this product while this page is open.
   useProvideSellTarget(sellFrom && product.quantity > 0 && !closed ? { item: sellFrom, variants: active } : null);
 
-  const restore = async (id: string) => {
+  const [clashId, setClashId] = useState<string | null>(null);
+  const restore = async (id: string, newCode = false) => {
     setRestoring(id);
-    const res = await actions.restoreItem(id);
+    const res = await actions.restoreItem(id, newCode ? { newCode: true } : undefined);
     setRestoring(null);
-    if (res.ok) toast.success(res.message); else toast.error(res.error);
+    if (res.ok) { setClashId(null); toast.success(res.message); }
+    else if (res.code === "BARCODE_CLASH") setClashId(id);
+    else toast.error(res.error);
   };
 
   return (
@@ -223,7 +229,10 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
         <ItemThumb path={product.image_path} alt={product.name} className="size-24 shrink-0 sm:size-32" />
         <div className="grid min-w-0 gap-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold"><bdi>{product.name}</bdi></h1>
+            <h1 className="min-w-0 text-2xl font-semibold">
+              <ProductName name={product.name} altName={product.alt_name}
+                onAddTranslation={() => setEditingProduct(true)} />
+            </h1>
             {active.length > 0 && <StockBadge status={product.status} />}
           </div>
           <div className="text-lg font-semibold tabular-nums">{priceRange(active)}</div>
@@ -297,11 +306,21 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
               {removed.sort(sortVariants).map((v) => (
                 <li key={v.id} className="flex items-center gap-3 py-2 text-sm">
                   <bdi className="flex-1">{names.variant(v.size, v.color) || t("common.standard")}</bdi>
-                  {isOwner && (
+                  {isOwner && (clashId === v.id ? (
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs text-muted-foreground">{t("actions.barcodeClashRestore")}</span>
+                      <Button size="sm" disabled={restoring === v.id} onClick={() => restore(v.id, true)}>
+                        {t("actions.restoreWithNewCode")}
+                      </Button>
+                      <Button size="sm" variant="outline" onClick={() => setClashId(null)}>
+                        {t("common.cancel")}
+                      </Button>
+                    </span>
+                  ) : (
                     <Button size="sm" variant="outline" disabled={restoring === v.id} onClick={() => restore(v.id)}>
                       <Undo2 /> {t("actions.restoreVariation")}
                     </Button>
-                  )}
+                  ))}
                 </li>
               ))}
             </ul>
@@ -317,7 +336,8 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
         open={adding}
         onClose={() => setAdding(false)}
         product={adding ? product : null}
-        stores={store ? [store] : []}
+        stores={(stores?.length ? stores : store ? [store] : []).filter((x) => x.status !== "closed")}
+        isOwner={isOwner}
         needsApproval={() => needsApproval}
         categories={[]}
       />
@@ -334,7 +354,7 @@ export function ProductDetailView({ anchor, siblings, store, sales, movements, p
 // --------------------------------------------------------------- color ---
 
 /** One color of a product: all its sizes with stock, photos and actions. */
-export function ColorDetailView({ anchor, siblings, store, sales, movements, peopleNames, role }: DetailProps) {
+export function ColorDetailView({ anchor, siblings, store, stores, sales, movements, peopleNames, role }: DetailProps) {
   const names = useNames();
   const t = useT();
   const actions = useActions();
@@ -398,7 +418,9 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
           )}
         </div>
         <div className="grid min-w-0 gap-1">
-          <h1 className="text-2xl font-semibold"><bdi>{product.name}</bdi></h1>
+          <h1 className="min-w-0 text-2xl font-semibold">
+            <ProductName name={product.name} altName={product.alt_name} />
+          </h1>
           <div className="flex flex-wrap items-center gap-2">
             <bdi className="rounded-md bg-foreground px-2 py-0.5 text-sm font-semibold text-background">{colorName}</bdi>
             {group && <StockBadge status={group.status} />}
@@ -500,7 +522,8 @@ export function ColorDetailView({ anchor, siblings, store, sales, movements, peo
         product={adding ? product : null}
         presetColor={adding ? anchor.color ?? "" : undefined}
         siblings={siblings}
-        stores={store ? [store] : []}
+        stores={(stores?.length ? stores : store ? [store] : []).filter((x) => x.status !== "closed")}
+        isOwner={isOwner}
         needsApproval={() => needsApproval}
         categories={[]}
       />

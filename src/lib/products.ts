@@ -1,4 +1,5 @@
 import { STOCK_ORDER } from "@/lib/format";
+import { normalizeIdentity } from "@/lib/normalize";
 import type { Item, StockStatus } from "@/lib/types";
 
 /**
@@ -10,6 +11,10 @@ export type Product = {
   key: string;
   store_id: string;
   name: string;
+  /** Name in the other language (migration 39); undefined pre-migration. */
+  alt_name?: string | null;
+  alt_lang?: "en" | "he" | null;
+  alt_source?: "manual" | "auto" | null;
   category: string | null;
   image_path: string | null;
   variants: Item[];
@@ -22,7 +27,7 @@ export type Product = {
   outCount: number;
 };
 
-export const productKey = (storeId: string, name: string) => `${storeId}::${name.trim().toLowerCase()}`;
+export const productKey = (storeId: string, name: string) => `${storeId}::${normalizeIdentity(name)}`;
 
 const SIZE_ORDER = ["XS", "S", "M", "L", "XL"];
 const sizeRank = (s: string | null) => {
@@ -51,6 +56,10 @@ export function groupProducts(items: Item[]): Product[] {
       key,
       store_id: variants[0].store_id,
       name: variants[0].name,
+      alt_name: variants.find((v) => v.alt_name)?.alt_name
+        ?? (variants.some((v) => v.alt_name !== undefined) ? null : undefined),
+      alt_lang: variants.find((v) => v.alt_lang)?.alt_lang ?? null,
+      alt_source: variants.find((v) => v.alt_source)?.alt_source ?? null,
       category: variants.find((v) => v.category)?.category ?? null,
       image_path: variants.find((v) => v.image_path)?.image_path ?? null,
       variants,

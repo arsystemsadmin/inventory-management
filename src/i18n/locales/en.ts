@@ -721,6 +721,7 @@ const en = {
     review_one: "Cart: {{count}} item · {{total}}", review_other: "Cart: {{count}} items · {{total}}",
     sold_one: "Sold {{count}} item", sold_other: "Sold {{count}} items",
     buttonWithCount_one: "Sell — {{count}} item in cart", buttonWithCount_other: "Sell — {{count}} items in cart",
+    clearedStoreSwitch: "Cart cleared: it held items from {{store}}, and you switched stores.",
   },
   sellTab: { charge: "Charge" },
   quickSell: {

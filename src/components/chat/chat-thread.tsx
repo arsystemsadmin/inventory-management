@@ -18,14 +18,21 @@ type Pending = { key: string; body: string; failed?: string };
 
 /** One conversation between the owner and an employee. */
 export function ChatThread({
-  employeeId, meId, title, subtitle, messages, canSend, backHref, otherName,
+  employeeId, meId, title, titleKey, subtitle, subtitleKey, messages, canSend, backHref, otherName, otherNameKey,
 }: {
-  employeeId: string; meId: string; title: string; subtitle?: string;
+  employeeId: string; meId: string;
+  /** Literal title, or titleKey for a translated one that flips with EN/HE. */
+  title?: string; titleKey?: string;
+  subtitle?: string; subtitleKey?: string;
   messages: ChatMessage[]; canSend: boolean; backHref?: string;
   /** Shown on the other side's bubbles' accessible label. */
-  otherName: string;
+  otherName?: string; otherNameKey?: string;
 }) {
   const t = useT();
+  const tr = t as unknown as (key: string) => string;
+  title = title ?? (titleKey ? tr(titleKey) : "");
+  subtitle = subtitle ?? (subtitleKey ? tr(subtitleKey) : undefined);
+  otherName = otherName ?? (otherNameKey ? tr(otherNameKey) : "");
   const locale = useLocale();
   const router = useRouter();
   const [draft, setDraft] = useState("");
@@ -65,7 +72,8 @@ export function ChatThread({
     if (r.ok && r.data) {
       setSent((s) => [...s, r.data!]);
       setPending((p) => p.filter((x) => x.key !== key));
-      router.refresh();
+      // No refresh: the sent message is already on screen from the action
+      // response, and its realtime echo is suppressed as an own mutation.
     } else {
       setPending((p) => p.map((x) => (x.key === key ? { ...x, failed: r.ok ? t("errors.generic") : r.error } : x)));
     }

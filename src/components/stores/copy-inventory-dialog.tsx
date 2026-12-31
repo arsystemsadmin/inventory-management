@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
+import { mergeCatalogRows } from "@/lib/catalog-cache";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -130,6 +131,7 @@ export function CopyInventoryDialog({
         itemIds: [...picked], includeQuantities,
       });
       if (!res.ok) { toast.error(res.error); return; }
+      mergeCatalogRows(res.data?.items ?? []);
       const { copied, skipped } = res.data ?? { copied: 0, skipped: 0 };
       toast.success(
         t("stores.copyDone", { count: copied, name: target.name })

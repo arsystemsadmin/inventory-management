@@ -53,6 +53,9 @@ export function setCartQty(itemId: string, quantity: number) {
 }
 export function removeFromCart(itemId: string) { setCartQty(itemId, 0); }
 export function clearCart() { save([]); }
+
+/** Current lines outside React (e.g. the store switcher checking the cart's store). */
+export function cartLines(): CartLine[] { load(); return lines; }
 export const cartTotal = (ls: CartLine[]) => ls.reduce((n, l) => n + l.quantity * l.item.price_cents, 0);
 export const cartUnits = (ls: CartLine[]) => ls.reduce((n, l) => n + l.quantity, 0);
 

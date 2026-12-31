@@ -13,7 +13,7 @@ import { PlanProvider } from "@/lib/plan-context";
 import { setSessionUser, tick, useDemo, type DemoState, type DemoUser } from "@/lib/demo/store";
 import { formatMoney, isolate, variantLabel } from "@/lib/format";
 import { PAY_REFRESH_MS } from "@/lib/time";
-import { clientLang, tClient } from "@/i18n/client";
+import { clientLang, tClient, useT } from "@/i18n/client";
 import { isPitchDemo } from "@/lib/demo/pitch";
 import { PitchBar } from "./pitch-bar";
 
@@ -36,7 +36,8 @@ export function useDemoSession() {
 }
 
 export function DemoLoading() {
-  return <div className="flex min-h-[50dvh] items-center justify-center text-sm text-muted-foreground">{tClient("common.loading")}</div>;
+  const t = useT();
+  return <div className="flex min-h-[50dvh] items-center justify-center text-sm text-muted-foreground">{t("common.loading")}</div>;
 }
 
 /** Owner gets a toast when someone else's sale lands (e.g. an employee in another tab). */
@@ -58,6 +59,7 @@ function SaleToasts({ state, user }: { state: DemoState; user: DemoUser }) {
 }
 
 export function DemoShell({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const snap = useDemo();
   const router = useRouter();
   const pathname = usePathname();
@@ -116,7 +118,7 @@ export function DemoShell({ children }: { children: React.ReactNode }) {
           }
           banner={isPitchDemo ? <PitchBar /> : (
             <div className="border-b border-brand-yellow/50 bg-brand-pale px-4 py-1.5 text-center text-xs text-brand-olive">
-              {tClient("demo.banner")}
+              {t("demo.banner")}
             </div>
           )}
         >

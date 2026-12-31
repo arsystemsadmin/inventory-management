@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { addStock, createItem, createItems, createPiece, removeItem, removeStock, restoreItem, saveItemEdit, saveProductEdit, sellCart, sellItem } from "@/app/actions/inventory";
+import { addStock, createItem, createItems, createItemsBatch, createPiece, removeItem, removeStock, restoreItem, saveItemEdit, saveProductEdit, sellCart, sellItem } from "@/app/actions/inventory";
 import { addFromCatalog, copyInventory, createStore, finishSetup, listCatalog, listStoreItems, listStores, reopenSetup, setStoreMembers, updateStore } from "@/app/actions/stores";
 import { decideApproval, exchangeSale, getSaleChangeData, refundSale, requestSaleExchange, requestVoid, setSaleProof, voidSale } from "@/app/actions/sales";
 import { createEmployee, resetEmployeeCode, setEmployeeActive, updateEmployee } from "@/app/actions/employees";
@@ -24,7 +24,7 @@ import { safeActions } from "@/lib/safe-call";
  * implementations. Every action is wrapped so it can never throw into the UI.
  */
 const rawServerActions = {
-  sellItem, sellCart, createItem, createItems, createPiece, saveItemEdit, saveProductEdit, addStock, removeStock, removeItem, restoreItem,
+  sellItem, sellCart, createItem, createItems, createItemsBatch, createPiece, saveItemEdit, saveProductEdit, addStock, removeStock, removeItem, restoreItem,
   createStore, updateStore, finishSetup, reopenSetup, setStoreMembers, listStores, listStoreItems, copyInventory, listCatalog, addFromCatalog,
   voidSale, requestVoid, decideApproval, setSaleProof,
   getSaleChangeData, exchangeSale, requestSaleExchange, refundSale,

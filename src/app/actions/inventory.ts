@@ -5,7 +5,10 @@ import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentProfile } from "@/lib/auth";
 import { friendlyError } from "@/lib/errors";
-import type { ActionResult, AddVariationsResult, CartLineInput, CartResult, PaymentInput, SellResult } from "@/lib/types";
+import type { ActionResult, AddVariationsResult, CartLineInput, CartResult, CreateCardResult, CreateItemsBatchResult, Item, PaymentInput, SellResult } from "@/lib/types";
+import {
+  dedupeCreateRows, fetchAllPages, ilikeExact, ITEM_COLUMNS, missingColumn, normalizeItem, variantKeyOf,
+} from "@/lib/catalog";
 import { variantLabel } from "@/lib/format";
 import { clashMessage, findEditClash, normIdentity, renameTargets, type ClashRow, type EditTarget } from "@/lib/rename-clash";
 import { pieceWord, storedCategory } from "@/lib/tags";
@@ -49,25 +52,51 @@ async function skuTaken(
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 type ItemRow = ClashRow & { sku?: string | null };
-const CLASH_COLS = "id, store_id, name, size, color, archived";
+const CLASH_COLS = "id, store_id, name, size, color, archived, catalog_id";
+const CLASH_COLS_CORE = "id, store_id, name, size, color, archived";
 
-/** Every non-archived row in the given stores, for rename pre-flight checks. */
-async function fetchStoreRows(supabase: Supabase, storeIds: string[]) {
-  const { data, error } = await supabase.from("items").select(CLASH_COLS)
-    .in("store_id", [...new Set(storeIds)]).eq("archived", false);
-  return { rows: (data ?? []) as ItemRow[], error };
+/**
+ * Non-archived rows with the given product names in the given stores,
+ * slim columns, paginated (BIN-02/13). Rename pre-flight only ever needs
+ * rows carrying the current or target name — never a whole-store scan,
+ * which also truncated past 1,000 rows and missed clashes.
+ */
+async function fetchRowsByNames(supabase: Supabase, storeIds: string[], names: string[]) {
+  const stores = [...new Set(storeIds)];
+  const uniqueNames = [...new Map(names.map((n) => [n.trim().toLowerCase(), n.trim()])).values()].filter(Boolean);
+  const load = (columns: string) => Promise.all(uniqueNames.map((name) =>
+    fetchAllPages<ItemRow>((from, to) => supabase.from("items").select(columns)
+      .in("store_id", stores).eq("archived", false).ilike("name", ilikeExact(name))
+      .order("name").order("id").range(from, to) as never)));
+  let pages = await load(CLASH_COLS);
+  if (pages.some((p) => p.error && missingColumn(p.error))) pages = await load(CLASH_COLS_CORE);
+  const error = pages.find((p) => p.error)?.error ?? null;
+  const byId = new Map(pages.flatMap((p) => p.rows).map((r) => [r.id, r]));
+  return { rows: [...byId.values()], error };
 }
 
 /** Catalog copies of the given rows (other stores), by catalog_id. */
 async function fetchCatalogCopies(supabase: Supabase, rows: ItemRow[]) {
   const catalogIds = [...new Set(rows.map((r) => r.catalog_id).filter(Boolean))] as string[];
   if (!catalogIds.length) return { rows: [] as ItemRow[], error: null as unknown };
-  const { data, error } = await supabase.from("items").select("*")
-    .in("catalog_id", catalogIds).eq("archived", false);
+  const { rows: copies, error } = await fetchAllPages<ItemRow>((from, to) =>
+    supabase.from("items").select(CLASH_COLS)
+      .in("catalog_id", catalogIds).eq("archived", false)
+      .order("name").order("id").range(from, to) as never);
   // Before migration 34 there is no catalog_id column and nothing to copy to.
-  if (error && (error.code === "PGRST204" || error.code === "42703")) return { rows: [] as ItemRow[], error: null as unknown };
+  if (error && missingColumn(error)) return { rows: [] as ItemRow[], error: null as unknown };
   const own = new Set(rows.map((r) => r.id));
-  return { rows: ((data ?? []) as ItemRow[]).filter((r) => !own.has(r.id)), error: error as unknown };
+  return { rows: copies.filter((r) => !own.has(r.id)), error: error as unknown };
+}
+
+/** One item row, slim columns (catalog_id included when the column exists). */
+async function fetchItemRow(supabase: Supabase, id: string) {
+  const cols = "id, store_id, name, size, color, archived, catalog_id";
+  let res = await supabase.from("items").select(cols).eq("id", id).maybeSingle();
+  if (res.error && missingColumn(res.error)) {
+    res = await supabase.from("items").select(CLASH_COLS_CORE).eq("id", id).maybeSingle();
+  }
+  return { row: (res.data ?? null) as ItemRow | null, error: res.error };
 }
 
 async function storeNameOf(supabase: Supabase, storeId: string) {
@@ -99,6 +128,9 @@ const rpcMissing = (error: { code?: string } | null | undefined) =>
 
 function revalidateInventory() {
   revalidatePath("/inventory");
+  revalidatePath("/inventory/setup");
+  revalidatePath("/inventory/add");
+  revalidatePath("/sell");
   revalidatePath("/stores", "layout");
   revalidatePath("/dashboard");
 }
@@ -147,6 +179,7 @@ async function sellItemImpl(input: {
   if (error) return { ok: false, error: friendlyError(error, tr) };
   revalidateInventory();
   revalidatePath("/sales");
+  revalidatePath("/sell");
   const result = data as SellResult;
   await saveCardParts(supabase, result.sale_id, payment.card_parts);
   result.receipt = await receiptFor(result.sale_id);
@@ -178,6 +211,7 @@ async function sellCartImpl(input: { lines: CartLineInput[]; payment: PaymentInp
   if (error) return { ok: false, error: friendlyError(error, tr) };
   revalidateInventory();
   revalidatePath("/sales");
+  revalidatePath("/sell");
   const result = data as CartResult;
   await saveCardParts(supabase, result.cart_id, payment.card_parts);
   result.receipt = await receiptFor(result.cart_id);
@@ -210,35 +244,70 @@ async function createItemImpl(input: unknown): Promise<ActionResult> {
   return { ok: true, message: tr("toasts.itemAdded") };
 }
 
-/** Creates several variants (e.g. one per size) in a single insert, so it's all-or-nothing. */
-async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariationsResult>> {
-  const tr = await getTr();
+/**
+ * Creates several variants (e.g. one per size) in a single insert, so it's
+ * all-or-nothing. Checks are targeted lookups, never table scans
+ * (BIN-02/13): one slim paginated query per product name covers the
+ * already-exists skip, the barcode clash and the catalog_id reuse across
+ * stores. Duplicate variations inside the batch merge (BIN-06). Returns
+ * the inserted rows so callers merge them into catalog state (BIN-04).
+ */
+async function createItemsCore(
+  supabase: Supabase, tr: Awaited<ReturnType<typeof getTr>>, input: unknown,
+): Promise<CreateCardResult> {
   const parsed = newItemsSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
   if (parsed.data.some((r) => badImage(r.image_path) || badImage(r.variant_image_path) || badImage(r.variation_image_path))) {
     return { ok: false, error: tr("errors.invalidPhoto") };
   }
-  const supabase = await createClient();
+  const deduped = dedupeCreateRows(parsed.data);
+  if (deduped.skuClash) return { ok: false, error: tr("scan.duplicateInStore", { code: deduped.skuClash }) };
+  const wanted = deduped.rows;
 
   // Skip size/color combinations the product already has (e.g. a retry after a
   // save that did go through) instead of failing the whole batch. Same rule as
   // the items_variant_unique index: store + name + size + color, case-insensitive.
   const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
-  const keyOf = (r: { store_id: string; name: string; size?: string | null; color?: string | null }) =>
-    [r.store_id, norm(r.name), norm(r.size), norm(r.color)].join("|");
-  const storeIds = [...new Set(parsed.data.map((r) => r.store_id))];
-  const { data: existing } = await supabase.from("items").select("store_id, name, size, color, sku")
-    .in("store_id", storeIds).eq("archived", false);
-  const taken = new Set((existing ?? []).map(keyOf));
-  const fresh = parsed.data.filter((r) => !taken.has(keyOf(r)));
-  const skipped = parsed.data.filter((r) => taken.has(keyOf(r))).map((r) => variantLabel(r.size, r.color) || r.name);
-
+  const names = [...new Map(wanted.map((r) => [norm(r.name), r.name.trim()])).values()];
+  type ExistingRow = { store_id: string; name: string; size: string | null; color: string | null; sku: string | null; catalog_id?: string | null };
+  const loadExisting = (columns: string) => Promise.all(names.map((name) =>
+    fetchAllPages<ExistingRow>((from, to) => supabase.from("items").select(columns)
+      .eq("archived", false).ilike("name", ilikeExact(name))
+      .order("name").order("id").range(from, to) as never)));
+  let pages = await loadExisting("store_id, name, size, color, sku, catalog_id");
+  if (pages.some((pg) => pg.error && missingColumn(pg.error))) {
+    pages = await loadExisting("store_id, name, size, color, sku");
+  }
+  const lookupError = pages.find((pg) => pg.error)?.error;
+  if (lookupError) return { ok: false, error: friendlyError(lookupError as never, tr) };
+  const existing = pages.flatMap((pg) => pg.rows)
+    .filter((r) => names.some((n) => norm(n) === norm(r.name)));
+  const taken = new Set(existing.map(variantKeyOf));
+  const fresh = wanted.filter((r) => !taken.has(variantKeyOf(r)));
+  const skipped = wanted.filter((r) => taken.has(variantKeyOf(r)))
+    .map((r) => variantLabel(r.size, r.color) || r.name);
   if (fresh.length === 0) {
     return { ok: false, error: tr("errors.allVariantsExist", { list: skipped.join(", ") }) };
   }
   // Adopted maker barcodes must be unique in the store, and within the
   // batch — never silently overwrite or share a code between variations.
-  const takenSkus = new Set((existing ?? []).map((r) => `${r.store_id}|${norm(r.sku)}`).filter((k) => !k.endsWith("|")));
+  // The name lookup above only sees codes on same-name rows, so check the
+  // codes themselves with a targeted in(sku) lookup per store.
+  const skus = [...new Set(fresh.map((r) => (r.sku ?? "").trim()).filter(Boolean))];
+  const takenSkus = new Set<string>();
+  if (skus.length) {
+    const storeIds = [...new Set(fresh.map((r) => r.store_id))];
+    const skuPages = await Promise.all(skus.map((sku) =>
+      fetchAllPages<{ store_id: string; sku: string | null }>((from, to) =>
+        supabase.from("items").select("store_id, sku")
+          .in("store_id", storeIds).eq("archived", false).ilike("sku", ilikeExact(sku))
+          .order("id").range(from, to) as never)));
+    const skuError = skuPages.find((pg) => pg.error)?.error;
+    if (skuError) return { ok: false, error: friendlyError(skuError as never, tr) };
+    for (const r of skuPages.flatMap((pg) => pg.rows)) {
+      if (r.sku) takenSkus.add(`${r.store_id}|${norm(r.sku)}`);
+    }
+  }
   for (const r of fresh) {
     if (!r.sku) continue;
     const k = `${r.store_id}|${norm(r.sku)}`;
@@ -251,12 +320,9 @@ async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariatio
   // name+size+color share a catalog_id, so edits propagate and each store
   // keeps only its own quantity. Reuse an existing catalog_id when the
   // variation already exists in another store.
-  const { data: elsewhere } = await supabase.from("items").select("*")
-    .eq("archived", false).limit(5000);
   const catalogByKey = new Map<string, string>();
-  for (const r of elsewhere ?? []) {
-    const cid = (r as { catalog_id?: string | null }).catalog_id;
-    if (cid) catalogByKey.set([norm(r.name), norm(r.size), norm(r.color)].join("|"), cid);
+  for (const r of existing) {
+    if (r.catalog_id) catalogByKey.set([norm(r.name), norm(r.size), norm(r.color)].join("|"), r.catalog_id);
   }
   const rows: Record<string, unknown>[] = fresh.map(({ variation_image_path, tags, location, ...r }) => {
     const k = [norm(r.name), norm(r.size), norm(r.color)].join("|");
@@ -267,20 +333,50 @@ async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariatio
       ...(location ? { location } : {}), ...(r.brand ? {} : { brand: undefined }),
     };
   });
-  let { error } = await supabase.from("items").insert(rows);
+  const insertCols = ITEM_COLUMNS.replace(", stock_status", "");
+  let res = await supabase.from("items").insert(rows).select(insertCols);
   // Before migration 34 there is no catalog_id column: insert without it.
-  if (error && (error.code === "PGRST204" || error.code === "42703")) {
-    ({ error } = await supabase.from("items").insert(rows.map((r) => { const { catalog_id: _c, ...rest } = r; void _c; return rest; })));
+  if (res.error && missingColumn(res.error)) {
+    const coreCols = insertCols.replace(", tags, location, brand, catalog_id", "");
+    res = await supabase.from("items")
+      .insert(rows.map((r) => { const { catalog_id: _c, ...rest } = r; void _c; return rest; }))
+      .select(coreCols);
   }
-  if (error) return { ok: false, error: friendlyError(error, tr) };
+  if (res.error) return { ok: false, error: friendlyError(res.error, tr) };
+  const items = ((res.data ?? []) as unknown as Record<string, unknown>[]).map(normalizeItem) as Item[];
+  return { ok: true, added: fresh.length, skipped, items };
+}
+
+async function createItemsImpl(input: unknown): Promise<ActionResult<AddVariationsResult>> {
+  const tr = await getTr();
+  const supabase = await createClient();
+  const result = await createItemsCore(supabase, tr, input);
+  if (!result.ok) return result;
   revalidateInventory();
   return {
     ok: true,
-    data: { added: fresh.length, skipped },
-    message: skipped.length
-      ? tr("toasts.addedSomeSkipped", { count: fresh.length, list: skipped.join(", ") })
-      : tr("toasts.itemsAdded", { count: fresh.length }),
+    data: { added: result.added, skipped: result.skipped, items: result.items },
+    message: result.skipped.length
+      ? tr("toasts.addedSomeSkipped", { count: result.added, list: result.skipped.join(", ") })
+      : tr("toasts.itemsAdded", { count: result.added }),
   };
+}
+
+/**
+ * Quick setup Save all (BIN-13): every card in ONE server action instead of
+ * one Worker request + full scans per card. Cards run sequentially so
+ * barcode/catalog checks see earlier cards; each card keeps its own
+ * all-or-nothing outcome and the inserted rows come back for state merge.
+ */
+async function createItemsBatchImpl(cards: unknown): Promise<ActionResult<CreateItemsBatchResult>> {
+  const tr = await getTr();
+  const parsed = z.array(z.unknown()).min(1).max(50).safeParse(cards);
+  if (!parsed.success) return { ok: false, error: tr("errors.invalidInput") };
+  const supabase = await createClient();
+  const results: CreateCardResult[] = [];
+  for (const card of parsed.data) results.push(await createItemsCore(supabase, tr, card));
+  if (results.some((r) => r.ok)) revalidateInventory();
+  return { ok: true, data: { cards: results } };
 }
 
 /**
@@ -329,9 +425,8 @@ async function saveItemEditImpl(input: {
   }
 
   const supabase = await createClient();
-  const { data: itemRow, error: itemError } = await supabase.from("items").select("*").eq("id", id.data).maybeSingle();
+  const { row: item, error: itemError } = await fetchItemRow(supabase, id.data);
   if (itemError) return { ok: false, error: friendlyError(itemError, tr) };
-  const item = itemRow as ItemRow | null;
   if (!item) return { ok: false, error: tr("errors.ITEM_NOT_FOUND") };
 
   const copiesRes = await fetchCatalogCopies(supabase, [item]);
@@ -341,7 +436,7 @@ async function saveItemEditImpl(input: {
   // Whole-product rename: sibling variations in this store and their copies.
   let nameRows: ItemRow[] = [item, ...copies];
   if (input.renameProduct && typeof approvalDiff.name === "string") {
-    const storeRes = await fetchStoreRows(supabase, [item.store_id]);
+    const storeRes = await fetchRowsByNames(supabase, [item.store_id], [item.name]);
     if (storeRes.error) return { ok: false, error: friendlyError(storeRes.error, tr) };
     const siblings = storeRes.rows.filter((r) => r.id !== item.id
       && normIdentity(r.name) === normIdentity(item.name));
@@ -369,7 +464,7 @@ async function saveItemEditImpl(input: {
           size: r.size ?? null, color: r.color ?? null,
           changed: normIdentity(newName) !== normIdentity(r.name),
         });
-    const allRes = await fetchStoreRows(supabase, targets.map((t) => t.store_id));
+    const allRes = await fetchRowsByNames(supabase, targets.map((t) => t.store_id), targets.map((t) => t.name));
     if (allRes.error) return { ok: false, error: friendlyError(allRes.error, tr) };
     const clash = findEditClash(allRes.rows, targets);
     if (clash) return clashResult(supabase, tr, clash);
@@ -522,8 +617,12 @@ async function saveProductEditImpl(input: {
   // Origin variations: by stable ids, or by name within the store.
   let origin: ItemRow[];
   if (parsed.data.itemIds?.length) {
-    const { data, error } = await supabase.from("items").select("*")
+    let { data, error } = await supabase.from("items").select(CLASH_COLS)
       .in("id", parsed.data.itemIds).eq("archived", false);
+    if (error && missingColumn(error)) {
+      ({ data, error } = await supabase.from("items").select(CLASH_COLS_CORE)
+        .in("id", parsed.data.itemIds).eq("archived", false) as never);
+    }
     if (error) return { ok: false, error: friendlyError(error, tr) };
     origin = (data ?? []) as ItemRow[];
     if (origin.length !== parsed.data.itemIds.length
@@ -531,7 +630,7 @@ async function saveProductEditImpl(input: {
       return { ok: false, error: tr("errors.productNotFound") };
     }
   } else {
-    const storeRes = await fetchStoreRows(supabase, [parsed.data.storeId]);
+    const storeRes = await fetchRowsByNames(supabase, [parsed.data.storeId], [parsed.data.name]);
     if (storeRes.error) return { ok: false, error: friendlyError(storeRes.error, tr) };
     origin = storeRes.rows.filter((r) => normIdentity(r.name) === normIdentity(parsed.data.name));
     if (!origin.length) return { ok: false, error: tr("errors.productNotFound") };
@@ -543,7 +642,7 @@ async function saveProductEditImpl(input: {
 
   // Pre-flight the rename across every affected store (BIN-01/08).
   if (typeof changes.name === "string") {
-    const allRes = await fetchStoreRows(supabase, targets.map((r) => r.store_id));
+    const allRes = await fetchRowsByNames(supabase, targets.map((r) => r.store_id), [changes.name as string]);
     if (allRes.error) return { ok: false, error: friendlyError(allRes.error, tr) };
     const clash = findEditClash(allRes.rows, renameTargets(targets, changes.name));
     if (clash) return clashResult(supabase, tr, clash);
@@ -723,13 +822,12 @@ async function restoreItemImpl(itemId: string): Promise<ActionResult> {
   const tr = await getTr();
   if (!uuid.safeParse(itemId).success) return { ok: false, error: tr("errors.invalidItem") };
   const supabase = await createClient();
-  const { data: itemRow, error: itemError } = await supabase.from("items").select("*").eq("id", itemId).maybeSingle();
+  const { row: item, error: itemError } = await fetchItemRow(supabase, itemId);
   if (itemError) return { ok: false, error: friendlyError(itemError, tr) };
-  const item = itemRow as ItemRow | null;
   if (!item || !item.archived) return { ok: false, error: tr("errors.UPDATE_NO_ROW") };
   // Restoring onto a variation that was recreated meanwhile would clash
   // with the unique index; reject cleanly instead (nothing changed).
-  const storeRes = await fetchStoreRows(supabase, [item.store_id]);
+  const storeRes = await fetchRowsByNames(supabase, [item.store_id], [item.name]);
   if (storeRes.error) return { ok: false, error: friendlyError(storeRes.error, tr) };
   const clash = findEditClash(storeRes.rows, [{
     id: item.id, store_id: item.store_id, currentName: item.name, name: item.name,
@@ -750,7 +848,7 @@ async function restoreItemImpl(itemId: string): Promise<ActionResult> {
  * after its category and numbered: "Ring #12". Sold pieces don't raise
  * low-stock alerts (threshold 0).
  */
-async function createPieceImpl(input: unknown): Promise<ActionResult<{ id: string; name: string; sku: string | null }>> {
+async function createPieceImpl(input: unknown): Promise<ActionResult<{ id: string; name: string; sku: string | null; item: Item }>> {
   const tr = await getTr();
   const parsed = newPieceSchema.safeParse(input);
   if (!parsed.success) return { ok: false, error: tr(parsed.error.issues[0].message) };
@@ -759,14 +857,20 @@ async function createPieceImpl(input: unknown): Promise<ActionResult<{ id: strin
   const supabase = await createClient();
   const category = v.category ? storedCategory(v.category) : null;
 
+  // Next number for this store, paginated slim names only (BIN-02): the
+  // old limit(5000) scan truncated at 1,000 and reused numbers.
+  const highestNumber = async (pfx: string) => {
+    const { rows } = await fetchAllPages<{ name: string }>((from, to) =>
+      supabase.from("items").select("name").eq("store_id", v.store_id)
+        .ilike("name", `${ilikeExact(pfx)}%`).order("name").order("id").range(from, to) as never);
+    return Math.max(0, ...rows.map((r) => Number(r.name.slice(pfx.length)) || 0));
+  };
   let name = v.title;
   let number = 0;
   let prefix = "";
   if (!name) {
     prefix = `${pieceWord(category, await getLang())} #`;
-    const { data: same } = await supabase.from("items").select("name")
-      .ilike("name", `${prefix.replace(/[%_\\]/g, "\\$&")}%`).limit(5000);
-    number = Math.max(0, ...(same ?? []).map((r) => Number(r.name.slice(prefix.length)) || 0)) + 1;
+    number = (await highestNumber(prefix)) + 1;
     name = `${prefix}${number}`;
   }
   if (v.sku) {
@@ -784,19 +888,23 @@ async function createPieceImpl(input: unknown): Promise<ActionResult<{ id: strin
   };
   // Two people adding at once can pick the same number: take the next one.
   for (let attempt = 0; attempt < 8; attempt++) {
-    const { data, error } = await supabase.from("items").insert(row).select("id, name, sku").single();
+    const insertCols = ITEM_COLUMNS.replace(", stock_status", "");
+    let { data, error } = await supabase.from("items").insert(row).select(insertCols).single();
+    if (error && missingColumn(error)) {
+      ({ data, error } = await supabase.from("items").insert(row)
+        .select(insertCols.replace(", tags, location, brand, catalog_id", "")).single());
+    }
     if (!error) {
       revalidateInventory();
-      return { ok: true, data: data!, message: tr("pieces.added", { name: data!.name }) };
+      const item = normalizeItem(data as unknown as Record<string, unknown>);
+      return { ok: true, data: { id: item.id, name: item.name, sku: item.sku, item }, message: tr("pieces.added", { name: item.name }) };
     }
     if (error.code !== "23505") return { ok: false, error: friendlyError(error, tr) };
     // A title already used in this store ("Wool coat"): one-of-a-kind pieces
     // can share one, so this one becomes "Wool coat #2".
     if (!prefix) {
       prefix = `${name} #`;
-      const { data: same } = await supabase.from("items").select("name").eq("store_id", v.store_id)
-        .ilike("name", `${prefix.replace(/[%_\\]/g, "\\$&")}%`).limit(5000);
-      number = Math.max(1, ...(same ?? []).map((r) => Number(r.name.slice(prefix.length)) || 0));
+      number = Math.max(1, await highestNumber(prefix));
     }
     number += 1;
     row.name = `${prefix}${number}`;
@@ -809,6 +917,7 @@ export const sellItem = logged("sellItem", sellItemImpl);
 export const sellCart = logged("sellCart", sellCartImpl);
 export const createItem = logged("createItem", createItemImpl);
 export const createItems = logged("createItems", createItemsImpl);
+export const createItemsBatch = logged("createItemsBatch", createItemsBatchImpl);
 export const saveItemEdit = logged("saveItemEdit", saveItemEditImpl);
 export const saveProductEdit = logged("saveProductEdit", saveProductEditImpl);
 export const addStock = logged("addStock", addStockImpl);

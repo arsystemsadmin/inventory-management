@@ -20,6 +20,7 @@ import type { Item, PaymentMethod, SellResult } from "@/lib/types";
 import { clientLang, useT } from "@/i18n/client";
 import { openReceipt } from "@/components/sales/receipt-dialog";
 import { useNames } from "@/lib/use-names";
+import { markOwnMutation } from "@/lib/refresh-discipline";
 
 /**
  * Fast sale confirmation: pick the variation, then its size, then quantity.
@@ -264,7 +265,7 @@ export function SellDialog({
               onBack={() => setWaiting(null)}
               onApproved={() => {
                 toast.success(t("sell.sold", { label: waiting.label }), { description: `${formatMoney(waiting.amountCents)} · ${t("payments.cardTerminal")}` });
-                router.refresh();
+                markOwnMutation(); router.refresh();
                 setTimeout(onClose, 900);
               }} />
           </>

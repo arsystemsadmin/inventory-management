@@ -24,7 +24,7 @@ import { SettingsView } from "@/components/views/settings-view";
 import { ColorDetailView, ProductDetailView, type DetailProps } from "@/components/views/product-detail-views";
 import { Button } from "@/components/ui/button";
 import { LogOut } from "lucide-react";
-import { tClient } from "@/i18n/client";
+import { useT } from "@/i18n/client";
 import {
   isOwner, periodStart, shiftPay, visibleApprovals, visibleItems, visiblePay, visiblePeople, visibleSales, visibleShifts, visibleStores,
 } from "@/lib/demo/logic";
@@ -33,7 +33,6 @@ import type { ShiftWithPay } from "@/lib/time";
 import { STOCK_STATUSES, type StockStatus } from "@/lib/types";
 import { isPiecesStore, type StoreType } from "@/lib/tags";
 import { DemoLoading, demoSignOut, useDemoSession } from "./demo-shell";
-import { useT } from "@/i18n/client";
 import { RackView, type SoldInfo } from "@/components/modules/pieces/rack-view";
 import { storeModule } from "@/lib/store-modules";
 import { useActiveStore, useStoreType } from "@/lib/active-store";
@@ -285,6 +284,7 @@ function PayrollInner({ fromParam, toParam }: { fromParam?: string; toParam?: st
 }
 
 export function DemoSettingsPage() {
+  const t = useT();
   const { state, user } = useDemoSession();
   const router = useRouter();
   const business = state.businesses.find((b) => b.id === user.business_id);
@@ -294,7 +294,7 @@ export function DemoSettingsPage() {
       businessName={business?.name ?? ""}
       signOut={
         <Button variant="outline" size="lg" onClick={() => demoSignOut((href) => router.replace(href))}>
-          <LogOut /> {tClient("common.signOut")}
+          <LogOut /> {t("common.signOut")}
         </Button>
       }
     />

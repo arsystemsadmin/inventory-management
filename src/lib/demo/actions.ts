@@ -14,6 +14,8 @@ import {
 } from "@/lib/validation";
 import * as L from "./logic";
 import { clashMessage, findEditClash, normIdentity, renameTargets } from "@/lib/rename-clash";
+import { dedupeCreateRows } from "@/lib/catalog";
+import type { CreateCardResult } from "@/lib/types";
 import { commit, getState, getUserId, hashPassword } from "./store";
 
 function run<T>(fn: () => T, message?: string): ActionResult<T> {
@@ -42,6 +44,40 @@ function clashError(targets: Parameters<typeof findEditClash>[1]) {
 }
 
 
+
+/**
+ * Demo twin of the server createItems core: within-batch dedupe (BIN-06),
+ * skip existing variations, shared catalog_id, inserted rows returned
+ * for state merge (BIN-04). One commit: all-or-nothing per card.
+ */
+function createItemsDemo(input: unknown): CreateCardResult {
+  const p = newItemsSchema.safeParse(input);
+  if (!p.success) return { ok: false, error: tr(p.error.issues[0]?.message ?? "errors.invalidInput") };
+  const deduped = dedupeCreateRows(p.data);
+  if (deduped.skuClash) return { ok: false, error: tr("scan.duplicateInStore", { code: deduped.skuClash }) };
+  const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
+  const keyOf = (r: { store_id: string; name: string; size?: string | null; color?: string | null }) =>
+    [r.store_id, norm(r.name), norm(r.size), norm(r.color)].join("|");
+  const taken = new Set(getState().items.filter((i) => !i.archived).map(keyOf));
+  const fresh = deduped.rows.filter((r) => !taken.has(keyOf(r)));
+  const skipped = deduped.rows.filter((r) => taken.has(keyOf(r)))
+    .map((r) => variantLabel(r.size, r.color) || r.name);
+  if (!fresh.length) return { ok: false, error: tr("errors.allVariantsExist", { list: skipped.join(", ") }) };
+  const catalogByKey = new Map<string, string>();
+  for (const i of getState().items) {
+    if (!i.archived && i.catalog_id) catalogByKey.set([norm(i.name), norm(i.size), norm(i.color)].join("|"), i.catalog_id);
+  }
+  const linked = fresh.map((row) => {
+    const k = [norm(row.name), norm(row.size), norm(row.color)].join("|");
+    if (!catalogByKey.has(k)) catalogByKey.set(k, crypto.randomUUID());
+    return { ...row, catalog_id: row.catalog_id ?? catalogByKey.get(k) };
+  });
+  const r = run(() => commit((st) =>
+    linked.map((row) => L.withStatus(L.createItem(st, getUserId(), row)))));
+  if (!r.ok) return { ok: false, error: r.error };
+  return { ok: true, added: linked.length, skipped, items: r.data ?? [] };
+}
+
 /** Same signatures as the server actions; runs the browser rules against localStorage. */
 const rawDemoActions: AppActions = {
   async sellItem(input) {
@@ -61,29 +97,22 @@ const rawDemoActions: AppActions = {
     return r.ok ? { ok: true, message: r.message } : r;
   },
   async createItems(input) {
-    const p = newItemsSchema.safeParse(input);
-    if (!p.success) return invalid(p.error);
-    // Skip size/color combinations that already exist (same rule as the database).
-    const norm = (v: string | null | undefined) => (v ?? "").trim().toLowerCase();
-    const keyOf = (r: { store_id: string; name: string; size?: string | null; color?: string | null }) =>
-      [r.store_id, norm(r.name), norm(r.size), norm(r.color)].join("|");
-    const taken = new Set(getState().items.filter((i) => !i.archived).map(keyOf));
-    const fresh = p.data.filter((r) => !taken.has(keyOf(r)));
-    const skipped = p.data.filter((r) => taken.has(keyOf(r))).map((r) => variantLabel(r.size, r.color) || r.name);
-    if (!fresh.length) return { ok: false, error: tr("errors.allVariantsExist", { list: skipped.join(", ") }) };
-    // One commit: if any variant fails (e.g. duplicate SKU) nothing is saved.
-    // Same variation in several stores shares one catalog_id (shared catalog).
-    const catalogByKey = new Map<string, string>();
-    for (const i of getState().items) {
-      if (!i.archived && i.catalog_id) catalogByKey.set([norm(i.name), norm(i.size), norm(i.color)].join("|"), i.catalog_id);
+    const result = createItemsDemo(input);
+    if (!result.ok) return result;
+    return {
+      ok: true as const,
+      data: { added: result.added, skipped: result.skipped, items: result.items },
+      message: result.skipped.length
+        ? tr("toasts.addedSomeSkipped", { count: result.added, list: result.skipped.join(", ") })
+        : tr("toasts.itemsAdded", { count: result.added }),
+    };
+  },
+  async createItemsBatch(cards) {
+    if (!Array.isArray(cards) || !cards.length || cards.length > 50) {
+      return { ok: false as const, error: tr("errors.invalidInput") };
     }
-    const linked = fresh.map((row) => {
-      const k = [norm(row.name), norm(row.size), norm(row.color)].join("|");
-      if (!catalogByKey.has(k)) catalogByKey.set(k, crypto.randomUUID());
-      return { ...row, catalog_id: row.catalog_id ?? catalogByKey.get(k) };
-    });
-    return run(() => commit((s) => { linked.forEach((row) => L.createItem(s, getUserId(), row)); return { added: linked.length, skipped }; }),
-      skipped.length ? tr("toasts.addedSomeSkipped", { count: fresh.length, list: skipped.join(", ") }) : tr("toasts.itemsAdded", { count: fresh.length }));
+    // Sequential, like the server: later cards see earlier cards' rows.
+    return { ok: true as const, data: { cards: cards.map((card) => createItemsDemo(card)) } };
   },
   async saveItemEdit({ itemId, changes, reason, renameProduct }) {
     const p = itemFields.partial().safeParse(changes);
@@ -316,22 +345,28 @@ const rawDemoActions: AppActions = {
       const taken = new Set(target.map(keyOf));
       const takenSkus = new Set(target.map((r) => norm(r.sku)).filter(Boolean));
       const source = s.items.filter((i) => i.store_id === fromStoreId && !i.archived && itemIds.includes(i.id));
-      const fresh = source.filter((r) => !taken.has(keyOf(r)));
-      for (const r of fresh) {
-        L.createItem(s, getUserId(), {
+      const fresh = source.filter((r) => {
+        if (taken.has(keyOf(r))) return false;
+        taken.add(keyOf(r)); // within-batch dedupe
+        return true;
+      });
+      const items = fresh.map((r) => {
+        const keepSku = r.sku && !takenSkus.has(norm(r.sku)) ? r.sku : null;
+        if (keepSku) takenSkus.add(norm(keepSku));
+        return L.withStatus(L.createItem(s, getUserId(), {
           name: r.name, category: r.category, size: r.size, color: r.color,
           price_cents: r.price_cents, cost_cents: r.cost_cents,
           low_stock_threshold: r.low_stock_threshold,
           image_path: r.image_path, variant_image_path: r.variant_image_path,
           variation_image_path: r.variation_image_path,
           tags: r.tags, location: r.location, brand: r.brand,
-          sku: r.sku && takenSkus.has(norm(r.sku)) ? null : r.sku,
+          sku: keepSku,
           catalog_id: r.catalog_id ?? (r.catalog_id = crypto.randomUUID()),
           store_id: toStoreId,
           quantity: includeQuantities ? r.quantity : 0,
-        } as Parameters<typeof L.createItem>[2]);
-      }
-      return { copied: fresh.length, skipped: source.length - fresh.length };
+        } as Parameters<typeof L.createItem>[2]));
+      });
+      return { copied: fresh.length, skipped: source.length - fresh.length, items };
     }));
   },
 
@@ -371,24 +406,26 @@ const rawDemoActions: AppActions = {
       const target = s.items.filter((i) => i.store_id === toStoreId && !i.archived);
       const mine = new Set(target.map(keyOf));
       const takenSkus = new Set(target.map((r) => norm(r.sku)).filter(Boolean));
-      let added = 0;
+      const items = [];
       for (const e of entries) {
         const r = s.items.find((i) => i.id === e.sourceItemId && !i.archived);
         if (!r || r.store_id === toStoreId || mine.has(keyOf(r))) continue;
-        L.createItem(s, getUserId(), {
+        mine.add(keyOf(r)); // within-batch dedupe
+        const keepSku = r.sku && !takenSkus.has(norm(r.sku)) ? r.sku : null;
+        if (keepSku) takenSkus.add(norm(keepSku));
+        items.push(L.withStatus(L.createItem(s, getUserId(), {
           name: r.name, category: r.category, size: r.size, color: r.color,
           price_cents: r.price_cents, cost_cents: r.cost_cents,
           low_stock_threshold: r.low_stock_threshold,
           image_path: r.image_path, variant_image_path: r.variant_image_path,
           variation_image_path: r.variation_image_path,
           tags: r.tags, location: r.location, brand: r.brand,
-          sku: r.sku && takenSkus.has(norm(r.sku)) ? null : r.sku,
+          sku: keepSku,
           catalog_id: r.catalog_id ?? (r.catalog_id = crypto.randomUUID()),
           store_id: toStoreId, quantity: e.quantity,
-        } as Parameters<typeof L.createItem>[2]);
-        added++;
+        } as Parameters<typeof L.createItem>[2])));
       }
-      return { added, skipped: entries.length - added };
+      return { added: items.length, skipped: entries.length - items.length, items };
     }));
   },
 
@@ -423,7 +460,7 @@ const rawDemoActions: AppActions = {
         cost_cents: v.cost_cents, quantity: v.quantity, low_stock_threshold: 0, image_path: v.image_path,
         variant_image_path: null, variation_image_path: null, tags: v.tags ?? [], location: v.location ?? null, brand: v.brand ?? null,
       });
-      return { id: item.id, name: item.name, sku: item.sku };
+      return { id: item.id, name: item.name, sku: item.sku, item: L.withStatus(item) };
     }));
   },
   async getTagOptions() {

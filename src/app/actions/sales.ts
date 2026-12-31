@@ -8,6 +8,7 @@ import { friendlyError } from "@/lib/errors";
 import type { ActionResult } from "@/lib/types";
 import { getLang, getTr } from "@/i18n/server";
 import { clashMessage, findEditClash, normIdentity, type ClashRow, type EditTarget } from "@/lib/rename-clash";
+import { fetchAllPages, ilikeExact } from "@/lib/catalog";
 import { logged } from "@/lib/error-log";
 import { uuid } from "@/lib/validation";
 import type { ExchangeResult, RefundResult, SaleChangeData, SaleLine, StoreItemOption } from "@/lib/sale-change";
@@ -75,26 +76,32 @@ async function decideApprovalImpl(requestId: string, approve: boolean, note?: st
       .select("kind, item_id, changes, status").eq("id", parsed.data.id).maybeSingle();
     if (req?.kind === "edit_item" && req.item_id && req.status === "pending") {
       const changes = (req.changes ?? {}) as Record<string, unknown>;
-      const { data: itemRow } = await supabase.from("items").select("*").eq("id", req.item_id).maybeSingle();
+      const { data: itemRow } = await supabase.from("items")
+        .select("id, store_id, name, size, color, archived, catalog_id").eq("id", req.item_id).maybeSingle();
       const item = itemRow as ClashRow | null;
       if (item) {
         const wholeProduct = !!(changes._rename_product || changes._product_wide);
         let siblings: ClashRow[] = [item];
         if (wholeProduct && typeof changes.name === "string") {
-          const { data } = await supabase.from("items")
+          // Targeted by product name, paginated slim (BIN-02/13): a
+          // whole-store scan truncates past 1,000 rows.
+          const { rows } = await fetchAllPages<ClashRow>((from, to) => supabase.from("items")
             .select("id, store_id, name, size, color, archived, catalog_id")
-            .eq("store_id", item.store_id).eq("archived", false);
-          siblings = ((data ?? []) as ClashRow[])
-            .filter((r) => normIdentity(r.name) === normIdentity(item.name));
+            .eq("store_id", item.store_id).eq("archived", false)
+            .ilike("name", ilikeExact(item.name))
+            .order("name").order("id").range(from, to) as never);
+          siblings = rows.filter((r) => normIdentity(r.name) === normIdentity(item.name));
           if (!siblings.some((r) => r.id === item.id)) siblings.push(item);
         }
         const catalogIds = [...new Set(siblings.map((r) => r.catalog_id).filter(Boolean))] as string[];
         let copies: ClashRow[] = [];
         if (catalogIds.length) {
-          const { data } = await supabase.from("items").select("*")
-            .in("catalog_id", catalogIds).eq("archived", false);
+          const { rows } = await fetchAllPages<ClashRow>((from, to) => supabase.from("items")
+            .select("id, store_id, name, size, color, archived, catalog_id")
+            .in("catalog_id", catalogIds).eq("archived", false)
+            .order("name").order("id").range(from, to) as never);
           const own = new Set(siblings.map((r) => r.id));
-          copies = ((data ?? []) as ClashRow[]).filter((r) => !own.has(r.id));
+          copies = rows.filter((r) => !own.has(r.id));
         }
         const nameRows = [...siblings, ...copies];
         if ("name" in changes || "size" in changes || "color" in changes) {
@@ -115,11 +122,15 @@ async function decideApprovalImpl(requestId: string, approve: boolean, note?: st
                 changed: normIdentity(newName) !== normIdentity(r.name),
               });
           const storeIds = [...new Set(targets.map((t) => t.store_id))];
-          const { data: allRows, error: allError } = await supabase.from("items")
-            .select("id, store_id, name, size, color, archived")
-            .in("store_id", storeIds).eq("archived", false);
-          if (allError) return { ok: false, error: friendlyError(allError, tr) };
-          const clash = findEditClash((allRows ?? []) as ClashRow[], targets);
+          // Clash rows are only those carrying the target name (BIN-13).
+          const { rows: allRows, error: allError } = await fetchAllPages<ClashRow>((from, to) =>
+            supabase.from("items")
+              .select("id, store_id, name, size, color, archived")
+              .in("store_id", storeIds).eq("archived", false)
+              .ilike("name", ilikeExact(newName))
+              .order("name").order("id").range(from, to) as never);
+          if (allError) return { ok: false, error: friendlyError(allError as never, tr) };
+          const clash = findEditClash(allRows, targets);
           if (clash) {
             const { data: store } = await supabase.from("stores")
               .select("name").eq("id", clash.storeId).maybeSingle();
@@ -197,15 +208,16 @@ async function getSaleChangeDataImpl(saleRef: string): Promise<ActionResult<Sale
   if (error) return { ok: false, error: friendlyError(error, tr) };
   if (!lines?.length) return { ok: false, error: tr("errors.SALE_NOT_FOUND") };
   const storeId = lines[0].store_id as string;
-  const { data: items } = await supabase.from("items")
+  const { rows: items } = await fetchAllPages<StoreItemOption>((from, to) => supabase.from("items")
     .select("id, name, size, color, price_cents, quantity, sku")
-    .eq("store_id", storeId).eq("archived", false).order("name").limit(2000);
+    .eq("store_id", storeId).eq("archived", false)
+    .order("name").order("id").range(from, to) as never);
   return {
     ok: true,
     data: {
       saleRef, storeId,
       lines: lines.map((l) => ({ ...l, refunded_qty: l.refunded_qty ?? 0 })) as SaleLine[],
-      items: (items ?? []) as StoreItemOption[],
+      items,
     },
   };
 }

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useT } from "@/i18n/client";
 import { formatMoney, isolate } from "@/lib/format";
 import { useActions } from "@/lib/actions-context";
+import { mergeCatalogRows } from "@/lib/catalog-cache";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
 import { searchableTags } from "@/lib/tags";
@@ -85,6 +86,7 @@ export function UnknownBarcodeSheet({ code, items, stores, storeId, onClose, onL
     setBusy(null);
     if (!res.ok) { toast.error(res.error); return; }
     if (!res.data?.added) { toast.warning(t("scan.copyAlreadyHere")); return; }
+    mergeCatalogRows(res.data.items ?? []);
     toast.success(t("scan.copied", { name: label(source) }), { description: copyNote ?? t("scan.rescanToSell") });
     onClose();
     onCopied?.(source);

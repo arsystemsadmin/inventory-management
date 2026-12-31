@@ -7,6 +7,7 @@ import { tagKey } from "@/lib/tags";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
+import { mergeCatalogRows } from "@/lib/catalog-cache";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -202,6 +203,7 @@ export function ItemFormDialog({
         : baseRows;
       const res = await actions.createItems(rows);
       if (!res.ok) { toast.error(res.error); return; }
+      mergeCatalogRows(res.data?.items ?? []);
       const color = f.color ? ` · ${f.color}` : "";
       // Some sizes already existed: say exactly which were skipped.
       if (res.data?.skipped.length) toast.warning(res.message);

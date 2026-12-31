@@ -5,6 +5,7 @@ import { isDemoMode } from "@/lib/mode";
 import { ACTIVE_STORE_COOKIE } from "@/lib/active-store-cookie";
 import { LabelsView } from "@/components/barcodes/labels-view";
 import { getT } from "@/i18n/server";
+import { DemoUnavailable } from "@/components/demo-unavailable";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -15,8 +16,7 @@ export async function generateMetadata() {
 export default async function LabelsPage({ searchParams }: { searchParams: Promise<{ store?: string; name?: string; color?: string; ids?: string }> }) {
   const sp = await searchParams;
   if (isDemoMode) {
-    const t = await getT();
-    return <p className="py-10 text-center text-muted-foreground">{t("labels.notInDemo")}</p>;
+    return <DemoUnavailable k="labels.notInDemo" />;
   }
   await requireProfile();
   const { items, stores } = await loadInventory();

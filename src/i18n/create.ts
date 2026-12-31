@@ -24,8 +24,10 @@ export function createI18n(lang: Lang, plugins: Parameters<I18n["use"]>[0][] = [
   return instance;
 }
 
-// One instance per language (and per plugin setup), reused for every request.
-// Instances are never switched to another language, so sharing them is safe.
+// One instance per language (and per plugin setup), reused for every server
+// request. Server instances are never switched to another language, so
+// sharing them is safe; the browser gets its own session instance
+// (createI18n) that changeLanguage flips in place.
 const cache = new Map<string, I18n>();
 export function getI18n(lang: Lang, key = "plain", plugins: Parameters<I18n["use"]>[0][] = []): I18n {
   const id = `${key}:${lang}`;

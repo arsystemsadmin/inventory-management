@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils";
 import { useT } from "@/i18n/client";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
+import { fetchAllPages, ITEM_COLUMNS, normalizeItem } from "@/lib/catalog";
 
 /**
  * Card payments charged straight on a terminal (or whose sale couldn't be
@@ -84,9 +85,14 @@ function AssignDialog({ event, onClose }: { event: PaymentEvent | null; onClose:
     setLines([]); setQ(""); setItems(null);
     let live = true;
     // The terminal's store (RLS keeps it to stores the user can see).
-    let query = createClient().from("items_with_status").select("*").eq("archived", false).gt("quantity", 0);
-    if (event.store_id) query = query.eq("store_id", event.store_id);
-    void query.limit(2000).then(({ data }) => { if (live) setItems((data ?? []) as Item[]); });
+    // Slim columns, paginated: no 1,000-row truncation (BIN-02).
+    const supabase = createClient();
+    void fetchAllPages<Record<string, unknown>>((from, to) => {
+      let query = supabase.from("items_with_status").select(ITEM_COLUMNS)
+        .eq("archived", false).gt("quantity", 0).order("name").order("id").range(from, to);
+      if (event.store_id) query = query.eq("store_id", event.store_id);
+      return query as never;
+    }).then(({ rows }) => { if (live) setItems(rows.map(normalizeItem)); });
     return () => { live = false; };
   }, [event]);
 

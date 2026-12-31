@@ -727,6 +727,7 @@ const he = {
     ...pl("review", "עגלה: פריט אחד · {{total}}", "עגלה: {{count}} פריטים · {{total}}", "עגלה: {{count}} פריטים · {{total}}"),
     ...pl("sold", "נמכר פריט אחד", "נמכרו {{count}} פריטים", "נמכרו {{count}} פריטים"),
     ...pl("buttonWithCount", "מכירה — פריט אחד בעגלה", "מכירה — {{count}} פריטים בעגלה", "מכירה — {{count}} פריטים בעגלה"),
+    clearedStoreSwitch: "העגלה רוקנה: היו בה פריטים מ{{store}}, ועברתם לחנות אחרת.",
   },
   sellTab: { charge: "לתשלום" },
   quickSell: {

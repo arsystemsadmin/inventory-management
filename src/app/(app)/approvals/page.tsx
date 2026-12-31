@@ -20,7 +20,7 @@ export default async function ApprovalsPage() {
   const itemIds = reqs.map((r) => r.item_id).filter(Boolean) as string[];
   const saleIds = reqs.map((r) => r.sale_id).filter(Boolean) as string[];
   const [{ data: items }, { data: sales }, { data: stores }, { data: people }] = await Promise.all([
-    itemIds.length ? supabase.from("items").select("*").in("id", itemIds) : Promise.resolve({ data: [] }),
+    itemIds.length ? supabase.from("items").select("id, store_id, name, size, color, sku, category, price_cents, cost_cents, quantity, low_stock_threshold, archived, image_path, brand, tags, location").in("id", itemIds) : Promise.resolve({ data: [] }),
     saleIds.length ? supabase.from("sales").select("*").in("id", saleIds) : Promise.resolve({ data: [] }),
     supabase.from("stores").select("id, name"),
     supabase.from("profiles").select("id, full_name"),

@@ -10,6 +10,7 @@ import { SoldRestockView } from "@/components/views/sold-restock-view";
 import { closedDayWindows, dayWindow, lastShiftWindows, parseSoldPeriod, type SoldWindow } from "@/lib/sold-restock";
 import type { Item, Sale } from "@/lib/types";
 import { getT } from "@/i18n/server";
+import { ITEM_COLUMNS, normalizeItem } from "@/lib/catalog";
 
 export async function generateMetadata() {
   const t = await getT();
@@ -75,8 +76,8 @@ export default async function SoldRestockPage({ searchParams }: { searchParams: 
   const ids = [...new Set(sales.map((s) => s.item_id))];
   const items: Item[] = [];
   for (let i = 0; i < ids.length; i += 200) {
-    const { data } = await supabase.from("items_with_status").select("*").in("id", ids.slice(i, i + 200));
-    items.push(...((data ?? []) as Item[]));
+    const { data } = await supabase.from("items_with_status").select(ITEM_COLUMNS).in("id", ids.slice(i, i + 200));
+    items.push(...((data ?? []) as unknown as Record<string, unknown>[]).map(normalizeItem));
   }
 
   return (

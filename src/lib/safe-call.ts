@@ -3,6 +3,18 @@
 import { unstable_rethrow } from "next/navigation";
 import { reportClientError } from "@/app/actions/report";
 import { tClient } from "@/i18n/client";
+import { markOwnMutation } from "@/lib/refresh-discipline";
+import { invalidateCatalog } from "@/lib/catalog-cache";
+
+// Mutations that change catalog rows or stock: the client catalog cache
+// merges returned rows immediately and background-refreshes next visit.
+const CATALOG_MUTATIONS = new Set([
+  "createItem", "createItems", "createItemsBatch", "createPiece",
+  "saveItemEdit", "saveProductEdit", "addStock", "removeStock",
+  "removeItem", "restoreItem", "sellItem", "sellCart",
+  "copyInventory", "addFromCatalog", "clockIn", "clockOut",
+  "decideApproval", "voidSale", "exchangeSale", "refundSale",
+]);
 
 /** Message for a request that failed before a proper answer came back. */
 export function connectionErrorMessage(): string {
@@ -24,6 +36,13 @@ export function reportQuietly(action: string, err: unknown) {
 
 type AnyAction = (...args: never[]) => Promise<unknown>;
 
+// Read-only actions: their success must not suppress a realtime refresh.
+const READ_ONLY = new Set([
+  "listStores", "listStoreItems", "listCatalog", "getSaleChangeData",
+  "getPaymentOptions", "listTerminals", "getReceiptSettings", "receiptsEnabled",
+  "getDaySummary", "getTagOptions", "testMorning", "login", "reportClientError",
+]);
+
 /**
  * Wraps a server/demo action so it can never throw into the UI: network
  * failures, crashed or garbled server responses all become a normal
@@ -36,6 +55,12 @@ export function safeAction<F extends AnyAction>(name: string, fn: F): F {
       if (result == null || typeof result !== "object") {
         reportQuietly(`${name}:bad-response`, new Error(`Unexpected response: ${String(result)}`));
         return { ok: false, error: tClient("errors.server") };
+      }
+      // Own write landed and its response already updates the screen:
+      // the realtime echo of it must not re-render the route again.
+      if (!READ_ONLY.has(name) && (result as { ok?: unknown }).ok !== false) {
+        markOwnMutation();
+        if (CATALOG_MUTATIONS.has(name)) invalidateCatalog();
       }
       return result;
     } catch (e) {

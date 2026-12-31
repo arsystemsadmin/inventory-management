@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react";
 import { Search } from "lucide-react";
 import { toast } from "sonner";
 import { useActions } from "@/lib/actions-context";
+import { mergeCatalogRows } from "@/lib/catalog-cache";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -63,6 +64,7 @@ export function CatalogDialog({
         entries: pickedIds.map((id) => ({ sourceItemId: id, quantity: Number(picked[id] || 0) })),
       });
       if (!res.ok) { toast.error(res.error); return; }
+      mergeCatalogRows(res.data?.items ?? []);
       toast.success(t("stores.catalogDone", { count: res.data?.added ?? pickedIds.length }));
       onClose();
     });

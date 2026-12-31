@@ -32,20 +32,34 @@ import { CameraScanner, scanBeep, useScannerGun } from "@/components/barcodes/ca
 import { StockBadge } from "@/components/stock-badge";
 import { useNames } from "@/lib/use-names";
 import { searchableName } from "@/lib/color-names";
+import { markOwnMutation } from "@/lib/refresh-discipline";
+import { fetchAllPages, ITEM_COLUMNS, ITEM_COLUMNS_CORE, missingColumn, normalizeItem, stockStatusOf } from "@/lib/catalog";
+import { mergeCatalogRows, seedCatalog } from "@/lib/catalog-cache";
 
 export type QuickSellStore = { id: string; name: string; status: string };
 export type QuickSellData = { items: Item[]; stores: QuickSellStore[] };
 export type QuickSellLoader = () => Promise<QuickSellData>;
 
-/** Database mode: what the signed-in user can see (RLS-scoped), loaded fresh when opened. */
+/**
+ * Database mode: what the signed-in user can see (RLS-scoped), loaded fresh
+ * when opened. Slim columns, range-paginated — the old unbounded select("*")
+ * truncated at 1,000 rows and re-downloaded the whole catalog (BIN-02/10).
+ */
 export const loadFromDatabase: QuickSellLoader = async () => {
   const supabase = createClient();
-  const [items, stores] = await Promise.all([
-    supabase.from("items_with_status").select("*").eq("archived", false),
-    supabase.from("stores").select("id, name, status").order("name"),
+  const load = (columns: string) => fetchAllPages<Record<string, unknown>>((from, to) =>
+    supabase.from("items_with_status").select(columns).eq("archived", false)
+      .order("name").order("id").range(from, to) as never);
+  const [itemsRes, stores] = await Promise.all([
+    load(ITEM_COLUMNS).then(async (r) =>
+      (r.error && missingColumn(r.error) ? load(ITEM_COLUMNS_CORE) : r)),
+    supabase.from("stores").select("id, name, status, business_id").order("name"),
   ]);
-  if (items.error || stores.error) throw items.error ?? stores.error;
-  return { items: (items.data ?? []) as Item[], stores: (stores.data ?? []) as QuickSellStore[] };
+  if (itemsRes.error || stores.error) throw itemsRes.error ?? stores.error;
+  const items = itemsRes.rows.map(normalizeItem);
+  const storeRows = (stores.data ?? []) as (QuickSellStore & { business_id: string })[];
+  if (storeRows[0]) seedCatalog(storeRows[0].business_id, storeRows.map((x) => x.id), items);
+  return { items, stores: storeRows };
 };
 
 /**
@@ -198,6 +212,14 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
         description: `${formatMoney(r.total_cents)} · ${t(`payment.${method}`)}`,
         ...receiptToastAction(r.receipt, formatMoney(r.total_cents), t),
       });
+      mergeCatalogRows(r.lines.flatMap((l) => {
+        const prev = data?.items.find((i) => i.id === l.item_id) ?? cart.find((c) => c.item.id === l.item_id)?.item;
+        return prev ? [{ ...prev, quantity: l.quantity_after, stock_status: stockStatusOf(l.quantity_after, prev.low_stock_threshold) }] : [];
+      }));
+      if (data) setData({ ...data, items: data.items.map((i) => {
+        const line = r.lines.find((l) => l.item_id === i.id);
+        return line ? { ...i, quantity: line.quantity_after, stock_status: stockStatusOf(line.quantity_after, i.low_stock_threshold) } : i;
+      }) });
       r.lines.forEach((l) => announceSale(l, method, t, true)); // low / out warnings only
       clearCart();
       pay.reset();
@@ -245,7 +267,7 @@ export function QuickSell({ load }: { load: QuickSellLoader }) {
                 onBack={() => setWaiting(null)}
                 onApproved={() => {
                   toast.success(t("cart.sold", { count: waiting.units }), { description: `${formatMoney(waiting.amountCents)} · ${t("payments.cardTerminal")}` });
-                  clearCart(); pay.reset(); setProof(null); router.refresh();
+                  clearCart(); pay.reset(); setProof(null); markOwnMutation(); router.refresh();
                   setTimeout(() => { setWaiting(null); setOpen(false); }, 900);
                 }} />
             </>

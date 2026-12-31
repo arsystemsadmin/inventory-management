@@ -17,7 +17,7 @@ import { useT } from "@/i18n/client";
 
 const safeNext = (n?: string) => (n && n.startsWith("/") && !n.startsWith("//") ? n : "/app");
 
-export function LoginForm({ next, notice }: { next?: string; notice?: string }) {
+export function LoginForm({ next, noticeKey }: { next?: string; noticeKey?: "auth.deactivated" | "auth.linkExpired" }) {
   const router = useRouter();
   const t = useT();
   const [state, action, pending] = useActionState(
@@ -55,9 +55,9 @@ export function LoginForm({ next, notice }: { next?: string; notice?: string }) 
             <Banner status="error" title={state.error} />
           </div>
         )}
-        {!state?.error && notice && (
+        {!state?.error && noticeKey && (
           <div className="mt-4">
-            <Banner status="warning" title={notice} />
+            <Banner status="warning" title={t(noticeKey)} />
           </div>
         )}
         <RuledField

@@ -119,8 +119,18 @@ export type SellResult = {
 export type CartResult = { cart_id: string; total_cents: number; lines: SellResult[]; receipt?: import("@/lib/receipts/types").ReceiptInfo | null };
 export type CartLineInput = { itemId: string; quantity: number };
 
-/** Result of adding variations: duplicates of existing ones are skipped, not errors. */
-export type AddVariationsResult = { added: number; skipped: string[] };
+/**
+ * Result of adding variations: duplicates of existing ones are skipped, not
+ * errors. `items` are the rows actually inserted, so the caller can merge
+ * them into its catalog state instead of refetching (BIN-04).
+ */
+export type AddVariationsResult = { added: number; skipped: string[]; items: Item[] };
+
+/** One card of a batched Quick setup save (BIN-13): per-card outcome. */
+export type CreateCardResult =
+  | { ok: true; added: number; skipped: string[]; items: Item[] }
+  | { ok: false; error: string };
+export type CreateItemsBatchResult = { cards: CreateCardResult[] };
 
 export type ActionResult<T = undefined> = { ok: true; data?: T; message?: string } | { ok: false; error: string };
 
